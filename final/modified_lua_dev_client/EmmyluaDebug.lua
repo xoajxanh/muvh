@@ -965,6 +965,41 @@ local function CreateModUI()
             return baseSkillId, 1, groupId
         end
 
+        -- [MOD FEATURE]: TỰ ĐỘNG BỎ BỊT MẮT - chỉ khi nút bật, PK ON và /summode đang ở PVP
+        -- Bỏ tick "Bịt Mắt" (groupId 26030100) trong cấu hình tự đánh của game, theo đúng ID cấp đang học.
+        _G.Mod_RemoveBitMatIfNeeded = function(mode)
+            if _G.Mod_AutoRemoveBitMat == nil then
+                _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
+            end
+            if not (_G.Mod_AutoRemoveBitMat and _G.Mod_AutoPK_Enabled) then return end
+            if (mode or _G.Mod_SummonerMode_Current) ~= "PVP" then return end
+            if not (_G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive()) then return end
+            pcall(function()
+                local data, ctrl = _G.QiJiHelperData, _G.QiJiHelperController
+                if not (data and ctrl) then return end
+                local skillId, _, groupId = _G.Mod_GetSummonerSkillByLevel(26030101)
+                if not groupId or groupId == 0 then groupId = 26030100 end
+
+                local changed = false
+                local sel = data.GetSelfSelSkill and data.GetSelfSelSkill(groupId)
+                if sel and sel.isOpen then
+                    ctrl.SetSelfSelSkill(skillId, false)
+                    changed = true
+                end
+                local buff = data.GetBuffSkill and data.GetBuffSkill(groupId)
+                if buff and buff.isOpen then
+                    ctrl.SetMeBuffSkill(skillId, false)
+                    changed = true
+                end
+
+                if changed then
+                    if ctrl.Save then ctrl.Save() end
+                    local ui = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("Preference_QiJiHelperUI")
+                    if ui and ui.Refresh then ui:Refresh() end
+                end
+            end)
+        end
+
         _G.Mod_GetFormSkillRemainCD = function(groupId)
             local me = _G.RoleManager and _G.RoleManager.me
             if not me or not me.cd or not me.cd[groupId] then return 0 end
@@ -1752,23 +1787,9 @@ local function CreateModUI()
             pcall(function() _G.Mod_ApplySummonerPreset(nextMode) end)
 
             -- =========================================================================
-            -- [MOD FEATURE]: CHUYỂN SANG PVP -> TẮT SKILL "BỊT MẮT" TRONG BỘ CÀI TỰ ĐÁNH
-            -- Mô tả: Bịt Mắt (groupId 26030100, autoSkillType 8 - skill tự chọn) bị tắt trong
-            --        cài đặt tự đánh của game khi chuyển Mode PVP. Lấy đúng ID theo cấp đang học.
+            -- [MOD FEATURE]: CHUYỂN SANG PVP -> BỎ "BỊT MẮT" (theo nút Tự động bỏ Bịt Mắt + PK ON)
             -- =========================================================================
-            if nextMode == "PVP" then
-                pcall(function()
-                    local bitMatId, _, bitMatGroup = _G.Mod_GetSummonerSkillByLevel(26030101)
-                    local selSkill = _G.QiJiHelperData and _G.QiJiHelperData.GetSelfSelSkill
-                        and _G.QiJiHelperData.GetSelfSelSkill(bitMatGroup or 26030100)
-                    if selSkill and selSkill.isOpen and _G.QiJiHelperController and _G.QiJiHelperController.SetSelfSelSkill then
-                        _G.QiJiHelperController.SetSelfSelSkill(bitMatId, false)
-                        if _G.QiJiHelperController.Save then _G.QiJiHelperController.Save() end
-                        local ui = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("Preference_QiJiHelperUI")
-                        if ui and ui.Refresh then ui:Refresh() end
-                    end
-                end)
-            end
+            _G.Mod_RemoveBitMatIfNeeded(nextMode)
 
             -- 5. Khôi phục AutoFight nếu ban đầu đang bật
             if wasAutoFight then
@@ -10813,6 +10834,12 @@ local function CreateModUI()
 
                                     local nowTime = CS.UnityEngine.Time.realtimeSinceStartup
 
+                                    -- Kiểm tra lại mỗi 1s: preset/game có thể tick lại Bịt Mắt sau khi chuyển mode
+                                    if (nowTime - (_G.Mod_LastBitMatCheckTime or 0)) >= 1 then
+                                        _G.Mod_LastBitMatCheckTime = nowTime
+                                        if _G.Mod_RemoveBitMatIfNeeded then _G.Mod_RemoveBitMatIfNeeded() end
+                                    end
+
                                     -- Tự động chuyển sang PK Guild nếu đang là Hòa Bình (0) hoặc nil (chống spam liên tục mỗi frame)
                                     if (me.PKMode == 0 or me.PKMode == nil) and _G.NetManager and _G.RoleMessage then
                                         if (nowTime - (_G.Mod_LastAutoPKSentTime or 0)) >= 1.5 then
@@ -10821,7 +10848,11 @@ local function CreateModUI()
                                         end
                                     end
 
-                                    local delay = _G.Mod_PKScanDelay or 0.8
+                                    -- [MOD FEATURE /focusenemy]: ưu tiên khóa người chơi địch thay vì cổng thành / thủy tinh
+                                    -- Quét nhanh (0.1s) để địch vừa vào tầm là chiếm target ngay từ cổng/thủy tinh; không có địch thì vẫn đánh cổng/thủy tinh như cũ
+                                    local focusEnemy = _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/focusenemy")
+
+                                    local delay = focusEnemy and 0.1 or (_G.Mod_PKScanDelay or 0.8)
                                     if (nowTime - (_G.Mod_LastPKScanTime or 0)) >= delay then
                                         _G.Mod_LastPKScanTime = nowTime
 
@@ -10908,7 +10939,13 @@ local function CreateModUI()
                                             -- Hết đối thủ người chơi:
                                             local isAutoHunt = _G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive()
                                             local isAtTrain = (_G.Mod_IsAtTrainSpot and _G.Mod_IsAtTrainSpot()) or (_G.Mod_TrainArrivedAtPos == true)
-                                            if not isAutoHunt or isAtTrain then
+                                            if focusEnemy then
+                                                -- /focusenemy: hết địch -> để game auto đánh cổng/thủy tinh bình thường
+                                                if _G.QiJiHelperData and not _G.QiJiHelperData.isAutoFight
+                                                    and me.SetAutoFight then
+                                                    me:SetAutoFight("AutoFight")
+                                                end
+                                            elseif not isAutoHunt or isAtTrain then
                                                 -- CHỈ bật lại AutoFight nếu có Quái/Kundun ở gần (~15 ô hoặc scanRange) hoặc đang ở bãi train
                                                 if isAtTrain or isMonsterNearby(scanRange) then
                                                     if _G.QiJiHelperData and not _G.QiJiHelperData.isAutoFight then
@@ -16918,6 +16955,15 @@ local function CreateModUI()
                 -- KHỐI 3: HỖ TRỢ PVP
                 -- =========================================================================
                 CreateSectionHeader("HỖ TRỢ PVP")
+
+                -- Nút TỰ ĐỘNG BỎ BỊT MẮT (Chỉ hiển thị khi /summode đang hoạt động)
+                if _G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive() then
+                    if _G.Mod_AutoRemoveBitMat == nil then
+                        _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
+                    end
+                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, btnW, nil, contentGo, 35)
+                    curY = curY - 45
+                end
 
                 -- Nút AUTO AOE (Chỉ hiển thị khi có lệnh bí mật /autoaoe)
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autoaoe") then
