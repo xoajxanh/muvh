@@ -38,9 +38,9 @@ _G.Mod_Config_ActiveAutoFarmTab = true
 -- [MOD FEATURE]: CẤU HÌNH LIÊN HỆ ADMIN (TELEGRAM & ZALO)
 -- Mô tả: Đường dẫn liên hệ hỗ trợ kích hoạt bản quyền cho khách
 -- =========================================================================
-_G.Mod_Config_AdminTelegram = { "vutmod" }
-_G.Mod_Config_AdminZalo = "https://zalo.me/0386918686"
-_G.Mod_Config_AdminZaloPhone = "0386918686"
+_G.Mod_Config_AdminTelegram = { "legend92vn" }
+_G.Mod_Config_AdminZalo = "https://zalo.me/0923144441"
+_G.Mod_Config_AdminZaloPhone = "0923144441"
 
 local SECRET_SALT = "MUVH_SECRET_SALT_XOAI"
 
@@ -1971,7 +1971,7 @@ local function CreateModUI()
 
             -- =========================================================================
             -- [MOD FEATURE]: CỤM NÚT LIÊN HỆ KÍCH HOẠT (ZALO & TELEGRAM)
-            -- Mô tả: Hiển thị 2 nút liên hệ Zalo (0386918686) và Telegram (@vutmod)
+            -- Mô tả: Hiển thị 2 nút liên hệ Zalo (0923144441) và Telegram (@legend92vn)
             --        giúp khách dễ dàng bấm để xin kích hoạt bản quyền
             -- =========================================================================
             if activeTgContainerGo and not activeTgContainerGo:Equals(nil) then
@@ -2004,7 +2004,7 @@ local function CreateModUI()
                 ztRt.anchorMax = Vector2(1, 1)
                 ztRt.sizeDelta = Vector2(0, 0)
                 local zTxt = zTxtG:AddComponent(typeof(Text))
-                local zaloPhone = _G.Mod_Config_AdminZaloPhone or "0386918686"
+                local zaloPhone = _G.Mod_Config_AdminZaloPhone or "0923144441"
                 zTxt.text = "Zalo: " .. zaloPhone
                 zTxt.font = defaultFont
                 zTxt.fontSize = 15
@@ -2013,7 +2013,7 @@ local function CreateModUI()
 
                 local zBtn = zaloGo:AddComponent(typeof(Button))
                 zBtn.onClick:AddListener(function()
-                    local zaloUrl = _G.Mod_Config_AdminZalo or "https://zalo.me/0386918686"
+                    local zaloUrl = _G.Mod_Config_AdminZalo or "https://zalo.me/0923144441"
                     pcall(function() CS.UnityEngine.Application.OpenURL(zaloUrl) end)
                 end)
 
@@ -2037,7 +2037,7 @@ local function CreateModUI()
                 tgtRt.anchorMax = Vector2(1, 1)
                 tgtRt.sizeDelta = Vector2(0, 0)
                 local tgTxt = tgTxtG:AddComponent(typeof(Text))
-                local tgUser = (_G.Mod_Config_AdminTelegram and _G.Mod_Config_AdminTelegram[1]) or "vutmod"
+                local tgUser = (_G.Mod_Config_AdminTelegram and _G.Mod_Config_AdminTelegram[1]) or "legend92vn"
                 local cleanTgUser = string.gsub(tostring(tgUser), "^@+", "")
                 tgTxt.text = "Telegram: @" .. cleanTgUser
                 tgTxt.font = defaultFont
