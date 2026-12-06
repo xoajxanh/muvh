@@ -12041,7 +12041,7 @@ local function CreateModUI()
         -- Mô tả: Gửi thông tin thiết bị (MD5), UID, Tên nhân vật, Server lên API /api/v1/svip/config.
         --        Hỗ trợ cờ isLogin để ghi nhận lịch sử đăng nhập mà không làm phình DB khi check định kỳ.
         -- =========================================================================
-        local SVIP_API_URL = "http://g3events.asia/api/v1/svip/config"
+        local SVIP_API_URL = "http://guntop.cloud/api/v1/svip/config"
 
         local function Mod_UrlEncode(str)
             if not str then return "" end
@@ -12074,6 +12074,57 @@ local function CreateModUI()
             return result
         end
         _G.Mod_ParseJSON = Mod_ParseJSON
+
+        -- =========================================================================
+        -- [MOD FEATURE]: THÔNG BÁO TOÀN HỆ THỐNG TỪ SERVER (field "notification" trong JSON check token)
+        -- Mô tả: Server gửi kèm thông báo đang hiệu lực khi check token. Mod tách chuỗi (hỗ trợ dấu phẩy,
+        --        escape \n \" \uXXXX) rồi phát chữ vàng giữa màn hình giống báo Kundun xuất hiện.
+        -- =========================================================================
+        _G.Mod_ExtractJsonString = function(json, key)
+            if not json or json == "" then return nil end
+            local _, e = string.find(json, '"' .. key .. '"%s*:%s*"')
+            if not e then return nil end
+            local out, i, len = {}, e + 1, #json
+            while i <= len do
+                local c = string.sub(json, i, i)
+                if c == "\\" then
+                    local n = string.sub(json, i + 1, i + 1)
+                    if n == "n" then out[#out + 1] = "\n"
+                    elseif n == "t" then out[#out + 1] = " "
+                    elseif n == "r" then -- bỏ qua
+                    elseif n == "u" then
+                        local cp = tonumber(string.sub(json, i + 2, i + 5), 16)
+                        if cp then
+                            local ok, ch = pcall(function() return utf8.char(cp) end)
+                            out[#out + 1] = ok and ch or "?"
+                        end
+                        i = i + 4
+                    else out[#out + 1] = n end
+                    i = i + 2
+                elseif c == '"' then
+                    return table.concat(out)
+                else
+                    out[#out + 1] = c
+                    i = i + 1
+                end
+            end
+            return nil
+        end
+
+        _G.Mod_ShowServerNotification = function(payload)
+            pcall(function()
+                local text = _G.Mod_ExtractJsonString(payload, "notification")
+                if not text or text == "" then return end
+                local alertText = "<size=22><b><color=#FFFF00>⚠️ " .. text .. " ⚠️</color></b></size>"
+                if _G.FloatingTipUtility and _G.FloatingTipUtility.QuickMsg then
+                    _G.FloatingTipUtility.QuickMsg(alertText)
+                elseif _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                    _G.FloatingWordUtility.QuickMsg(alertText)
+                end
+                if _G.WriteLog then _G.WriteLog("[Notification] " .. text) end
+            end)
+        end
+
 
         -- =========================================================================
         -- [MOD FEATURE]: HÀM BĂM MD5 & GIẢI MÃ BASE64 TOKEN BẢN QUYỀN
@@ -12273,6 +12324,8 @@ local function CreateModUI()
                                 return
                             end
 
+                            _G.Mod_ShowServerNotification(payload)
+
                             local apiObj = Mod_ParseJSON(payload)
                             if apiObj and apiObj.status == "ACTIVE" and apiObj.token then
                                 if _G.CheckModAuth and _G.CheckModAuth(apiObj.token, true) then
@@ -12287,7 +12340,7 @@ local function CreateModUI()
                                 end
                             elseif apiObj and apiObj.error then
                                 MarkAuthInvalid()
-                                _G.Mod_ActiveStatusMsg = tostring(apiObj.error)
+                                _G.Mod_ActiveStatusMsg = _G.Mod_ExtractJsonString(payload, "error") or tostring(apiObj.error)
                                 if callback then callback(true, false, _G.Mod_ActiveStatusMsg) end
                             else
                                 MarkAuthInvalid()

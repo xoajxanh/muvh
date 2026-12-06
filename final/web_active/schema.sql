@@ -106,3 +106,18 @@ BEGIN
         CONSTRAINT [FK_MessageTemplate_User] FOREIGN KEY ([createdById]) REFERENCES [dbo].[User]([id])
     );
 END;
+
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Notification')
+BEGIN
+    CREATE TABLE [dbo].[Notification] (
+        [id] NVARCHAR(100) NOT NULL PRIMARY KEY,
+        [content] NVARCHAR(MAX) NOT NULL,
+        [startAt] DATETIME2 NOT NULL,
+        [endAt] DATETIME2 NOT NULL,
+        [isActive] BIT NOT NULL DEFAULT 1,
+        [createdById] NVARCHAR(100) NULL,
+        [createdAt] DATETIME2 NOT NULL DEFAULT GETDATE(),
+        [updatedAt] DATETIME2 NOT NULL DEFAULT GETDATE()
+    );
+    CREATE INDEX [IX_Notification_Active_Time] ON [dbo].[Notification] ([isActive], [startAt], [endAt]);
+END;

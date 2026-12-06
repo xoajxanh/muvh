@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, ensureInitialSeed } from '@/lib/db';
+import { attachNotification } from '@/lib/notification';
 import { generateEncryptedToken } from '@/lib/keygen';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +11,10 @@ export const dynamic = 'force-dynamic';
 // =========================================================================
 
 export async function GET(req: NextRequest) {
+  return attachNotification(await handleCheck(req));
+}
+
+async function handleCheck(req: NextRequest): Promise<NextResponse> {
   try {
     await ensureInitialSeed();
     const { searchParams } = new URL(req.url);
@@ -20,7 +25,7 @@ export async function GET(req: NextRequest) {
     const isLogin = searchParams.get('isLogin') === '1';
 
     if (!sn || !uid) {
-      return NextResponse.json({ error: 'Thiếu tham số sn (Serial MD5) hoặc uid (Character ID)' }, { status: 400 });
+      return NextResponse.json({ error: 'Thiếu tham số sn (Serial MD5) hoặc uid (Character ID). Liên hệ zl: 0923144441' }, { status: 400 });
     }
 
     const cleanSn = sn.trim();
@@ -53,14 +58,14 @@ export async function GET(req: NextRequest) {
 
       if (deletedToken) {
         return NextResponse.json({
-          error: 'Token bản quyền đã bị thu hồi hoặc xóa bởi quản trị viên',
+          error: 'Token bản quyền đã bị thu hồi hoặc xóa bởi quản trị viên. Liên hệ zl: 0923144441',
           status: 'DELETED',
           isDeleted: true,
         }, { status: 403 });
       }
 
       return NextResponse.json({
-        error: 'Không tìm thấy Token bản quyền tương ứng với thiết bị và nhân vật này',
+        error: 'Không tìm thấy Token bản quyền tương ứng với thiết bị và nhân vật này. Liên hệ zl: 0923144441',
         status: 'NOT_FOUND',
       }, { status: 444 });
     }
@@ -84,7 +89,7 @@ export async function GET(req: NextRequest) {
 
       if (token.parent.isDeleted) {
         return NextResponse.json({
-          error: `Token chính liên kết (${parentLabel}) đã bị thu hồi hoặc xóa bởi quản trị viên`,
+          error: `Token chính liên kết (${parentLabel}) đã bị thu hồi hoặc xóa bởi quản trị viên. Liên hệ zl: 0923144441`,
           status: 'DELETED',
           isDeleted: true,
           isSubToken: true,
@@ -97,7 +102,7 @@ export async function GET(req: NextRequest) {
       const parentExpireAt = new Date(token.parent.expireAt);
       if (parentExpireAt < now) {
         return NextResponse.json({
-          error: `Token chính liên kết (${parentLabel}) đã hết hạn sử dụng. Vui lòng gia hạn Token máy chính!`,
+          error: `Token chính liên kết (${parentLabel}) đã hết hạn sử dụng. Vui lòng gia hạn Token máy chính! Liên hệ zl: 0923144441`,
           status: 'EXPIRED',
           isExpired: true,
           expireAt: token.parent.expireAt,
@@ -149,7 +154,7 @@ export async function GET(req: NextRequest) {
       // Token độc lập / Token chính
       if (new Date(token.expireAt) < now) {
         return NextResponse.json({
-          error: 'Token bản quyền đã hết hạn sử dụng',
+          error: 'Token bản quyền đã hết hạn sử dụng. Liên hệ zl: 0923144441',
           status: 'EXPIRED',
           isExpired: true,
           expireAt: token.expireAt,
@@ -176,7 +181,7 @@ export async function GET(req: NextRequest) {
     if (concurrentToken) {
       const otherName = concurrentToken.lastCharacterName || concurrentToken.characterUid || 'khác';
       return NextResponse.json({
-        error: `Mã máy này đang có nhân vật [${otherName}] đang chơi! Gói phụ chỉ được chơi luân phiên, không thể mở 2 acc song song cùng lúc.`,
+        error: `Mã máy này đang có nhân vật [${otherName}] đang chơi! Gói phụ chỉ được chơi luân phiên, không thể mở 2 acc song song cùng lúc. Liên hệ zl: 0923144441`,
         status: 'CONCURRENT_BLOCKED',
       }, { status: 403 });
     }
@@ -209,6 +214,6 @@ export async function GET(req: NextRequest) {
       ...(parentUidResult ? { parentCharacterUid: parentUidResult } : {}),
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Lỗi server khi xử lý cấu hình' }, { status: 500 });
+    return NextResponse.json({ error: (err.message || 'Lỗi server khi xử lý cấu hình') + ' Liên hệ zl: 0923144441' }, { status: 500 });
   }
 }

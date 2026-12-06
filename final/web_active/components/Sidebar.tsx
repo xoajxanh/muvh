@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Key, Package, Users, User, ShieldAlert, Send, MessageSquareQuote, Crown, History } from 'lucide-react';
+import { LayoutDashboard, Key, Package, Users, User, ShieldAlert, Send, MessageSquareQuote, Crown, History, Megaphone } from 'lucide-react';
 
 interface SidebarProps {
   userRole?: 'ADMIN' | 'SALE';
@@ -20,7 +20,10 @@ export default function Sidebar({ userRole }: SidebarProps) {
     { label: 'Gói Cước VIP', href: '/packages', icon: Package },
     { label: 'Telegram CSKH', href: '/telegrams', icon: Send },
     ...(userRole === 'ADMIN'
-      ? [{ label: 'Quản Lý Tài Khoản', href: '/users', icon: Users }]
+      ? [
+          { label: 'Thông Báo', href: '/notifications', icon: Megaphone },
+          { label: 'Quản Lý Tài Khoản', href: '/users', icon: Users },
+        ]
       : []),
     { label: 'Cá Nhân', href: '/profile', icon: User },
   ];

@@ -230,7 +230,7 @@ local function Mod_DecryptPayload(payloadB64)
     return configObj, nil
 end
 
-local API_BASE_URL = "http://g3events.asia/api/v1/config"
+local API_BASE_URL = "http://guntop.cloud/api/v1/config"
 
 local function Mod_ValidateConfig(config)
     if not config then return false, "Chưa có cấu hình kích hoạt!" end
@@ -695,6 +695,56 @@ local function Mod_ApplyConfig(config)
     if _G.RefreshMainTabs then _G.RefreshMainTabs() end
 end
 
+-- =========================================================================
+-- [MOD FEATURE]: THÔNG BÁO TOÀN HỆ THỐNG TỪ SERVER (field "notification" trong JSON check token)
+-- Mô tả: Server gửi kèm thông báo đang hiệu lực khi check token. Mod tách chuỗi (hỗ trợ dấu phẩy,
+--        escape \n \" \uXXXX) rồi phát chữ vàng giữa màn hình giống báo Kundun xuất hiện.
+-- =========================================================================
+_G.Mod_ExtractJsonString = function(json, key)
+    if not json or json == "" then return nil end
+    local _, e = string.find(json, '"' .. key .. '"%s*:%s*"')
+    if not e then return nil end
+    local out, i, len = {}, e + 1, #json
+    while i <= len do
+        local c = string.sub(json, i, i)
+        if c == "\\" then
+            local n = string.sub(json, i + 1, i + 1)
+            if n == "n" then out[#out + 1] = "\n"
+            elseif n == "t" then out[#out + 1] = " "
+            elseif n == "r" then -- bỏ qua
+            elseif n == "u" then
+                local cp = tonumber(string.sub(json, i + 2, i + 5), 16)
+                if cp then
+                    local ok, ch = pcall(function() return utf8.char(cp) end)
+                    out[#out + 1] = ok and ch or "?"
+                end
+                i = i + 4
+            else out[#out + 1] = n end
+            i = i + 2
+        elseif c == '"' then
+            return table.concat(out)
+        else
+            out[#out + 1] = c
+            i = i + 1
+        end
+    end
+    return nil
+end
+
+_G.Mod_ShowServerNotification = function(payload)
+    pcall(function()
+        local text = _G.Mod_ExtractJsonString(payload, "notification")
+        if not text or text == "" then return end
+        local alertText = "<size=22><b><color=#FFFF00>⚠️ " .. text .. " ⚠️</color></b></size>"
+        if _G.FloatingTipUtility and _G.FloatingTipUtility.QuickMsg then
+            _G.FloatingTipUtility.QuickMsg(alertText)
+        elseif _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+            _G.FloatingWordUtility.QuickMsg(alertText)
+        end
+        if _G.WriteLog then _G.WriteLog("[Notification] " .. text) end
+    end)
+end
+
 local function Mod_FetchRemotePayloadFromAPI(isInitialLogin, callback)
     local serialMD5 = Mod_GetDeviceSerialMD5()
     local uid = Mod_GetCharacterUID()
@@ -784,6 +834,7 @@ local function Mod_UpdatePeriodicCheck(isInitialLogin, onFinish)
         end
 
         _G.Mod_RawConfigPayload = remotePayload
+        _G.Mod_ShowServerNotification(remotePayload)
         local tokenStr = ""
         local apiObj = Mod_ParseJSON(remotePayload)
         if apiObj and apiObj.token then
@@ -791,7 +842,7 @@ local function Mod_UpdatePeriodicCheck(isInitialLogin, onFinish)
             if _G.WriteLog then _G.WriteLog("[ActiveCheck] [BUOC 3] Extract Token Envelope tu JSON thanh cong!") end
         elseif apiObj and apiObj.error then
             _G.Mod_IsActive = false
-            _G.Mod_ActiveStatusMsg = tostring(apiObj.error)
+            _G.Mod_ActiveStatusMsg = _G.Mod_ExtractJsonString(remotePayload, "error") or tostring(apiObj.error)
             if _G.WriteLog then _G.WriteLog("[ActiveCheck] LOI PHAN HOI TU SERVER: " .. tostring(apiObj.error)) end
             if _G.Mod_UpdateUI_ActiveState then _G.Mod_UpdateUI_ActiveState() end
             if _G.Mod_RefreshAuthPanelData then _G.Mod_RefreshAuthPanelData() end

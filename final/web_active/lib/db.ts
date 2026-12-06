@@ -54,6 +54,28 @@ export async function ensureInitialSeed() {
       console.error('Column check warning:', migErr);
     }
 
+    // Bảng Notification (thông báo toàn hệ thống gửi kèm API check token) - tự tạo nếu chưa có
+    try {
+      await prisma.$executeRawUnsafe(`
+        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Notification')
+        BEGIN
+          CREATE TABLE [dbo].[Notification] (
+            [id] NVARCHAR(100) NOT NULL PRIMARY KEY,
+            [content] NVARCHAR(MAX) NOT NULL,
+            [startAt] DATETIME2 NOT NULL,
+            [endAt] DATETIME2 NOT NULL,
+            [isActive] BIT NOT NULL DEFAULT 1,
+            [createdById] NVARCHAR(100) NULL,
+            [createdAt] DATETIME2 NOT NULL DEFAULT GETDATE(),
+            [updatedAt] DATETIME2 NOT NULL DEFAULT GETDATE()
+          );
+          CREATE INDEX [IX_Notification_Active_Time] ON [dbo].[Notification] ([isActive], [startAt], [endAt]);
+        END;
+      `);
+    } catch (notiErr) {
+      console.error('Notification table check warning:', notiErr);
+    }
+
     const userCount = await prisma.user.count();
     if (userCount === 0) {
       console.log('Seeding initial Super Admin user...');
