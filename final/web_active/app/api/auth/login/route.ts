@@ -20,6 +20,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tên đăng nhập hoặc mật khẩu không chính xác' }, { status: 401 });
     }
 
+    if (user.isLocked) {
+      return NextResponse.json({ error: 'Tài khoản đã bị khóa. Vui lòng liên hệ Admin.' }, { status: 403 });
+    }
+
     const sessionPayload = {
       userId: user.id,
       username: user.username,

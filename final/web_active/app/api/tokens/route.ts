@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma, ensureInitialSeed } from '@/lib/db';
 import { generateEncryptedToken } from '@/lib/keygen';
+import { recordCreatePayment } from '@/lib/payments';
 
 export const dynamic = 'force-dynamic';
 
@@ -266,6 +267,16 @@ export async function POST(req: NextRequest) {
         createdById: session.userId,
         parentId,
       },
+    });
+
+    // Ghi sổ thanh toán (lần thu tiền đầu tiên)
+    await recordCreatePayment(prisma, {
+      tokenId: tokenRecord.id,
+      amount: Number(price ?? 0),
+      days: duration,
+      startAt: tokenRecord.createdAt,
+      endAt: expireAt,
+      createdById: session.userId,
     });
 
     // Create Audit Log Note

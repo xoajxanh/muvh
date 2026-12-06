@@ -183,10 +183,10 @@ export default function PackagesPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#0b0f19]">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#0b0f19]">
       <Sidebar userRole={user.role} />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
         <main className="p-6 md:p-8 space-y-6 flex-1 overflow-y-auto">

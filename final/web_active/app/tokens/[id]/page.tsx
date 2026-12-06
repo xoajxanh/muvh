@@ -358,23 +358,23 @@ export default function TokenDetailPage() {
                 <div className="flex items-center gap-3">
                   <h1 className="text-2xl font-bold text-white font-mono">{token.deviceSnMd5}</h1>
                   {token.isDeleted ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40 flex items-center gap-1">
+                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40 flex items-center gap-1">
                       <Ban className="w-3 h-3" /> ĐÃ XÓA (SALE)
                     </span>
                   ) : isExpired ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1">
+                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1">
                       <Clock className="w-3 h-3" /> ĐÃ HẾT HẠN
                     </span>
                   ) : (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                       HOẠT ĐỘNG
                     </span>
                   )}
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                  <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
                     {packageName}
                   </span>
                   {token.isTest && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-purple-500/20 text-purple-300 border border-purple-500/40 tracking-wider">
+                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-black bg-purple-500/20 text-purple-300 border border-purple-500/40 tracking-wider">
                       [TEST]
                     </span>
                   )}
@@ -427,7 +427,7 @@ export default function TokenDetailPage() {
                   <div>
                     <div className="font-bold text-white text-sm flex items-center gap-2">
                       TOKEN MÁY PHỤ (LIÊN KẾT THEO TOKEN MÁY CHÍNH)
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 font-black">
+                      <span className="text-[10px] whitespace-nowrap px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 font-black">
                         MÁY PHỤ
                       </span>
                     </div>
@@ -452,7 +452,7 @@ export default function TokenDetailPage() {
                   <div>
                     <div className="font-bold text-white text-sm flex items-center gap-2">
                       TOKEN NHÂN VẬT PHỤ (LIÊN KẾT THEO TOKEN CHA)
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-black">
+                      <span className="text-[10px] whitespace-nowrap px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-black">
                         NV PHỤ
                       </span>
                     </div>
@@ -1264,15 +1264,15 @@ export default function TokenDetailPage() {
                               >
                                 <td className="py-3 px-4 whitespace-nowrap">
                                   {child.isDeleted ? (
-                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40">
+                                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40">
                                       ĐÃ XÓA
                                     </span>
                                   ) : childActive ? (
-                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                                       HOẠT ĐỘNG
                                     </span>
                                   ) : (
-                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
                                       HẾT HẠN (THEO CHA)
                                     </span>
                                   )}
@@ -1362,15 +1362,15 @@ export default function TokenDetailPage() {
                               >
                                 <td className="py-3 px-4 whitespace-nowrap">
                                   {child.isDeleted ? (
-                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40">
+                                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40">
                                       ĐÃ XÓA
                                     </span>
                                   ) : childActive ? (
-                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20">
                                       HOẠT ĐỘNG
                                     </span>
                                   ) : (
-                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
                                       HẾT HẠN (THEO MÁY CHÍNH)
                                     </span>
                                   )}

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
+import RenewTokenModal from '@/components/RenewTokenModal';
 import {
   Crown,
   PlusCircle,
@@ -26,11 +27,13 @@ import {
   Sparkles,
   Flame,
   Info,
+  RefreshCw,
 } from 'lucide-react';
 
 export default function SvipTokensPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  const [renewToken, setRenewToken] = useState<any>(null);
   // =========================================================================
   // [MOD FEATURE]: KHỞI TẠO BỘ LỌC TỪ URL SEARCH PARAMS CHO SVIP TOKENS
   // Mô tả: Hỗ trợ nhận createdBy, search và action từ Dashboard chuyển sang
@@ -319,7 +322,7 @@ export default function SvipTokensPage() {
   const getStatusBadge = (t: any) => {
     if (t.isDeleted) {
       return (
-        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1 w-fit">
+        <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1 w-fit">
           <Ban className="w-3 h-3" /> Đã thu hồi
         </span>
       );
@@ -330,20 +333,20 @@ export default function SvipTokensPage() {
 
     if (isExpired) {
       return (
-        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-700/50 text-slate-400 border border-slate-600 flex items-center gap-1 w-fit">
+        <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-700/50 text-slate-400 border border-slate-600 flex items-center gap-1 w-fit">
           <Clock className="w-3 h-3" /> Hết hạn
         </span>
       );
     }
     if (isExpiringSoon) {
       return (
-        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center gap-1 w-fit">
+        <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center gap-1 w-fit">
           <AlertTriangle className="w-3 h-3" /> Sắp hết hạn
         </span>
       );
     }
     return (
-      <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-fit">
+      <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-fit">
         <CheckCircle2 className="w-3 h-3" /> Hoạt động
       </span>
     );
@@ -393,14 +396,27 @@ export default function SvipTokensPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-950 text-slate-100 font-sans">
+    <div className="flex h-[100dvh] overflow-hidden bg-slate-950 text-slate-100 font-sans">
       <Sidebar userRole={user?.role} />
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+      {renewToken && (
+        <RenewTokenModal
+          token={renewToken}
+          isAdmin={user?.role === 'ADMIN'}
+          onClose={() => setRenewToken(null)}
+          onError={(m) => setToast({ message: m, type: 'error' })}
+          onDone={(m) => {
+            setRenewToken(null);
+            setToast({ message: m, type: 'success' });
+            loadTokens();
+          }}
+        />
+      )}
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
-        <main className="flex-1 p-6 md:p-8 space-y-6 max-w-7xl mx-auto w-full">
+        <main className="flex-1 min-h-0 p-4 sm:p-6 md:p-8 flex flex-col gap-6 overflow-y-auto md:overflow-hidden w-full max-w-7xl mx-auto">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -485,11 +501,11 @@ export default function SvipTokensPage() {
           </div>
 
           {/* Tokens Table */}
-          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden">
-            <div className="overflow-x-auto">
+          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden md:flex-1 md:min-h-0 flex flex-col">
+            <div className="overflow-auto md:flex-1 md:min-h-0 max-h-[75vh] md:max-h-none">
               <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-800 bg-slate-900/60 text-slate-400 text-xs uppercase tracking-wider">
+                <thead className="sticky top-0 z-10 bg-slate-900">
+                  <tr className="border-b border-slate-800 bg-slate-900 text-slate-400 text-xs uppercase tracking-wider">
                     <th className="py-3.5 px-4 font-semibold">Mã Thiết Bị (MD5)</th>
                     <th className="py-3.5 px-4 font-semibold">UID Nhân Vật</th>
                     <th className="py-3.5 px-4 font-semibold">Cấp Chuyển</th>
@@ -539,7 +555,7 @@ export default function SvipTokensPage() {
                           </td>
                           <td className="py-3.5 px-4">
                             {isAll ? (
-                              <span className="px-2 py-0.5 rounded-full text-xs font-extrabold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 flex items-center gap-1 w-fit shadow-sm shadow-fuchsia-500/10">
+                              <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-extrabold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 flex items-center gap-1 w-fit shadow-sm shadow-fuchsia-500/10">
                                 <Sparkles className="w-3 h-3 text-fuchsia-400" /> ALL (MỌI NV)
                               </span>
                             ) : (
@@ -589,9 +605,18 @@ export default function SvipTokensPage() {
                               >
                                 <Copy className="w-4 h-4" />
                               </button>
+                              {!token.isDeleted && !token.parentId && (user?.role === 'ADMIN' || new Date(token.expireAt) >= new Date()) && (
+                                <button
+                                  onClick={() => setRenewToken(token)}
+                                  title="Gia hạn (ghi sổ thanh toán)"
+                                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition"
+                                >
+                                  <RefreshCw className="w-4 h-4" />
+                                </button>
+                              )}
                               <button
                                 onClick={() => openEditModal(token)}
-                                title="Chỉnh sửa / Gia hạn"
+                                title="Chỉnh sửa token"
                                 className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 transition"
                               >
                                 <Edit className="w-4 h-4" />

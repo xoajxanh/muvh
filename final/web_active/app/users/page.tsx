@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
-import { Users, UserPlus, ShieldCheck, KeyRound, Trash2, Edit3, X } from 'lucide-react';
+import { Users, UserPlus, ShieldCheck, KeyRound, Trash2, Edit3, X, Lock, Unlock } from 'lucide-react';
 
 export default function UsersPage() {
   const router = useRouter();
@@ -21,6 +21,11 @@ export default function UsersPage() {
   const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState<'ADMIN' | 'SALE'>('SALE');
   const [submitting, setSubmitting] = useState(false);
+
+  // Modal sửa tài khoản
+  const [editUser, setEditUser] = useState<any>(null);
+  const [editName, setEditName] = useState('');
+  const [editPassword, setEditPassword] = useState('');
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -71,7 +76,7 @@ export default function UsersPage() {
       const res = await fetch('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password, displayName, role }),
+        body: JSON.stringify({ username, password, displayName, role: 'SALE' }),
       });
 
       const json = await res.json();
@@ -87,6 +92,52 @@ export default function UsersPage() {
       loadUsers();
     } catch (err: any) {
       setToast({ message: err.message || 'Lỗi hệ thống', type: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleToggleLock = async (u: any) => {
+    const lock = !u.isLocked;
+    if (!confirm(lock ? `Khóa tài khoản [${u.displayName}]? Nhân viên sẽ không thể đăng nhập.` : `Mở khóa tài khoản [${u.displayName}]?`)) return;
+    try {
+      const res = await fetch(`/api/users/${u.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isLocked: lock }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Không thể cập nhật');
+      setToast({ message: lock ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản', type: 'success' });
+      loadUsers();
+    } catch (e: any) {
+      setToast({ message: e.message || 'Có lỗi xảy ra', type: 'error' });
+    }
+  };
+
+  const openEdit = (u: any) => {
+    setEditUser(u);
+    setEditName(u.displayName);
+    setEditPassword('');
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editUser) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/users/${editUser.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: editName, newPassword: editPassword }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Không thể cập nhật');
+      setToast({ message: 'Đã cập nhật tài khoản', type: 'success' });
+      setEditUser(null);
+      loadUsers();
+    } catch (err: any) {
+      setToast({ message: err.message || 'Có lỗi xảy ra', type: 'error' });
     } finally {
       setSubmitting(false);
     }
@@ -118,13 +169,13 @@ export default function UsersPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#0b0f19]">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#0b0f19]">
       <Sidebar userRole={currentUser.role} />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={currentUser} />
 
-        <main className="p-6 md:p-8 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-4 sm:p-6 md:p-8 flex flex-col gap-6 flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
           {/* Header */}
@@ -135,7 +186,7 @@ export default function UsersPage() {
                 <Users className="w-5 h-5 text-cyan-400" />
               </h1>
               <p className="text-xs text-slate-400 mt-1">
-                Phân quyền tài khoản Admin Siêu Cấp và Nhân viên CSKH (Sale)
+                Tạo, sửa, khóa / mở khóa và xóa tài khoản Nhân viên CSKH (Sale)
               </p>
             </div>
 
@@ -149,7 +200,7 @@ export default function UsersPage() {
           </div>
 
           {/* Table */}
-          <div className="glass-card p-6 rounded-2xl">
+          <div className="glass-card p-4 sm:p-6 rounded-2xl md:flex-1 md:min-h-0 flex flex-col">
             {loading ? (
               <div className="py-12 text-center text-slate-400 text-xs">Đang tải tài khoản...</div>
             ) : (
@@ -160,6 +211,7 @@ export default function UsersPage() {
                       <th className="py-3.5 px-4">Tên Hiển Thị</th>
                       <th className="py-3.5 px-4">Tên Đăng Nhập</th>
                       <th className="py-3.5 px-4">Quyền Hạn (Role)</th>
+                      <th className="py-3.5 px-4">Trạng Thái</th>
                       <th className="py-3.5 px-4">Số Token Đã Tạo</th>
                       <th className="py-3.5 px-4">Ngày Tạo</th>
                       <th className="py-3.5 px-4 text-right">Thao Tác</th>
@@ -177,7 +229,7 @@ export default function UsersPage() {
                         <td className="py-3.5 px-4 font-mono text-cyan-300 font-semibold">@{u.username}</td>
                         <td className="py-3.5 px-4">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            className={`whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                               u.role === 'ADMIN'
                                 ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                                 : 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20'
@@ -186,12 +238,41 @@ export default function UsersPage() {
                             {u.role === 'ADMIN' ? 'SUPER ADMIN' : 'SALE STAFF'}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-semibold text-indigo-300">{u._count?.tokens || 0} tokens</td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                              u.isLocked
+                                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                                : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                            }`}
+                          >
+                            {u.isLocked ? 'ĐÃ KHÓA' : 'HOẠT ĐỘNG'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 font-semibold text-indigo-300 whitespace-nowrap">{u._count?.tokens || 0} tokens</td>
                         <td className="py-3.5 px-4 text-slate-400">
                           {new Date(u.createdAt).toLocaleDateString('vi-VN')}
                         </td>
                         <td className="py-3.5 px-4 text-right">
-                          {u.id !== currentUser.userId && (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => openEdit(u)}
+                              className="p-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 rounded-lg transition"
+                              title="Sửa tên / đổi mật khẩu"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleToggleLock(u)}
+                              className={`p-1.5 border rounded-lg transition ${
+                                u.isLocked
+                                  ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20'
+                                  : 'bg-slate-800 hover:bg-slate-700 text-orange-400 border-slate-700'
+                              }`}
+                              title={u.isLocked ? 'Mở khóa tài khoản' : 'Khóa tài khoản'}
+                            >
+                              {u.isLocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                            </button>
                             <button
                               onClick={() => handleDeleteUser(u.id, u.displayName)}
                               className="p-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 rounded-lg transition"
@@ -199,7 +280,7 @@ export default function UsersPage() {
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
-                          )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -208,6 +289,45 @@ export default function UsersPage() {
               </div>
             )}
           </div>
+
+          {/* Modal Sửa tài khoản */}
+          {editUser && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+              <div className="glass-card w-full max-w-md p-6 rounded-2xl space-y-4 border border-slate-800 relative">
+                <button onClick={() => setEditUser(null)} className="absolute top-4 right-4 p-1 text-slate-400 hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
+                <h3 className="font-bold text-slate-100 text-base flex items-center gap-2">
+                  <Edit3 className="w-5 h-5 text-amber-400" /> Sửa tài khoản @{editUser.username}
+                </h3>
+                <form onSubmit={handleSaveEdit} className="space-y-4 text-xs">
+                  <div>
+                    <label className="block font-semibold text-slate-300 mb-1">Tên Hiển Thị</label>
+                    <input
+                      type="text"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-100"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-300 mb-1">Mật khẩu mới (bỏ trống nếu không đổi)</label>
+                    <input
+                      type="password"
+                      value={editPassword}
+                      onChange={(e) => setEditPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-100"
+                    />
+                  </div>
+                  <button type="submit" disabled={submitting} className="w-full py-3 gradient-button text-white font-bold rounded-xl shadow-lg text-xs">
+                    {submitting ? 'Đang lưu...' : 'LƯU THAY ĐỔI'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
 
           {/* Modal Create User */}
           {showModal && (
@@ -259,18 +379,6 @@ export default function UsersPage() {
                       className="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-100"
                       required
                     />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-slate-300 mb-1">Quyền Hạn (Role)</label>
-                    <select
-                      value={role}
-                      onChange={(e) => setRole(e.target.value as 'ADMIN' | 'SALE')}
-                      className="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-100 font-semibold"
-                    >
-                      <option value="SALE">SALE (Tạo/Sửa token, Không xóa token)</option>
-                      <option value="ADMIN">ADMIN (Toàn quyền quản trị)</option>
-                    </select>
                   </div>
 
                   <button

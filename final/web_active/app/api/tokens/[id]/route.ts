@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { generateEncryptedToken } from '@/lib/keygen';
+import { syncPriceToLedger } from '@/lib/payments';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getSessionUser(req);
@@ -254,7 +255,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
     const newDuration = durationDays !== undefined ? Number(durationDays) : existingToken.durationDays;
     // Tính hạn sử dụng: Nếu là token con, kế thừa từ cha; nếu độc lập, tính từ createdAt
-    const baseCreatedAt = new Date(existingToken.createdAt);
+    // Sau khi gia hạn: mốc tính hạn = ngày bắt đầu kỳ gia hạn (periodStartAt); chưa gia hạn lần nào thì dùng ngày tạo
+    const baseCreatedAt = new Date((existingToken as any).periodStartAt ?? existingToken.createdAt);
     let expireAt = new Date(baseCreatedAt.getTime() + newDuration * 86400 * 1000);
     const effectiveParentId = newParentId !== undefined ? newParentId : existingToken.parentId;
     if (effectiveParentId) {
@@ -343,6 +345,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       },
     });
 
+    // Đồng bộ sổ thanh toán nếu giá bị sửa tay
+    if (price !== undefined) {
+      await syncPriceToLedger(prisma, existingToken, Number(price));
+    }
+
     // Đồng bộ thời hạn cho tất cả các Token Con nếu Token Cha được gia hạn/cập nhật hạn
     await prisma.token.updateMany({
       where: { parentId: id },
@@ -426,6 +433,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     // Admin Hard Delete - Atomically delete dependent notes and token
     await prisma.$transaction([
       prisma.tokenNote.deleteMany({ where: { tokenId: id } }),
+      prisma.tokenPayment.deleteMany({ where: { tokenId: id } }),
       prisma.token.delete({ where: { id } }),
     ]);
 

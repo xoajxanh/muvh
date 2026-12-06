@@ -472,10 +472,10 @@ export default function MessageTemplatesPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#0b0f19]">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#0b0f19]">
       <Sidebar userRole={user.role} />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
         <main className="p-4 md:p-8 space-y-6 flex-1 overflow-y-auto">
@@ -491,7 +491,7 @@ export default function MessageTemplatesPage() {
                 <div>
                   <h1 className="text-2xl font-bold text-white flex items-center gap-2">
                     Mẫu Tin Nhắn Trả Lời Nhanh
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 font-medium">
+                    <span className="text-xs whitespace-nowrap px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 font-medium">
                       Sale Kit
                     </span>
                   </h1>
@@ -577,7 +577,7 @@ export default function MessageTemplatesPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${getCategoryBadgeClass(
+                            className={`whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${getCategoryBadgeClass(
                               tpl.category
                             )}`}
                           >
@@ -586,14 +586,14 @@ export default function MessageTemplatesPage() {
 
                           {tpl.isGlobal ? (
                             <span
-                              className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 flex items-center gap-1"
+                              className="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 flex items-center gap-1"
                               title="Mẫu chung toàn Team"
                             >
                               <Globe className="w-3 h-3" /> Toàn Team
                             </span>
                           ) : (
                             <span
-                              className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700/60 flex items-center gap-1"
+                              className="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700/60 flex items-center gap-1"
                               title="Mẫu cá nhân"
                             >
                               <UserIcon className="w-3 h-3" /> Cá nhân

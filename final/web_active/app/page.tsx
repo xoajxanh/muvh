@@ -100,23 +100,23 @@ export default function HomePage() {
           {/* Actions */}
           <div className="flex items-center gap-2 sm:gap-3">
             <a
-              href="https://zalo.me/0386918686"
+              href="https://zalo.me/0923144441"
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs sm:text-sm transition-all shadow-lg shadow-blue-600/30 border border-blue-400/40 active:scale-95"
             >
               <MessageCircle className="w-4 h-4" />
-              <span>Zalo 0386918686</span>
+              <span>Zalo 0923144441</span>
             </a>
 
             <a
-              href="https://t.me/vutmod"
+              href="https://t.me/legend92vn"
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs sm:text-sm transition-all shadow-lg shadow-sky-600/30 border border-sky-400/40 active:scale-95"
             >
               <Send className="w-4 h-4" />
-              <span>Telegram @vutmod</span>
+              <span>Telegram @legend92vn</span>
             </a>
 
             {user ? (
@@ -143,7 +143,7 @@ export default function HomePage() {
       {/* HERO SECTION */}
       <section className="relative z-10 pt-12 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="text-center space-y-6 max-w-4xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs sm:text-sm font-semibold tracking-wide uppercase shadow-inner">
+          <div className="inline-flex items-center gap-2 whitespace-nowrap px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs sm:text-sm font-semibold tracking-wide uppercase shadow-inner">
             <Sparkles className="w-4 h-4 animate-pulse text-emerald-400" />
             <span>Bản Mod MU Vĩnh Hằng Độc Quyền bởi VUT Team v1.0</span>
           </div>
@@ -162,22 +162,22 @@ export default function HomePage() {
 
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
             <a
-              href="https://zalo.me/0386918686"
+              href="https://zalo.me/0923144441"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2.5 px-7 py-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-base shadow-xl shadow-blue-600/25 border border-blue-400/40 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
             >
               <MessageCircle className="w-5 h-5" />
-              <span>LIÊN HỆ ZALO 0386918686</span>
+              <span>LIÊN HỆ ZALO 0923144441</span>
             </a>
             <a
-              href="https://t.me/vutmod"
+              href="https://t.me/legend92vn"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2.5 px-7 py-4 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-600 hover:from-sky-400 hover:to-cyan-500 text-white font-bold text-base shadow-xl shadow-sky-500/25 border border-sky-300/40 transition-all transform hover:-translate-y-0.5 active:translate-y-0"
             >
               <Send className="w-5 h-5" />
-              <span>LIÊN HỆ TELEGRAM @vutmod</span>
+              <span>LIÊN HỆ TELEGRAM @legend92vn</span>
             </a>
           </div>
 
@@ -656,29 +656,29 @@ export default function HomePage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
               <a
-                href="https://zalo.me/0386918686"
+                href="https://zalo.me/0923144441"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2.5 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white font-bold text-center text-xs border border-blue-400/40 shadow-lg shadow-blue-600/20 flex items-center justify-center gap-1.5 transition-all"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>Zalo 0386918686</span>
+                <span>Zalo 0923144441</span>
               </a>
               <a
-                href="https://t.me/vutmod"
+                href="https://t.me/legend92vn"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2.5 rounded-xl bg-sky-600/90 hover:bg-sky-500 text-white font-bold text-center text-xs border border-sky-400/40 shadow-lg shadow-sky-600/20 flex items-center justify-center gap-1.5 transition-all"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Telegram @vutmod</span>
+                <span>Telegram @legend92vn</span>
               </a>
             </div>
           </div>
 
           {/* Gói VIP */}
           <div className="p-6 rounded-2xl bg-gradient-to-b from-emerald-950/70 via-slate-900 to-slate-900 border-2 border-emerald-500 relative flex flex-col justify-between shadow-xl shadow-emerald-500/10">
-            <div className="absolute -top-3 right-6 px-3 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-green-500 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow-md">
+            <div className="absolute -top-3 right-6 whitespace-nowrap px-3 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-green-500 text-slate-950 font-black text-[11px] uppercase tracking-wider shadow-md">
               KHUYÊN DÙNG ★ VIP
             </div>
             <div>
@@ -713,22 +713,22 @@ export default function HomePage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4">
               <a
-                href="https://zalo.me/0386918686"
+                href="https://zalo.me/0923144441"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-center text-xs border border-blue-400/40 shadow-lg shadow-blue-600/20 flex items-center justify-center gap-1.5 transition-all"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>Zalo 0386918686</span>
+                <span>Zalo 0923144441</span>
               </a>
               <a
-                href="https://t.me/vutmod"
+                href="https://t.me/legend92vn"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-600 hover:from-sky-400 hover:to-emerald-500 text-white font-bold text-center text-xs border border-sky-300/40 shadow-lg shadow-sky-500/20 flex items-center justify-center gap-1.5 transition-all"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Telegram @vutmod</span>
+                <span>Telegram @legend92vn</span>
               </a>
             </div>
           </div>
@@ -786,22 +786,22 @@ export default function HomePage() {
 
           <div className="flex flex-wrap justify-center gap-4 pt-2">
             <a
-              href="https://zalo.me/0386918686"
+              href="https://zalo.me/0923144441"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2.5 px-8 py-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-base transition-all shadow-xl shadow-blue-600/30 border border-blue-400/40"
             >
               <MessageCircle className="w-5 h-5" />
-              <span>LIÊN HỆ ZALO 0386918686</span>
+              <span>LIÊN HỆ ZALO 0923144441</span>
             </a>
             <a
-              href="https://t.me/vutmod"
+              href="https://t.me/legend92vn"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2.5 px-8 py-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-base transition-all border border-sky-400/40 shadow-lg shadow-sky-500/20"
             >
               <Send className="w-5 h-5" />
-              <span>LIÊN HỆ TELEGRAM @vutmod</span>
+              <span>LIÊN HỆ TELEGRAM @legend92vn</span>
             </a>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
+import RenewTokenModal from '@/components/RenewTokenModal';
 import Link from 'next/link';
 import {
   Key,
@@ -24,11 +25,13 @@ import {
   GitFork,
   Users,
   Smartphone,
+  RefreshCw,
 } from 'lucide-react';
 
 export default function TokensPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  const [renewToken, setRenewToken] = useState<any>(null);
   const [tokens, setTokens] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -204,7 +207,7 @@ export default function TokensPage() {
     let mainBadge;
     if (tok.isDeleted) {
       mainBadge = (
-        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40 flex items-center gap-1 w-max">
+        <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40 flex items-center gap-1 w-max">
           <Ban className="w-3 h-3 text-rose-400" /> ĐÃ XÓA (SALE)
         </span>
       );
@@ -218,7 +221,7 @@ export default function TokensPage() {
       if (isDeviceSub) {
         mainBadge = (
           <div className="flex flex-col gap-1">
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-sky-500/20 text-sky-300 border border-sky-500/40 flex items-center gap-1 w-max shadow-sm shadow-sky-500/10">
+            <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-black bg-sky-500/20 text-sky-300 border border-sky-500/40 flex items-center gap-1 w-max shadow-sm shadow-sky-500/10">
               <Smartphone className="w-3 h-3 text-sky-400" /> TOKEN MÁY PHỤ
             </span>
             {tok.parent?.deviceSnMd5 && (
@@ -236,7 +239,7 @@ export default function TokensPage() {
       } else {
         mainBadge = (
           <div className="flex flex-col gap-1">
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 flex items-center gap-1 w-max shadow-sm shadow-indigo-500/10">
+            <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 flex items-center gap-1 w-max shadow-sm shadow-indigo-500/10">
               <Link2 className="w-3 h-3 text-indigo-400" /> TOKEN NV PHỤ
             </span>
             {tok.parent?.characterUid && (
@@ -256,19 +259,19 @@ export default function TokensPage() {
       const exp = new Date(tok.expireAt);
       if (exp < now) {
         mainBadge = (
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1 w-max">
+          <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1 w-max">
             <Clock className="w-3 h-3" /> HẾT HẠN
           </span>
         );
       } else if (exp <= threeDaysLater) {
         mainBadge = (
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1 w-max animate-pulse">
+          <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1 w-max animate-pulse">
             <AlertTriangle className="w-3 h-3" /> SẮP HẾT HẠN
           </span>
         );
       } else {
         mainBadge = (
-          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1 w-max">
+          <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1 w-max">
             <CheckCircle2 className="w-3 h-3" /> HOẠT ĐỘNG
           </span>
         );
@@ -279,12 +282,12 @@ export default function TokensPage() {
       <div className="flex items-center gap-1.5 flex-wrap">
         {mainBadge}
         {tok.isTest && (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-500/40 tracking-wider">
+          <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-500/40 tracking-wider">
             [TEST]
           </span>
         )}
         {tok._count?.children > 0 && (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
+          <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
             <GitFork className="w-2.5 h-2.5" /> +{tok._count.children} Phụ
           </span>
         )}
@@ -347,14 +350,27 @@ export default function TokensPage() {
   const endRecord = Math.min(pagination.page * pagination.limit, pagination.total);
 
   return (
-    <div className="flex min-h-screen bg-[#0b0f19]">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#0b0f19]">
       <Sidebar userRole={user.role} />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
-        <main className="p-6 md:p-8 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-4 sm:p-6 md:p-8 flex flex-col gap-6 flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+          {renewToken && (
+            <RenewTokenModal
+              token={renewToken}
+              isAdmin={user?.role === 'ADMIN'}
+              onClose={() => setRenewToken(null)}
+              onError={(m) => setToast({ message: m, type: 'error' })}
+              onDone={(m) => {
+                setRenewToken(null);
+                setToast({ message: m, type: 'success' });
+                fetchTokens(search, statusFilter, createdByFilter, page, limit);
+              }}
+            />
+          )}
 
           {/* Top Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -428,16 +444,16 @@ export default function TokensPage() {
           </div>
 
           {/* Tokens Table Card */}
-          <div className="glass-card p-6 rounded-2xl space-y-4">
+          <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-4 md:flex-1 md:min-h-0 flex flex-col">
             {loading ? (
               <div className="py-12 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
                 <div className="w-5 h-5 border-2 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin"></div>
                 Đang tải danh sách Token từ Server...
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-auto md:flex-1 md:min-h-0 max-h-[75vh] md:max-h-none">
                 <table className="w-full text-left text-xs text-slate-300">
-                  <thead className="bg-slate-900/80 uppercase text-slate-400 border-b border-slate-800 text-[11px] whitespace-nowrap">
+                  <thead className="sticky top-0 z-10 bg-slate-900 uppercase text-slate-400 border-b border-slate-800 text-[11px] whitespace-nowrap">
                     <tr>
                       <th className="py-3.5 px-4">Trạng Thái</th>
                       <th className="py-3.5 px-4">Khách Hàng</th>
@@ -536,6 +552,20 @@ export default function TokensPage() {
                               >
                                 Chi tiết ({tok._count?.notes || 0})
                               </Link>
+
+                              {/* Gia hạn (ghi sổ thanh toán) - token phụ kế thừa hạn từ cha nên không gia hạn riêng */}
+                              {!tok.isDeleted && !tok.parentId && (user.role === 'ADMIN' || new Date(tok.expireAt) >= new Date()) && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setRenewToken(tok);
+                                  }}
+                                  className="h-8 px-2.5 inline-flex items-center justify-center bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded-lg font-semibold text-[11px] transition"
+                                  title="Gia hạn Token"
+                                >
+                                  <RefreshCw className="w-3.5 h-3.5 mr-1" /> Gia hạn
+                                </button>
+                              )}
 
                               {/* Restore Button for Admin when Token is Soft-Deleted */}
                               {user.role === 'ADMIN' && tok.isDeleted && (

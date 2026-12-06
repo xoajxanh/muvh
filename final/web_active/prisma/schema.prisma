@@ -13,6 +13,7 @@ model User {
   passwordHash String
   displayName  String
   role         String      // "ADMIN" or "SALE"
+  isLocked     Boolean     @default(false)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   tokens       Token[]     @relation("UserTokens")
@@ -82,6 +83,8 @@ model Token {
   lastOnline              DateTime?
   lastCharacterName       String?
   lastServerName          String?
+  periodStartAt           DateTime?   // Ngày bắt đầu kỳ hiện tại (null = kỳ đầu tiên, tính từ createdAt)
+  payments                TokenPayment[]
   notes                   TokenNote[]
 
   parentId                String?
@@ -152,4 +155,23 @@ model Notification {
   updatedAt   DateTime @updatedAt
 
   @@index([isActive, startAt, endAt])
+}
+
+// Sổ thanh toán: mỗi lần tạo / gia hạn token là 1 dòng. Doanh thu tính theo paidAt.
+model TokenPayment {
+  id          String   @id @default(uuid())
+  tokenId     String
+  token       Token    @relation(fields: [tokenId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  type        String   // "CREATE" | "RENEW"
+  amount      Float    @default(0)
+  days        Float    @default(0)
+  startAt     DateTime // Ngày bắt đầu kỳ
+  endAt       DateTime // Ngày hết hạn của kỳ
+  paidAt      DateTime @default(now())
+  createdById String?
+  note        String?  @db.NVarChar(Max)
+  createdAt   DateTime @default(now())
+
+  @@index([tokenId])
+  @@index([paidAt])
 }

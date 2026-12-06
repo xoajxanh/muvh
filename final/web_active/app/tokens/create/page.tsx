@@ -648,7 +648,7 @@ export default function TokenCreatePage() {
                     <Sliders className="w-4 h-4" /> 3. Thông Số Cấu Hình Chi Tiết Mod
                   </h3>
                   {!isCustom && (
-                    <span className="text-[11px] font-semibold text-cyan-400 bg-cyan-500/10 px-2.5 py-1 rounded-full border border-cyan-500/20">
+                    <span className="text-[11px] font-semibold text-cyan-400 bg-cyan-500/10 whitespace-nowrap px-2.5 py-1 rounded-full border border-cyan-500/20">
                       Auto Pre-selected Theo Gói VIP
                     </span>
                   )}

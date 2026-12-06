@@ -230,7 +230,7 @@ local function Mod_DecryptPayload(payloadB64)
     return configObj, nil
 end
 
-local API_BASE_URL = "http://guntop.cloud/api/v1/config"
+local API_BASE_URL = "http://g3events.asia/api/v1/config"
 
 local function Mod_ValidateConfig(config)
     if not config then return false, "Chưa có cấu hình kích hoạt!" end

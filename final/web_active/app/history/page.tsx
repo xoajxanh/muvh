@@ -132,14 +132,14 @@ export default function HistoryPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-950 text-slate-100 font-sans">
+    <div className="flex h-[100dvh] overflow-hidden bg-slate-950 text-slate-100 font-sans">
       <Sidebar userRole={user?.role} />
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
-        <main className="flex-1 p-6 md:p-8 space-y-6 max-w-7xl mx-auto w-full">
+        <main className="flex-1 min-h-0 p-4 sm:p-6 md:p-8 flex flex-col gap-6 overflow-y-auto md:overflow-hidden w-full max-w-7xl mx-auto">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -200,11 +200,11 @@ export default function HistoryPage() {
           </div>
 
           {/* Device Table */}
-          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden">
-            <div className="overflow-x-auto">
+          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden md:flex-1 md:min-h-0 flex flex-col">
+            <div className="overflow-auto md:flex-1 md:min-h-0 max-h-[75vh] md:max-h-none">
               <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-slate-800 bg-slate-900/60 text-slate-400 text-xs uppercase tracking-wider">
+                <thead className="sticky top-0 z-10 bg-slate-900">
+                  <tr className="border-b border-slate-800 bg-slate-900 text-slate-400 text-xs uppercase tracking-wider">
                     <th className="py-3.5 px-4 font-semibold">Mã Thiết Bị (MD5)</th>
                     <th className="py-3.5 px-4 font-semibold">Nhân Vật Gần Nhất</th>
                     <th className="py-3.5 px-4 font-semibold">Server Gần Nhất</th>
@@ -281,17 +281,17 @@ export default function HistoryPage() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                          <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700">
                             {d.totalLogins} lần
                           </span>
                         </td>
                         <td className="py-3.5 px-4">
                           {d.lastStatus === 'SUCCESS' ? (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-fit">
+                            <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-fit">
                               <CheckCircle2 className="w-3 h-3" /> Thành công
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1 w-fit">
+                            <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1 w-fit">
                               <ShieldAlert className="w-3 h-3" /> Thất bại
                             </span>
                           )}

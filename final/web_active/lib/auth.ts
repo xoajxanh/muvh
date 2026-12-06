@@ -48,5 +48,30 @@ export async function getSessionUser(req?: NextRequest): Promise<UserSession | n
   }
 
   if (!token) return null;
-  return verifyJwtToken(token);
+  const session = verifyJwtToken(token);
+  if (!session) return null;
+  // Tài khoản bị khóa thì phiên đang đăng nhập cũng mất hiệu lực (cache ngắn để giảm truy vấn DB)
+  if (session.role !== 'ADMIN' && (await isUserLocked(session.userId))) return null;
+  return session;
+}
+
+const lockCache = new Map<string, { locked: boolean; ts: number }>();
+
+export function clearLockCache(userId?: string) {
+  if (userId) lockCache.delete(userId);
+  else lockCache.clear();
+}
+
+async function isUserLocked(userId: string): Promise<boolean> {
+  const hit = lockCache.get(userId);
+  if (hit && Date.now() - hit.ts < 10000) return hit.locked;
+  try {
+    const { prisma } = await import('./db');
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { isLocked: true } });
+    const locked = !u || u.isLocked; // tài khoản đã bị xóa cũng coi như không hợp lệ
+    lockCache.set(userId, { locked, ts: Date.now() });
+    return locked;
+  } catch {
+    return false; // lỗi DB: không chặn nhầm
+  }
 }

@@ -9,7 +9,9 @@ export async function GET(req: NextRequest) {
   }
 
   const users = await prisma.user.findMany({
+    where: { role: { not: 'ADMIN' } }, // Admin không hiện trong danh sách
     select: {
+      isLocked: true,
       id: true,
       username: true,
       displayName: true,
@@ -40,8 +42,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Vui lòng nhập đầy đủ thông tin' }, { status: 400 });
     }
 
-    if (!['ADMIN', 'SALE'].includes(role)) {
-      return NextResponse.json({ error: 'Role không hợp lệ (ADMIN hoặc SALE)' }, { status: 400 });
+    if (role !== 'SALE') {
+      return NextResponse.json({ error: 'Chỉ được tạo tài khoản nhân viên (SALE)' }, { status: 400 });
     }
 
     const existing = await prisma.user.findUnique({
@@ -57,7 +59,7 @@ export async function POST(req: NextRequest) {
         username: username.trim(),
         passwordHash: hashPassword(password),
         displayName: displayName.trim(),
-        role: role as 'ADMIN' | 'SALE',
+        role: 'SALE',
       },
       select: { id: true, username: true, displayName: true, role: true, createdAt: true },
     });

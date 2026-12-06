@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma, ensureInitialSeed } from '@/lib/db';
 import { generateSvipEncryptedToken } from '@/lib/keygen';
+import { recordCreatePayment } from '@/lib/payments';
 
 export const dynamic = 'force-dynamic';
 
@@ -173,6 +174,7 @@ export async function POST(req: NextRequest) {
         type: 'SVIP',
         durationDays: duration,
         expireAt,
+        periodStartAt: startDateTime,
         characterReincarnation: parsedMain,
         characterReincarnationSecondary: parsedSub,
         price: Boolean(isTest) ? 0 : Number(price ?? 0),
@@ -182,6 +184,16 @@ export async function POST(req: NextRequest) {
       include: {
         createdBy: { select: { displayName: true, username: true } },
       },
+    });
+
+    // Ghi sổ thanh toán (lần thu tiền đầu tiên)
+    await recordCreatePayment(prisma, {
+      tokenId: tokenRecord.id,
+      amount: tokenRecord.price,
+      days: duration,
+      startAt: startDateTime,
+      endAt: expireAt,
+      createdById: session.userId,
     });
 
     // Ghi log ghi chú khởi tạo nếu có

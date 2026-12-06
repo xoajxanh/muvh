@@ -12041,7 +12041,7 @@ local function CreateModUI()
         -- Mô tả: Gửi thông tin thiết bị (MD5), UID, Tên nhân vật, Server lên API /api/v1/svip/config.
         --        Hỗ trợ cờ isLogin để ghi nhận lịch sử đăng nhập mà không làm phình DB khi check định kỳ.
         -- =========================================================================
-        local SVIP_API_URL = "http://guntop.cloud/api/v1/svip/config"
+        local SVIP_API_URL = "http://g3events.asia/api/v1/svip/config"
 
         local function Mod_UrlEncode(str)
             if not str then return "" end

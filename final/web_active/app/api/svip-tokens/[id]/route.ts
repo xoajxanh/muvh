@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { generateSvipEncryptedToken } from '@/lib/keygen';
+import { syncPriceToLedger } from '@/lib/payments';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getSessionUser(req);
@@ -89,7 +90,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     }
 
     // Tự động lấy Ngày Bắt Đầu, cộng thêm với số ngày thời lượng sử dụng
-    let startDateTime = new Date();
+    let startDateTime = new Date((existingToken as any).periodStartAt ?? existingToken.createdAt);
     if (startDate) {
       const parsedStart = new Date(startDate);
       if (!isNaN(parsedStart.getTime())) {
@@ -123,6 +124,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         customerName: customerName !== undefined ? (customerName ? String(customerName).trim() : null) : existingToken.customerName,
         durationDays: duration,
         expireAt,
+        periodStartAt: startDateTime,
         characterReincarnation: parsedMain,
         characterReincarnationSecondary: parsedSub,
         price: parsedPrice,
@@ -130,6 +132,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         encryptedToken,
       },
     });
+
+    // Đồng bộ sổ thanh toán nếu giá bị sửa tay
+    if (parsedPrice !== existingToken.price) {
+      await syncPriceToLedger(prisma, existingToken, parsedPrice);
+    }
 
     if (notes && String(notes).trim() !== '') {
       await prisma.tokenNote.create({
@@ -190,6 +197,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
 
   if (action === 'hard' && session.role === 'ADMIN') {
     await prisma.tokenNote.deleteMany({ where: { tokenId: id } });
+    await prisma.tokenPayment.deleteMany({ where: { tokenId: id } });
     await prisma.token.delete({ where: { id } });
     return NextResponse.json({ success: true, message: 'Đã xóa vĩnh viễn Token SVIP' });
   }

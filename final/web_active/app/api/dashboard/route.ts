@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
   const now = new Date();
   const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
   const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfPrevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
 
   // =========================================================================
   // [MOD FEATURE]: PHÂN QUYỀN VÀ LỌC DỮ LIỆU DASHBOARD THEO SALE & TYPE (CUSTOMER/SVIP)
@@ -37,19 +38,27 @@ export async function GET(req: NextRequest) {
     notTestWhere.createdById = targetUserId;
   }
 
+  // Doanh thu tính theo SỔ THANH TOÁN (TokenPayment.paidAt) - gia hạn tính vào tháng thu tiền
+  const payWhere: any = { token: notTestWhere };
+
   const [
     totalRevenueAgg,
     monthRevenueAgg,
+    prevMonthRevenueAgg,
     totalTokensCount,
     monthTokensCount,
     expiringSoonCount,
     expiredCount,
     recentTokens,
   ] = await Promise.all([
-    prisma.token.aggregate({ where: notTestWhere, _sum: { price: true } }),
-    prisma.token.aggregate({
-      where: { ...notTestWhere, createdAt: { gte: startOfCurrentMonth } },
-      _sum: { price: true },
+    prisma.tokenPayment.aggregate({ where: payWhere, _sum: { amount: true } }),
+    prisma.tokenPayment.aggregate({
+      where: { ...payWhere, paidAt: { gte: startOfCurrentMonth } },
+      _sum: { amount: true },
+    }),
+    prisma.tokenPayment.aggregate({
+      where: { ...payWhere, paidAt: { gte: startOfPrevMonth, lt: startOfCurrentMonth } },
+      _sum: { amount: true },
     }),
     prisma.token.count({ where: notTestWhere }),
     prisma.token.count({ where: { ...notTestWhere, createdAt: { gte: startOfCurrentMonth } } }),
@@ -77,9 +86,9 @@ export async function GET(req: NextRequest) {
     const endOfMonth = new Date(currentYear, month + 1, 0, 23, 59, 59);
 
     const [mRevenue, mCount] = await Promise.all([
-      prisma.token.aggregate({
-        where: { ...notTestWhere, createdAt: { gte: startOfMonth, lte: endOfMonth } },
-        _sum: { price: true },
+      prisma.tokenPayment.aggregate({
+        where: { ...payWhere, paidAt: { gte: startOfMonth, lte: endOfMonth } },
+        _sum: { amount: true },
       }),
       prisma.token.count({
         where: { ...notTestWhere, createdAt: { gte: startOfMonth, lte: endOfMonth } },
@@ -88,7 +97,7 @@ export async function GET(req: NextRequest) {
 
     monthlyChartData.push({
       month: `Thg ${month + 1}`,
-      revenue: mRevenue._sum.price || 0,
+      revenue: mRevenue._sum.amount || 0,
       tokens: mCount,
     });
   }
@@ -110,16 +119,16 @@ export async function GET(req: NextRequest) {
     salesStats = await Promise.all(
       users.map(async (u) => {
         const [uTotalRev, uTotalCount, uMonthRev, uMonthCount] = await Promise.all([
-          prisma.token.aggregate({
-            where: { isTest: false, isDeleted: false, type: targetType, createdById: u.id },
-            _sum: { price: true },
+          prisma.tokenPayment.aggregate({
+            where: { token: { isTest: false, isDeleted: false, type: targetType, createdById: u.id } },
+            _sum: { amount: true },
           }),
           prisma.token.count({
             where: { isTest: false, isDeleted: false, type: targetType, createdById: u.id },
           }),
-          prisma.token.aggregate({
-            where: { isTest: false, isDeleted: false, type: targetType, createdById: u.id, createdAt: { gte: startOfCurrentMonth } },
-            _sum: { price: true },
+          prisma.tokenPayment.aggregate({
+            where: { paidAt: { gte: startOfCurrentMonth }, token: { isTest: false, isDeleted: false, type: targetType, createdById: u.id } },
+            _sum: { amount: true },
           }),
           prisma.token.count({
             where: { isTest: false, isDeleted: false, type: targetType, createdById: u.id, createdAt: { gte: startOfCurrentMonth } },
@@ -131,9 +140,9 @@ export async function GET(req: NextRequest) {
           username: u.username,
           displayName: u.displayName,
           role: u.role,
-          totalRevenue: uTotalRev._sum.price || 0,
+          totalRevenue: uTotalRev._sum.amount || 0,
           totalTokens: uTotalCount,
-          monthRevenue: uMonthRev._sum.price || 0,
+          monthRevenue: uMonthRev._sum.amount || 0,
           monthTokens: uMonthCount,
         };
       })
@@ -145,8 +154,9 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     summary: {
-      totalRevenue: totalRevenueAgg._sum.price || 0,
-      monthRevenue: monthRevenueAgg._sum.price || 0,
+      totalRevenue: totalRevenueAgg._sum.amount || 0,
+      monthRevenue: monthRevenueAgg._sum.amount || 0,
+      prevMonthRevenue: prevMonthRevenueAgg._sum.amount || 0,
       totalTokens: totalTokensCount,
       monthTokens: monthTokensCount,
       expiringSoon: expiringSoonCount,

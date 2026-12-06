@@ -223,11 +223,11 @@ export default function DeviceHistoryDetailPage({ params }: { params: { md5: str
                         </td>
                         <td className="py-3 px-4">
                           {item.status === 'SUCCESS' ? (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-fit">
+                            <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-fit">
                               <CheckCircle2 className="w-3 h-3" /> Thành công
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1 w-fit">
+                            <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1 w-fit">
                               <ShieldAlert className="w-3 h-3" /> Thất bại / Hết hạn
                             </span>
                           )}
