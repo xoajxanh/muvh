@@ -25,7 +25,7 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
     const isLogin = searchParams.get('isLogin') === '1';
 
     if (!sn) {
-      return NextResponse.json({ error: 'Thiếu tham số sn (Mã thiết bị MD5). Liên hệ zl: 0923144441' }, { status: 400 });
+      return NextResponse.json({ error: 'Thiếu tham số sn. LH zalo: 0923144441' }, { status: 400 });
     }
 
     const cleanSn = sn.trim();
@@ -63,14 +63,14 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
 
       if (deletedToken) {
         return NextResponse.json({
-          error: 'Token SVIP bản quyền đã bị thu hồi hoặc xóa bởi quản trị viên. Liên hệ zl: 0923144441',
+          error: 'Token SVIP đã bị thu hồi hoặc xóa. LH zalo: 0923144441',
           status: 'DELETED',
           isDeleted: true,
         }, { status: 403 });
       }
 
       return NextResponse.json({
-        error: 'Chưa có bản quyền SVIP cho thiết bị này hoặc UID không hợp lệ! Liên hệ zl: 0923144441',
+        error: 'Chưa có bản quyền SVIP cho máy/UID này. LH zalo: 0923144441',
         status: 'NOT_FOUND',
       }, { status: 444 });
     }
@@ -78,7 +78,7 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
     const now = new Date();
     if (new Date(token.expireAt) < now) {
       return NextResponse.json({
-        error: 'Token SVIP đã hết hạn sử dụng. Vui lòng gia hạn để tiếp tục! Liên hệ zl: 0923144441',
+        error: 'Token SVIP đã hết hạn sử dụng. LH zalo: 0923144441',
         status: 'EXPIRED',
         isExpired: true,
         expireAt: token.expireAt,
@@ -103,7 +103,7 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
     if (concurrentToken) {
       const otherName = concurrentToken.lastCharacterName || concurrentToken.characterUid || 'khác';
       return NextResponse.json({
-        error: `Mã máy này đang có nhân vật [${otherName}] đang chơi! Gói phụ chỉ được chơi luân phiên, không thể mở 2 acc song song cùng lúc. Liên hệ zl: 0923144441`,
+        error: `Máy này đang có nhân vật [${otherName}] chơi, không mở 2 acc cùng lúc. LH zalo: 0923144441`,
         status: 'CONCURRENT_BLOCKED',
       }, { status: 403 });
     }
@@ -137,6 +137,6 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
       subTier: token.characterReincarnationSecondary,
     });
   } catch (err: any) {
-    return NextResponse.json({ error: (err.message || 'Lỗi máy chủ khi xác thực SVIP') + ' Liên hệ zl: 0923144441' }, { status: 500 });
+    return NextResponse.json({ error: (err.message || 'Lỗi máy chủ') + ' LH zalo: 0923144441' }, { status: 500 });
   }
 }
