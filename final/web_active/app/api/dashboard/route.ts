@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { prisma, ensureInitialSeed } from '@/lib/db';
+import { prisma, ensureInitialSeed, ensurePaymentSchema } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 

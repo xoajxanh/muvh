@@ -140,8 +140,7 @@ BEGIN
         [paidAt] DATETIME2 NOT NULL DEFAULT GETDATE(),
         [createdById] NVARCHAR(100) NULL,
         [note] NVARCHAR(MAX) NULL,
-        [createdAt] DATETIME2 NOT NULL DEFAULT GETDATE(),
-        CONSTRAINT [FK_TokenPayment_Token] FOREIGN KEY ([tokenId]) REFERENCES [dbo].[Token]([id])
+        [createdAt] DATETIME2 NOT NULL DEFAULT GETDATE()
     );
     CREATE INDEX [IX_TokenPayment_Token] ON [dbo].[TokenPayment] ([tokenId]);
     CREATE INDEX [IX_TokenPayment_PaidAt] ON [dbo].[TokenPayment] ([paidAt]);

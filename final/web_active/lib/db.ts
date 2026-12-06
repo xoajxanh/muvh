@@ -11,6 +11,45 @@ export const prisma =
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
 
+let paymentSchemaReady = false;
+
+// Sổ thanh toán (TokenPayment) + cột Token.periodStartAt - tự tạo & đổ dữ liệu cũ nếu chưa có.
+// Tách từng lệnh riêng, không dùng FOREIGN KEY ở DB (Prisma vẫn join bình thường), và tự thử lại ở lần gọi sau nếu lỗi.
+export async function ensurePaymentSchema() {
+  if (paymentSchemaReady) return;
+  const steps: [string, string][] = [
+    ['periodStartAt', `IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[Token]') AND name = 'periodStartAt') ALTER TABLE [dbo].[Token] ADD [periodStartAt] DATETIME2 NULL;`],
+    ['create table', `IF OBJECT_ID(N'[dbo].[TokenPayment]', N'U') IS NULL CREATE TABLE [dbo].[TokenPayment] (
+        [id] NVARCHAR(100) NOT NULL PRIMARY KEY,
+        [tokenId] NVARCHAR(100) NOT NULL,
+        [type] NVARCHAR(20) NOT NULL,
+        [amount] FLOAT NOT NULL DEFAULT 0,
+        [days] FLOAT NOT NULL DEFAULT 0,
+        [startAt] DATETIME2 NOT NULL,
+        [endAt] DATETIME2 NOT NULL,
+        [paidAt] DATETIME2 NOT NULL DEFAULT GETDATE(),
+        [createdById] NVARCHAR(100) NULL,
+        [note] NVARCHAR(MAX) NULL,
+        [createdAt] DATETIME2 NOT NULL DEFAULT GETDATE()
+      );`],
+    ['index token', `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_TokenPayment_Token') CREATE INDEX [IX_TokenPayment_Token] ON [dbo].[TokenPayment] ([tokenId]);`],
+    ['index paidAt', `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_TokenPayment_PaidAt') CREATE INDEX [IX_TokenPayment_PaidAt] ON [dbo].[TokenPayment] ([paidAt]);`],
+    ['backfill', `IF NOT EXISTS (SELECT 1 FROM [dbo].[TokenPayment])
+        INSERT INTO [dbo].[TokenPayment] ([id],[tokenId],[type],[amount],[days],[startAt],[endAt],[paidAt],[createdById],[note])
+        SELECT LOWER(NEWID()), t.[id], 'CREATE', t.[price], t.[durationDays], t.[createdAt], t.[expireAt], t.[createdAt], t.[createdById], N'Dữ liệu cũ (trước khi có sổ thanh toán)'
+        FROM [dbo].[Token] t;`],
+  ];
+  for (const [name, sql] of steps) {
+    try {
+      await prisma.$executeRawUnsafe(sql);
+    } catch (e) {
+      console.error(`[ensurePaymentSchema] bước "${name}" lỗi:`, e);
+      return; // lần gọi sau sẽ thử lại
+    }
+  }
+  paymentSchemaReady = true;
+}
+
 let seedExecuted = false;
 
 export async function ensureInitialSeed() {
@@ -88,41 +127,7 @@ export async function ensureInitialSeed() {
       console.error('User.isLocked check warning:', lockErr);
     }
 
-    // Sổ thanh toán (TokenPayment) + cột Token.periodStartAt - tự tạo & đổ dữ liệu cũ nếu chưa có
-    try {
-      await prisma.$executeRawUnsafe(`
-        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[Token]') AND name = 'periodStartAt')
-        BEGIN
-          ALTER TABLE [dbo].[Token] ADD [periodStartAt] DATETIME2 NULL;
-        END;
-      `);
-      await prisma.$executeRawUnsafe(`
-        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'TokenPayment')
-        BEGIN
-          CREATE TABLE [dbo].[TokenPayment] (
-            [id] NVARCHAR(100) NOT NULL PRIMARY KEY,
-            [tokenId] NVARCHAR(100) NOT NULL,
-            [type] NVARCHAR(20) NOT NULL,
-            [amount] FLOAT NOT NULL DEFAULT 0,
-            [days] FLOAT NOT NULL DEFAULT 0,
-            [startAt] DATETIME2 NOT NULL,
-            [endAt] DATETIME2 NOT NULL,
-            [paidAt] DATETIME2 NOT NULL DEFAULT GETDATE(),
-            [createdById] NVARCHAR(100) NULL,
-            [note] NVARCHAR(MAX) NULL,
-            [createdAt] DATETIME2 NOT NULL DEFAULT GETDATE(),
-            CONSTRAINT [FK_TokenPayment_Token] FOREIGN KEY ([tokenId]) REFERENCES [dbo].[Token]([id])
-          );
-          CREATE INDEX [IX_TokenPayment_Token] ON [dbo].[TokenPayment] ([tokenId]);
-          CREATE INDEX [IX_TokenPayment_PaidAt] ON [dbo].[TokenPayment] ([paidAt]);
-          INSERT INTO [dbo].[TokenPayment] ([id],[tokenId],[type],[amount],[days],[startAt],[endAt],[paidAt],[createdById],[note])
-          SELECT LOWER(NEWID()), t.[id], 'CREATE', t.[price], t.[durationDays], t.[createdAt], t.[expireAt], t.[createdAt], t.[createdById], N'Dữ liệu cũ (trước khi có sổ thanh toán)'
-          FROM [dbo].[Token] t;
-        END;
-      `);
-    } catch (payErr) {
-      console.error('TokenPayment table check warning:', payErr);
-    }
+    await ensurePaymentSchema();
 
     const userCount = await prisma.user.count();
     if (userCount === 0) {

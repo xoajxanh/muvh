@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { prisma } from '@/lib/db';
+import { prisma, ensurePaymentSchema } from '@/lib/db';
 import { generateEncryptedToken, generateSvipEncryptedToken } from '@/lib/keygen';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   try {
     const { id } = params;
+    await ensurePaymentSchema();
     const token = await prisma.token.findUnique({ where: { id } });
     if (!token) return NextResponse.json({ error: 'Token không tồn tại' }, { status: 404 });
 

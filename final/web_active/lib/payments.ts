@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/db';
+import { prisma, ensurePaymentSchema } from '@/lib/db';
 
 // =========================================================================
 // [MOD FEATURE]: SỔ THANH TOÁN TOKEN (TokenPayment)
@@ -13,6 +13,7 @@ export async function recordCreatePayment(
   db: Db,
   params: { tokenId: string; amount: number; days: number; startAt: Date; endAt: Date; createdById?: string | null; note?: string | null },
 ) {
+  await ensurePaymentSchema();
   return db.tokenPayment.create({
     data: {
       tokenId: params.tokenId,
