@@ -25,7 +25,7 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
     const isLogin = searchParams.get('isLogin') === '1';
 
     if (!sn || !uid) {
-      return NextResponse.json({ error: 'Thiếu tham số sn/uid. LH zalo: 0923144441' }, { status: 400 });
+      return NextResponse.json({ error: 'LH zalo: 0923144441' }, { status: 400 });
     }
 
     const cleanSn = sn.trim();
@@ -58,14 +58,14 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
 
       if (deletedToken) {
         return NextResponse.json({
-          error: 'Token đã bị thu hồi hoặc xóa. LH zalo: 0923144441',
+          error: 'LH zalo: 0923144441',
           status: 'DELETED',
           isDeleted: true,
         }, { status: 403 });
       }
 
       return NextResponse.json({
-        error: 'Không tìm thấy Token cho máy/nhân vật này. LH zalo: 0923144441',
+        error: 'LH zalo: 0923144441',
         status: 'NOT_FOUND',
       }, { status: 444 });
     }
@@ -89,7 +89,7 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
 
       if (token.parent.isDeleted) {
         return NextResponse.json({
-          error: `Token chính (${parentLabel}) đã bị thu hồi/xóa. LH zalo: 0923144441`,
+          error: 'LH zalo: 0923144441',
           status: 'DELETED',
           isDeleted: true,
           isSubToken: true,
@@ -102,7 +102,7 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
       const parentExpireAt = new Date(token.parent.expireAt);
       if (parentExpireAt < now) {
         return NextResponse.json({
-          error: `Token chính (${parentLabel}) đã hết hạn. LH zalo: 0923144441`,
+          error: 'LH zalo: 0923144441',
           status: 'EXPIRED',
           isExpired: true,
           expireAt: token.parent.expireAt,
@@ -154,7 +154,7 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
       // Token độc lập / Token chính
       if (new Date(token.expireAt) < now) {
         return NextResponse.json({
-          error: 'Token đã hết hạn sử dụng. LH zalo: 0923144441',
+          error: 'LH zalo: 0923144441',
           status: 'EXPIRED',
           isExpired: true,
           expireAt: token.expireAt,
@@ -181,7 +181,7 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
     if (concurrentToken) {
       const otherName = concurrentToken.lastCharacterName || concurrentToken.characterUid || 'khác';
       return NextResponse.json({
-        error: `Máy này đang có nhân vật [${otherName}] chơi, không mở 2 acc cùng lúc. LH zalo: 0923144441`,
+        error: 'LH zalo: 0923144441',
         status: 'CONCURRENT_BLOCKED',
       }, { status: 403 });
     }
@@ -214,6 +214,6 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
       ...(parentUidResult ? { parentCharacterUid: parentUidResult } : {}),
     });
   } catch (err: any) {
-    return NextResponse.json({ error: (err.message || 'Lỗi server') + ' LH zalo: 0923144441' }, { status: 500 });
+    return NextResponse.json({ error: 'LH zalo: 0923144441' }, { status: 500 });
   }
 }
