@@ -200,7 +200,7 @@ export default function UsersPage() {
           </div>
 
           {/* Table */}
-          <div className="glass-card p-4 sm:p-6 rounded-2xl md:flex-1 md:min-h-0 flex flex-col">
+          <div className="glass-card p-4 sm:p-6 rounded-2xl overflow-hidden md:flex-1 md:min-h-0 flex flex-col">
             {loading ? (
               <div className="py-12 text-center text-slate-400 text-xs">Đang tải tài khoản...</div>
             ) : (

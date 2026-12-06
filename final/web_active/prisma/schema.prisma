@@ -83,6 +83,7 @@ model Token {
   lastOnline              DateTime?
   lastCharacterName       String?
   lastServerName          String?
+  activityAt              DateTime?   // Lần cuối tạo / sửa / gia hạn (để xếp danh sách; khác updatedAt vì ping online cũng làm đổi updatedAt)
   periodStartAt           DateTime?   // Ngày bắt đầu kỳ hiện tại (null = kỳ đầu tiên, tính từ createdAt)
   payments                TokenPayment[]
   notes                   TokenNote[]

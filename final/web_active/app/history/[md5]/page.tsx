@@ -74,14 +74,14 @@ export default function DeviceHistoryDetailPage({ params }: { params: { md5: str
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-950 text-slate-100 font-sans">
+    <div className="flex h-[100dvh] overflow-hidden bg-slate-950 text-slate-100 font-sans">
       <Sidebar userRole={user?.role} />
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
-        <main className="flex-1 p-6 md:p-8 space-y-6 max-w-6xl mx-auto w-full">
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 md:p-8 space-y-6 max-w-6xl mx-auto w-full">
           {/* Back button */}
           <Link
             href="/history"

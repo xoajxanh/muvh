@@ -19,6 +19,8 @@ export async function ensurePaymentSchema() {
   if (paymentSchemaReady) return;
   const steps: [string, string][] = [
     ['periodStartAt', `IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[Token]') AND name = 'periodStartAt') ALTER TABLE [dbo].[Token] ADD [periodStartAt] DATETIME2 NULL;`],
+    ['activityAt col', `IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[Token]') AND name = 'activityAt') ALTER TABLE [dbo].[Token] ADD [activityAt] DATETIME2 NULL;`],
+    ['activityAt backfill', `UPDATE t SET t.[activityAt] = ISNULL((SELECT MAX(n.[createdAt]) FROM [dbo].[TokenNote] n WHERE n.[tokenId] = t.[id]), t.[createdAt]) FROM [dbo].[Token] t WHERE t.[activityAt] IS NULL;`],
     ['create table', `IF OBJECT_ID(N'[dbo].[TokenPayment]', N'U') IS NULL CREATE TABLE [dbo].[TokenPayment] (
         [id] NVARCHAR(100) NOT NULL PRIMARY KEY,
         [tokenId] NVARCHAR(100) NOT NULL,

@@ -22283,7 +22283,7 @@ _G.Mod_StartAutoKimPhieuLoop = function()
     _G.Mod_AutoKimPhieu_LastExitTime = 0
     _G.Mod_GoldCaveBatchIds = {}
 
-    _G.Mod_StartTrackedTimer("Mod_AutoKimPhieuLoop", 0.25, -1, function()
+    local function kpTick()
         if not _G.Mod_AutoKimPhieu_Enabled then
             _G.Mod_StopTimer("Mod_AutoKimPhieuLoop")
             return
@@ -22304,6 +22304,8 @@ _G.Mod_StartAutoKimPhieuLoop = function()
             _G.Mod_AutoKimPhieu_SawDragonAlive = false
             _G.Mod_AutoKimPhieu_SawGold = false
             _G.Mod_AutoKimPhieu_LastExitTime = 0
+            -- Xóa cọc đồ cũ còn sót từ lượt trước (nếu không sẽ tưởng "chưa nhặt sạch" và kẹt ở lượt sau)
+            _G.Mod_GroundItemsTracked = {}
 
             -- Chỉ giãn cách gói xin vào hang khi đang đứng ở ngoài map
             if nowTime - (_G.Mod_AutoKimPhieu_LastJoinTime or 0) < 2.0 then
@@ -22346,6 +22348,7 @@ _G.Mod_StartAutoKimPhieuLoop = function()
             _G.Mod_AutoKimPhieu_EnterMapTime = nowTime
             -- [MOD FEATURE]: GHI NHẬN VÀNG KHÓA LÚC VỪA VÀO HANG (để báo Vàng cũ -> Vàng mới khi xong lượt)
             _G.Mod_AutoKimPhieu_GoldBefore = Mod_GetBoundGoldCount()
+            _G.Mod_GroundItemsTracked = {}
         end
 
         -- Nếu vừa gửi lệnh thoát map thì chờ chuyển cảnh (tối đa 1.5s)
@@ -22406,7 +22409,13 @@ _G.Mod_StartAutoKimPhieuLoop = function()
         })
         local isClean = sweepRes and sweepRes.isClean
 
-        if not isClean then
+        -- [MOD FEATURE]: CHỐNG KẸT - quá 6s sau khi rồng chết mà vẫn báo còn đồ dưới đất thì coi như đã xong lượt
+        local forceExit = (elapsedSinceDead >= 6.0)
+        if forceExit and not isClean then
+            _G.Mod_AutoKimPhieu_SawGold = true
+        end
+
+        if not isClean and not forceExit then
             _G.Mod_AutoKimPhieu_SawGold = true
         else
             -- Khi đã thấy vàng và hút sạch (isClean == true) hoặc quá 1.5s sau khi rồng chết mà sàn sạch bóng vàng
@@ -22441,6 +22450,20 @@ _G.Mod_StartAutoKimPhieuLoop = function()
                         _G.NetManager.Send(_G.MapMessage.ReqExitInstance)
                     end
                 end)
+            end
+        end
+    end
+
+    -- Lỗi Lua trong tick không còn bị nuốt im lặng: báo lên màn hình (1 lần / loại lỗi) rồi tick tiếp
+    _G.Mod_StartTrackedTimer("Mod_AutoKimPhieuLoop", 0.25, -1, function()
+        local ok, err = pcall(kpTick)
+        if not ok then
+            local msg = tostring(err)
+            if msg ~= _G.Mod_AutoKimPhieu_LastErr then
+                _G.Mod_AutoKimPhieu_LastErr = msg
+                if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                    _G.FloatingWordUtility.QuickMsg("⚠️ LỖI AUTO KIM PHIẾU: " .. string.sub(msg, 1, 120))
+                end
             end
         end
     end)

@@ -125,6 +125,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         durationDays: duration,
         expireAt,
         periodStartAt: startDateTime,
+        activityAt: new Date(),
         characterReincarnation: parsedMain,
         characterReincarnationSecondary: parsedSub,
         price: parsedPrice,

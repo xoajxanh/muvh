@@ -124,6 +124,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         where: { id },
         data: {
           periodStartAt: startAt,
+          activityAt: new Date(),
           durationDays: days,
           expireAt: endAt,
           price: token.price + countAmount,

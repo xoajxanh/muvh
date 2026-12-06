@@ -340,6 +340,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         adminTelegrams: JSON.stringify(telegramsList),
         price: price !== undefined ? Number(price) : existingToken.price,
         isCustom: isCustom !== undefined ? Boolean(isCustom) : existingToken.isCustom,
+        activityAt: new Date(),
         encryptedToken,
         parentId: newParentId !== undefined ? newParentId : existingToken.parentId,
       },

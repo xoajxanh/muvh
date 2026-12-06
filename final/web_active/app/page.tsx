@@ -59,9 +59,9 @@ export default function HomePage() {
       {/* TOP HEADER NAVBAR */}
       <header className="sticky top-0 z-50 backdrop-blur-md bg-[#090d16]/80 border-b border-emerald-500/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 group hover:opacity-90 transition cursor-pointer">
+          <Link href="/" className="flex items-center gap-3 group hover:opacity-90 transition cursor-pointer shrink-0">
             {/* Project Logo Image */}
-            <div className="relative w-11 h-11 rounded-xl overflow-hidden shadow-lg shadow-emerald-500/20 border border-emerald-400/40 bg-slate-900 group-hover:border-emerald-300/60 transition">
+            <div className="relative w-11 h-11 shrink-0 rounded-xl overflow-hidden shadow-lg shadow-emerald-500/20 border border-emerald-400/40 bg-slate-900 group-hover:border-emerald-300/60 transition">
               <img
                 src="/logo.png"
                 alt="MU Vĩnh Hằng Logo"
@@ -72,17 +72,17 @@ export default function HomePage() {
               />
             </div>
             <div>
-              <span className="font-extrabold text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-green-300 to-cyan-400 uppercase">
+              <span className="block whitespace-nowrap font-extrabold text-lg sm:text-xl tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-green-300 to-cyan-400 uppercase">
                 MU Vĩnh Hằng
               </span>
-              <span className="block text-[10px] font-semibold tracking-widest text-emerald-400/80 uppercase">
+              <span className="hidden sm:block whitespace-nowrap text-[10px] font-semibold tracking-widest text-emerald-400/80 uppercase">
                 Mod Tool VIP Client • VUT Team
               </span>
             </div>
           </Link>
 
           {/* Nav links */}
-          <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+          <nav className="hidden lg:flex items-center gap-5 xl:gap-8 whitespace-nowrap text-sm font-medium text-slate-300">
             <a href="#features" className="hover:text-emerald-400 transition-colors">
               Tính năng Mod
             </a>
@@ -98,7 +98,7 @@ export default function HomePage() {
           </nav>
 
           {/* Actions */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0 whitespace-nowrap">
             <a
               href="https://zalo.me/0923144441"
               target="_blank"
@@ -106,7 +106,8 @@ export default function HomePage() {
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs sm:text-sm transition-all shadow-lg shadow-blue-600/30 border border-blue-400/40 active:scale-95"
             >
               <MessageCircle className="w-4 h-4" />
-              <span>Zalo 0923144441</span>
+              <span className="hidden xl:inline">Zalo 0923144441</span>
+              <span className="xl:hidden">Zalo</span>
             </a>
 
             <a
@@ -116,7 +117,8 @@ export default function HomePage() {
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs sm:text-sm transition-all shadow-lg shadow-sky-600/30 border border-sky-400/40 active:scale-95"
             >
               <Send className="w-4 h-4" />
-              <span>Telegram @legend92vn</span>
+              <span className="hidden xl:inline">Telegram @legend92vn</span>
+              <span className="xl:hidden">Telegram</span>
             </a>
 
             {user ? (
@@ -125,7 +127,8 @@ export default function HomePage() {
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm transition-all border border-emerald-400/40 shadow-lg shadow-emerald-600/20"
               >
                 <LayoutDashboard className="w-4 h-4" />
-                <span>Trang Quản Trị</span>
+                <span className="hidden sm:inline">Trang Quản Trị</span>
+                <span className="sm:hidden">Quản Trị</span>
               </Link>
             ) : (
               <Link
@@ -133,7 +136,8 @@ export default function HomePage() {
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium text-sm transition-all border border-slate-700 hover:border-emerald-500/40"
               >
                 <LogIn className="w-4 h-4 text-emerald-400" />
-                <span>Đăng nhập Admin</span>
+                <span className="hidden sm:inline">Đăng nhập Admin</span>
+                <span className="sm:hidden">Admin</span>
               </Link>
             )}
           </div>
@@ -143,7 +147,7 @@ export default function HomePage() {
       {/* HERO SECTION */}
       <section className="relative z-10 pt-12 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="text-center space-y-6 max-w-4xl mx-auto">
-          <div className="inline-flex items-center gap-2 whitespace-nowrap px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs sm:text-sm font-semibold tracking-wide uppercase shadow-inner">
+          <div className="inline-flex max-w-full items-center justify-center gap-2 px-4 py-1.5 rounded-2xl sm:rounded-full text-center bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs sm:text-sm font-semibold tracking-wide uppercase shadow-inner">
             <Sparkles className="w-4 h-4 animate-pulse text-emerald-400" />
             <span>Bản Mod MU Vĩnh Hằng Độc Quyền bởi VUT Team v1.0</span>
           </div>

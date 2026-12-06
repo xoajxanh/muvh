@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
+import RenewTokenModal from '@/components/RenewTokenModal';
 import {
   Key,
   Copy,
@@ -24,6 +25,8 @@ import {
   GitFork,
   PlusCircle,
   Smartphone,
+  RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -70,6 +73,7 @@ export default function TokenDetailPage() {
   const [price, setPrice] = useState(0);
   const [noteDetail, setNoteDetail] = useState('');
   const [updating, setUpdating] = useState(false);
+  const [showRenew, setShowRenew] = useState(false);
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -112,6 +116,35 @@ export default function TokenDetailPage() {
       }
     } catch (e) {
       console.error(e);
+    }
+  };
+
+  // Xóa token (dùng cho cả token hiện tại và token phụ trong danh sách).
+  // SALE: xóa logic. ADMIN: xóa logic trước, token đã xóa logic thì xóa vĩnh viễn (giống màn danh sách).
+  const handleDeleteAnyToken = async (target: any, goBackAfter: boolean) => {
+    const label = `${target.customerName || 'Chưa nhập'} / UID ${target.characterUid}`;
+    const isHard = user?.role === 'ADMIN' && Boolean(target.isDeleted);
+    const msg = isHard
+      ? `[CẢNH BÁO ADMIN] XÓA VĨNH VIỄN Token [${label}] khỏi cơ sở dữ liệu?`
+      : `Xóa Token [${label}]?
+
+Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
+    if (!confirm(msg)) return;
+    try {
+      const res = await fetch(isHard ? `/api/tokens/${target.id}?hard=true` : `/api/tokens/${target.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok) {
+        setToast({ message: json.error || 'Lỗi khi xóa Token', type: 'error' });
+        return;
+      }
+      setToast({ message: json.message || 'Xóa Token thành công!', type: 'success' });
+      if (goBackAfter) {
+        router.push(target.parentId ? `/tokens/${target.parentId}` : '/tokens');
+      } else {
+        loadTokenDetail();
+      }
+    } catch (e: any) {
+      setToast({ message: e.message || 'Có lỗi xảy ra', type: 'error' });
     }
   };
 
@@ -336,27 +369,27 @@ export default function TokenDetailPage() {
   const packageName = token.vipPackage?.name || (token.isCustom ? 'Tùy Chỉnh (Custom)' : 'Gói Mặc Định');
 
   return (
-    <div className="flex min-h-screen bg-[#0b0f19]">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#0b0f19]">
       <Sidebar userRole={user.role} />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
-        <main className="p-6 md:p-8 space-y-6 flex-1 overflow-y-auto">
+        <main className="p-4 sm:p-6 md:p-8 space-y-6 flex-1 min-h-0 overflow-y-auto">
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
           {/* Header */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <Link
                 href="/tokens"
-                className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition"
+                className="shrink-0 p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition"
               >
                 <ArrowLeft className="w-5 h-5" />
               </Link>
-              <div>
-                <div className="flex items-center gap-3">
-                  <h1 className="text-2xl font-bold text-white font-mono">{token.deviceSnMd5}</h1>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                  <h1 className="text-lg sm:text-2xl font-bold text-white font-mono break-all">{token.deviceSnMd5}</h1>
                   {token.isDeleted ? (
                     <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40 flex items-center gap-1">
                       <Ban className="w-3 h-3" /> ĐÃ XÓA (SALE)
@@ -385,6 +418,24 @@ export default function TokenDetailPage() {
               </div>
             </div>
 
+            <div className="flex items-center gap-2 flex-wrap">
+            {!isDeleted && !token.parentId && (user.role === 'ADMIN' || !isExpired) && (
+              <button
+                onClick={() => setShowRenew(true)}
+                className="whitespace-nowrap px-4 py-2 border rounded-xl text-xs font-semibold transition bg-emerald-600/20 hover:bg-emerald-600/30 border-emerald-500/40 text-emerald-300 flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Gia Hạn
+              </button>
+            )}
+            {(!isDeleted || user.role === 'ADMIN') && (
+              <button
+                onClick={() => handleDeleteAnyToken(token, true)}
+                className="whitespace-nowrap px-4 py-2 border rounded-xl text-xs font-semibold transition bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/30 text-rose-400 flex items-center gap-1.5"
+                title={isDeleted ? 'Xóa vĩnh viễn khỏi Database' : 'Xóa Token (Hủy kích hoạt)'}
+              >
+                <Trash2 className="w-3.5 h-3.5" /> {isDeleted ? 'Xóa Vĩnh Viễn' : 'Xóa Token'}
+              </button>
+            )}
             {canEdit ? (
               <button
                 onClick={() => setIsEditing(!isEditing)}
@@ -413,7 +464,22 @@ export default function TokenDetailPage() {
                 <span>Đã Xóa (Khóa Sửa)</span>
               </div>
             )}
+            </div>
           </div>
+
+          {showRenew && (
+            <RenewTokenModal
+              token={token}
+              isAdmin={user.role === 'ADMIN'}
+              onClose={() => setShowRenew(false)}
+              onError={(m) => setToast({ message: m, type: 'error' })}
+              onDone={(m) => {
+                setShowRenew(false);
+                setToast({ message: m, type: 'success' });
+                loadTokenDetail();
+              }}
+            />
+          )}
 
           {/* Sub-Token Indicator Banner */}
           {token.parent && (() => {
@@ -1291,16 +1357,30 @@ export default function TokenDetailPage() {
                                 <td className="py-3 px-4 text-slate-400">
                                   {new Date(child.createdAt).toLocaleDateString('vi-VN')}
                                 </td>
-                                <td className="py-3 px-4 text-right">
+                                <td className="py-3 px-4 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5">
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       router.push(`/tokens/${child.id}`);
                                     }}
-                                    className="px-3 py-1.5 bg-slate-800 hover:bg-cyan-600/30 text-cyan-300 rounded-lg text-xs font-semibold border border-slate-700 hover:border-cyan-500/40 transition inline-flex items-center gap-1.5"
+                                    className="whitespace-nowrap px-3 py-1.5 bg-slate-800 hover:bg-cyan-600/30 text-cyan-300 rounded-lg text-xs font-semibold border border-slate-700 hover:border-cyan-500/40 transition inline-flex items-center gap-1.5"
                                   >
                                     <ExternalLink className="w-3.5 h-3.5" /> Xem Chi Tiết
                                   </button>
+                                  {(!child.isDeleted || user.role === 'ADMIN') && (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteAnyToken(child, false);
+                                      }}
+                                      className="h-8 w-8 inline-flex items-center justify-center bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 rounded-lg transition"
+                                      title={child.isDeleted ? 'Xóa vĩnh viễn khỏi Database' : 'Xóa Token phụ (Hủy kích hoạt)'}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -1392,16 +1472,30 @@ export default function TokenDetailPage() {
                                 <td className="py-3 px-4 text-slate-400">
                                   {new Date(child.createdAt).toLocaleDateString('vi-VN')}
                                 </td>
-                                <td className="py-3 px-4 text-right">
+                                <td className="py-3 px-4 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5">
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       router.push(`/tokens/${child.id}`);
                                     }}
-                                    className="px-3 py-1.5 bg-slate-800 hover:bg-sky-600/30 text-sky-300 rounded-lg text-xs font-semibold border border-slate-700 hover:border-sky-500/40 transition inline-flex items-center gap-1.5"
+                                    className="whitespace-nowrap px-3 py-1.5 bg-slate-800 hover:bg-sky-600/30 text-sky-300 rounded-lg text-xs font-semibold border border-slate-700 hover:border-sky-500/40 transition inline-flex items-center gap-1.5"
                                   >
                                     <ExternalLink className="w-3.5 h-3.5" /> Xem Chi Tiết
                                   </button>
+                                  {(!child.isDeleted || user.role === 'ADMIN') && (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteAnyToken(child, false);
+                                      }}
+                                      className="h-8 w-8 inline-flex items-center justify-center bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 rounded-lg transition"
+                                      title={child.isDeleted ? 'Xóa vĩnh viễn khỏi Database' : 'Xóa Token phụ (Hủy kích hoạt)'}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  </div>
                                 </td>
                               </tr>
                             );

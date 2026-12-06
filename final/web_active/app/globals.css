@@ -62,4 +62,10 @@
   input, select, textarea {
     font-size: 16px !important;
   }
+  /* select không được rộng hơn khung chứa (font 16px làm option dài tràn ngang) */
+  select {
+    max-width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
 }

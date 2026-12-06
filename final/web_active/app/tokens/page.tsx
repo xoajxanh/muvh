@@ -408,13 +408,13 @@ export default function TokensPage() {
 
             {/* Filter by Creator for Admin */}
             {user.role === 'ADMIN' && usersList.length > 0 && (
-              <div className="flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-3 py-2 rounded-xl shrink-0">
+              <div className="flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-3 py-2 rounded-xl max-w-full min-w-0 md:shrink-0">
                 <Users className="w-3.5 h-3.5 text-cyan-400" />
                 <span className="text-[11px] text-slate-400 whitespace-nowrap">Người tạo:</span>
                 <select
                   value={createdByFilter}
                   onChange={(e) => handleCreatedByChange(e.target.value)}
-                  className="bg-slate-800 text-slate-200 text-[11px] font-semibold rounded-lg px-2.5 py-1 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer"
+                  className="min-w-0 max-w-full truncate bg-slate-800 text-slate-200 text-[11px] font-semibold rounded-lg px-2.5 py-1 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer"
                 >
                   <option value="ALL">Tất cả nhân viên</option>
                   {usersList.map((u: any) => (
@@ -444,7 +444,7 @@ export default function TokensPage() {
           </div>
 
           {/* Tokens Table Card */}
-          <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-4 md:flex-1 md:min-h-0 flex flex-col">
+          <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-4 overflow-hidden md:flex-1 md:min-h-0 flex flex-col">
             {loading ? (
               <div className="py-12 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
                 <div className="w-5 h-5 border-2 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin"></div>
@@ -521,8 +521,8 @@ export default function TokensPage() {
                             {tok.price.toLocaleString('vi-VN')} đ
                           </td>
                           <td className="py-3.5 px-4 text-slate-400">{tok.createdBy?.displayName}</td>
-                          <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                            <div className="inline-flex items-center justify-end gap-1.5">
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap">
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -548,7 +548,7 @@ export default function TokensPage() {
                               <Link
                                 href={`/tokens/${tok.id}`}
                                 onClick={(e) => e.stopPropagation()}
-                                className="h-8 px-3 inline-flex items-center justify-center bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 rounded-lg font-semibold text-[11px] transition"
+                                className="h-8 px-3 shrink-0 whitespace-nowrap inline-flex items-center justify-center bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 rounded-lg font-semibold text-[11px] transition"
                               >
                                 Chi tiết ({tok._count?.notes || 0})
                               </Link>
@@ -560,7 +560,7 @@ export default function TokensPage() {
                                     e.stopPropagation();
                                     setRenewToken(tok);
                                   }}
-                                  className="h-8 px-2.5 inline-flex items-center justify-center bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded-lg font-semibold text-[11px] transition"
+                                  className="h-8 px-2.5 shrink-0 whitespace-nowrap inline-flex items-center justify-center bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded-lg font-semibold text-[11px] transition"
                                   title="Gia hạn Token"
                                 >
                                   <RefreshCw className="w-3.5 h-3.5 mr-1" /> Gia hạn
@@ -615,7 +615,7 @@ export default function TokensPage() {
             )}
 
             {/* Server-side Pagination Bar */}
-            <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+            <div className="shrink-0 pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
               <div className="flex items-center gap-3 text-slate-400">
                 <span>Hiển thị <strong className="text-slate-200">{startRecord}</strong> - <strong className="text-slate-200">{endRecord}</strong> trên tổng số <strong className="text-cyan-400">{pagination.total}</strong> Token</span>
                 

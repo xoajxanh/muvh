@@ -147,13 +147,13 @@ export default function DashboardPage() {
               {/* [MOD FEATURE]: BỘ LỌC DOANH SỐ THEO NHÂN VIÊN SALE DÀNH CHO ADMIN */}
               {/* ========================================================================= */}
               {user.role === 'ADMIN' && data?.salesList && data.salesList.length > 0 && (
-                <div className="flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-xl shadow-sm">
-                  <Users className="w-4 h-4 text-cyan-400" />
+                <div className="flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-xl shadow-sm max-w-full min-w-0">
+                  <Users className="w-4 h-4 text-cyan-400 shrink-0" />
                   <span className="text-xs text-slate-300 font-medium whitespace-nowrap">Xem theo:</span>
                   <select
                     value={selectedSaleId}
                     onChange={(e) => handleSaleFilterChange(e.target.value)}
-                    className="bg-slate-800 text-slate-100 text-xs font-semibold rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer"
+                    className="min-w-0 flex-1 max-w-full truncate bg-slate-800 text-slate-100 text-xs font-semibold rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer"
                   >
                     <option value="ALL">Toàn Hệ Thống (Tất Cả)</option>
                     {data.salesList.map((s: any) => (
@@ -340,7 +340,8 @@ export default function DashboardPage() {
             </div>
 
             {/* Combined Chart Area */}
-            <div className="relative h-72 pt-8 pb-4 border-b border-slate-800">
+            <div className="overflow-x-auto pb-2">
+            <div className="relative h-72 min-w-[680px] pt-8 pb-4 border-b border-slate-800">
               {/* SVG Overlay Line Chart */}
               <svg
                 viewBox={`0 0 ${chartWidth} ${chartHeight}`}
@@ -414,11 +415,12 @@ export default function DashboardPage() {
                       ></div>
 
                       {/* Month Label */}
-                      <span className="text-[11px] font-medium text-slate-400 mt-2">{item.month}</span>
+                      <span className="whitespace-nowrap text-[11px] font-medium text-slate-400 mt-2">{item.month}</span>
                     </div>
                   );
                 })}
               </div>
+            </div>
             </div>
           </div>
 
