@@ -90,3 +90,9 @@
     line-height: 1.75rem !important;
   }
 }
+
+/* 2 danh sách token: chữ trong ô không xuống dòng (nhãn C13 / C9, tên người tạo...), thiếu chỗ thì cuộn ngang */
+#svip-token-table td, #svip-token-table th,
+#customer-token-table td, #customer-token-table th {
+  white-space: nowrap;
+}

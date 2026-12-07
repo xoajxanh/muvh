@@ -6,6 +6,7 @@ import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
 import RenewTokenModal from '@/components/RenewTokenModal';
+import { ColumnPicker, ColumnHideStyle, useColumnVisibility } from '@/components/ColumnPicker';
 import {
   Crown,
   PlusCircle,
@@ -34,6 +35,18 @@ import {
 export default function SvipTokensPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  // Ẩn/hiện cột (lưu theo tài khoản)
+  const colVis = useColumnVisibility('tokens.svip.hiddenCols', user?.id);
+  const SVIP_COLUMNS = [
+    { index: 1, label: 'Mã Thiết Bị (MD5)' },
+    { index: 2, label: 'UID Nhân Vật' },
+    { index: 3, label: 'Cấp Chuyển' },
+    { index: 4, label: 'Thời Hạn' },
+    { index: 5, label: 'Hết Hạn' },
+    { index: 6, label: 'Online Gần Nhất' },
+    { index: 7, label: 'Trạng Thái' },
+    { index: 8, label: 'Người Tạo' },
+  ];
   const [renewToken, setRenewToken] = useState<any>(null);
   // =========================================================================
   // [MOD FEATURE]: KHỞI TẠO BỘ LỌC TỪ URL SEARCH PARAMS CHO SVIP TOKENS
@@ -122,6 +135,9 @@ export default function SvipTokensPage() {
         return;
       }
       setToast({ message: json.message, type: 'success' });
+      if (editingToken && editingToken.id === t.id) {
+        setEditingToken({ ...editingToken, forceExpired: enable, expireAt: json.token?.expireAt ?? editingToken.expireAt });
+      }
       loadTokens();
     } catch (e: any) {
       setToast({ message: e.message || 'Có lỗi xảy ra', type: 'error' });
@@ -359,7 +375,7 @@ export default function SvipTokensPage() {
     if (isExpired) {
       return (
         <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-700/50 text-slate-400 border border-slate-600 flex items-center gap-1 w-fit">
-          <Clock className="w-3 h-3" /> Hết hạn
+          <Clock className="w-3 h-3" /> {t.forceExpired ? 'Hết hạn (ép)' : 'Hết hạn'}
         </span>
       );
     }
@@ -441,7 +457,7 @@ export default function SvipTokensPage() {
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
-        <main className="flex-1 min-h-0 p-4 sm:p-6 md:p-8 flex flex-col gap-6 overflow-y-auto w-full max-w-7xl mx-auto">
+        <main className="flex-1 min-h-0 p-4 sm:p-6 md:p-8 flex flex-col gap-6 overflow-y-auto w-full">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -527,8 +543,12 @@ export default function SvipTokensPage() {
 
           {/* Tokens Table */}
           <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden flex-1 shrink-0 min-h-[500px] flex flex-col">
+            <ColumnHideStyle tableId="svip-token-table" hidden={colVis.hidden} />
+            <div className="flex justify-end p-3 border-b border-slate-800 shrink-0">
+              <ColumnPicker columns={SVIP_COLUMNS} hidden={colVis.hidden} onToggle={colVis.toggle} onReset={colVis.reset} />
+            </div>
             <div className="overflow-auto flex-1 min-h-0">
-              <table className="w-full text-left border-collapse text-sm">
+              <table id="svip-token-table" className="w-full text-left border-collapse text-sm">
                 <thead className="sticky top-0 z-10 bg-slate-900">
                   <tr className="border-b border-slate-800 bg-slate-900 text-slate-400 text-xs uppercase tracking-wider">
                     <th className="py-3.5 px-4 font-semibold">Mã Thiết Bị (MD5)</th>
@@ -590,7 +610,7 @@ export default function SvipTokensPage() {
                             )}
                           </td>
                           <td className="py-3.5 px-4">
-                            <span className="text-xs font-semibold text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-800/30">
+                            <span className="whitespace-nowrap text-xs font-semibold text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-800/30">
                               C{token.characterReincarnation || 8} / C{token.characterReincarnationSecondary || 7}
                             </span>
                           </td>
@@ -727,6 +747,32 @@ export default function SvipTokensPage() {
             </div>
 
             <form onSubmit={handleFormSubmit} className="space-y-4 text-sm">
+              {/* [ADMIN] Công tắc Hết hạn giả lập */}
+              {editingToken && user?.role === 'ADMIN' && !editingToken.isDeleted && (
+                <div className={`flex items-center justify-between gap-3 p-3 rounded-xl border ${
+                  editingToken.forceExpired ? 'bg-amber-500/10 border-amber-500/40' : 'bg-slate-900/60 border-slate-800'
+                }`}>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                      <TimerOff className="w-3.5 h-3.5 text-amber-400" /> Hết hạn (giả lập)
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      Bật: Mod báo hết hạn ngay lần kiểm tra tới. Tắt: tính hạn lại theo số ngày như bình thường.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleForceExpire(editingToken)}
+                    className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                      editingToken.forceExpired
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 hover:bg-amber-400'
+                        : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                    }`}
+                  >
+                    {editingToken.forceExpired ? 'ĐANG BẬT' : 'ĐANG TẮT'}
+                  </button>
+                </div>
+              )}
               {/* Mã Thiết Bị MD5 */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">

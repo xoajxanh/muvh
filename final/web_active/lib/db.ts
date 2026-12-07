@@ -125,6 +125,10 @@ export async function ensureInitialSeed() {
         BEGIN
           ALTER TABLE [dbo].[User] ADD [isLocked] BIT NOT NULL DEFAULT 0;
         END;
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[User]') AND name = 'uiPrefs')
+        BEGIN
+          ALTER TABLE [dbo].[User] ADD [uiPrefs] NVARCHAR(MAX) NULL;
+        END;
       `);
     } catch (lockErr) {
       console.error('User.isLocked check warning:', lockErr);

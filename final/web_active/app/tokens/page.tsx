@@ -6,6 +6,7 @@ import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
 import RenewTokenModal from '@/components/RenewTokenModal';
+import { ColumnPicker, ColumnHideStyle, useColumnVisibility } from '@/components/ColumnPicker';
 import Link from 'next/link';
 import {
   Key,
@@ -31,6 +32,19 @@ import {
 export default function TokensPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  // Ẩn/hiện cột (lưu theo tài khoản)
+  const colVis = useColumnVisibility('tokens.customer.hiddenCols', user?.id);
+  const TOKEN_COLUMNS = [
+    { index: 1, label: 'Trạng Thái' },
+    { index: 2, label: 'Khách Hàng' },
+    { index: 3, label: 'Mã Thiết Bị (MD5)' },
+    { index: 4, label: 'UID Nhân Vật' },
+    { index: 5, label: 'Gói VIP / Loại' },
+    { index: 6, label: 'Hạn Sử Dụng' },
+    { index: 7, label: 'Online Gần Nhất' },
+    { index: 8, label: 'Giá Tiền' },
+    { index: 9, label: 'Người Tạo' },
+  ];
   const [renewToken, setRenewToken] = useState<any>(null);
   const [tokens, setTokens] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -445,6 +459,10 @@ export default function TokensPage() {
 
           {/* Tokens Table Card */}
           <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-4 overflow-hidden flex-1 shrink-0 min-h-[500px] flex flex-col">
+            <ColumnHideStyle tableId="customer-token-table" hidden={colVis.hidden} />
+            <div className="flex justify-end shrink-0">
+              <ColumnPicker columns={TOKEN_COLUMNS} hidden={colVis.hidden} onToggle={colVis.toggle} onReset={colVis.reset} />
+            </div>
             {loading ? (
               <div className="py-12 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
                 <div className="w-5 h-5 border-2 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin"></div>
@@ -452,7 +470,7 @@ export default function TokensPage() {
               </div>
             ) : (
               <div className="overflow-auto flex-1 min-h-0">
-                <table className="w-full text-left text-xs text-slate-300">
+                <table id="customer-token-table" className="w-full text-left text-xs text-slate-300">
                   <thead className="sticky top-0 z-10 bg-slate-900 uppercase text-slate-400 border-b border-slate-800 text-[11px] whitespace-nowrap">
                     <tr>
                       <th className="py-3.5 px-4">Trạng Thái</th>
