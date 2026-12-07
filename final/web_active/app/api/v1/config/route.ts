@@ -100,7 +100,7 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
       }
 
       const parentExpireAt = new Date(token.parent.expireAt);
-      if (parentExpireAt < now) {
+      if (parentExpireAt < now || (token as any).forceExpired) {
         return NextResponse.json({
           error: 'LH zalo: 0923144441',
           status: 'EXPIRED',

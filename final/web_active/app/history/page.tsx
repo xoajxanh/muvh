@@ -139,7 +139,7 @@ export default function HistoryPage() {
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
-        <main className="flex-1 min-h-0 p-4 sm:p-6 md:p-8 flex flex-col gap-6 overflow-y-auto md:overflow-hidden w-full max-w-7xl mx-auto">
+        <main className="flex-1 min-h-0 p-4 sm:p-6 md:p-8 flex flex-col gap-6 overflow-y-auto w-full max-w-7xl mx-auto">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -200,8 +200,8 @@ export default function HistoryPage() {
           </div>
 
           {/* Device Table */}
-          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden md:flex-1 md:min-h-0 flex flex-col">
-            <div className="overflow-auto md:flex-1 md:min-h-0 max-h-[75vh] md:max-h-none">
+          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden flex-1 shrink-0 min-h-[500px] flex flex-col">
+            <div className="overflow-auto flex-1 min-h-0">
               <table className="w-full text-left border-collapse text-sm">
                 <thead className="sticky top-0 z-10 bg-slate-900">
                   <tr className="border-b border-slate-800 bg-slate-900 text-slate-400 text-xs uppercase tracking-wider">

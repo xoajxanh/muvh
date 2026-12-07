@@ -69,3 +69,24 @@
     text-overflow: ellipsis;
   }
 }
+
+/* Mobile: thu nhỏ chữ & lề của nút / tiêu đề để đỡ thiếu chỗ, vỡ giao diện */
+@media (max-width: 640px) {
+  main button.text-sm, main a.text-sm, main button.text-base, main a.text-base,
+  main button .text-sm, main a .text-sm, main button .text-base, main a .text-base {
+    font-size: 0.75rem !important;
+    line-height: 1rem !important;
+  }
+  main button.px-5, main a.px-5, main button.px-6, main a.px-6 {
+    padding-left: 0.875rem !important;
+    padding-right: 0.875rem !important;
+  }
+  main button.py-2\.5, main a.py-2\.5, main button.py-3, main a.py-3 {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+  main h1.text-2xl, main h1.text-3xl {
+    font-size: 1.25rem !important;
+    line-height: 1.75rem !important;
+  }
+}

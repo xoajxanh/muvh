@@ -28,6 +28,7 @@ import {
   Flame,
   Info,
   RefreshCw,
+  TimerOff,
 } from 'lucide-react';
 
 export default function SvipTokensPage() {
@@ -105,6 +106,28 @@ export default function SvipTokensPage() {
       .catch(() => {});
   }, [router]);
 
+  // [ADMIN] Công tắc 'Hết hạn' giả lập
+  const handleToggleForceExpire = async (t: any) => {
+    const enable = !t.forceExpired;
+    if (!confirm(enable ? 'Chuyển Token SVIP này sang trạng thái HẾT HẠN?' : 'Tắt Hết hạn? Token sẽ tính hạn lại như bình thường.')) return;
+    try {
+      const res = await fetch(`/api/tokens/${t.id}/force-expire`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: enable }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setToast({ message: json.error || 'Không thể đổi trạng thái', type: 'error' });
+        return;
+      }
+      setToast({ message: json.message, type: 'success' });
+      loadTokens();
+    } catch (e: any) {
+      setToast({ message: e.message || 'Có lỗi xảy ra', type: 'error' });
+    }
+  };
+
   const loadTokens = async () => {
     setLoading(true);
     try {
@@ -171,7 +194,9 @@ export default function SvipTokensPage() {
   const openEditModal = (token: any) => {
     setEditingToken(token);
     let origStart: Date;
-    if (token.expireAt && token.durationDays) {
+    if (token.forceExpired) {
+      origStart = new Date(token.periodStartAt ?? token.createdAt);
+    } else if (token.expireAt && token.durationDays) {
       origStart = new Date(new Date(token.expireAt).getTime() - Number(token.durationDays) * 86400 * 1000);
     } else if (token.createdAt) {
       origStart = new Date(token.createdAt);
@@ -416,7 +441,7 @@ export default function SvipTokensPage() {
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
-        <main className="flex-1 min-h-0 p-4 sm:p-6 md:p-8 flex flex-col gap-6 overflow-y-auto md:overflow-hidden w-full max-w-7xl mx-auto">
+        <main className="flex-1 min-h-0 p-4 sm:p-6 md:p-8 flex flex-col gap-6 overflow-y-auto w-full max-w-7xl mx-auto">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -501,8 +526,8 @@ export default function SvipTokensPage() {
           </div>
 
           {/* Tokens Table */}
-          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden md:flex-1 md:min-h-0 flex flex-col">
-            <div className="overflow-auto md:flex-1 md:min-h-0 max-h-[75vh] md:max-h-none">
+          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden flex-1 shrink-0 min-h-[500px] flex flex-col">
+            <div className="overflow-auto flex-1 min-h-0">
               <table className="w-full text-left border-collapse text-sm">
                 <thead className="sticky top-0 z-10 bg-slate-900">
                   <tr className="border-b border-slate-800 bg-slate-900 text-slate-400 text-xs uppercase tracking-wider">
@@ -612,6 +637,17 @@ export default function SvipTokensPage() {
                                   className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition"
                                 >
                                   <RefreshCw className="w-4 h-4" />
+                                </button>
+                              )}
+                              {user?.role === 'ADMIN' && !token.isDeleted && (
+                                <button
+                                  onClick={() => handleToggleForceExpire(token)}
+                                  title={token.forceExpired ? 'Đang ép HẾT HẠN - bấm để tắt' : 'Ép hết hạn (giả lập)'}
+                                  className={`p-1.5 rounded-lg transition ${
+                                    token.forceExpired ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30' : 'bg-slate-800 hover:bg-slate-700 text-slate-400'
+                                  }`}
+                                >
+                                  <TimerOff className="w-4 h-4" />
                                 </button>
                               )}
                               <button

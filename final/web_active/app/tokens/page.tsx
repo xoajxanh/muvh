@@ -356,7 +356,7 @@ export default function TokensPage() {
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={user} />
 
-        <main className="p-4 sm:p-6 md:p-8 flex flex-col gap-6 flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
+        <main className="p-4 sm:p-6 md:p-8 flex flex-col gap-6 flex-1 min-h-0 overflow-y-auto">
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
           {renewToken && (
             <RenewTokenModal
@@ -444,14 +444,14 @@ export default function TokensPage() {
           </div>
 
           {/* Tokens Table Card */}
-          <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-4 overflow-hidden md:flex-1 md:min-h-0 flex flex-col">
+          <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-4 overflow-hidden flex-1 shrink-0 min-h-[500px] flex flex-col">
             {loading ? (
               <div className="py-12 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
                 <div className="w-5 h-5 border-2 border-cyan-500/20 border-t-cyan-500 rounded-full animate-spin"></div>
                 Đang tải danh sách Token từ Server...
               </div>
             ) : (
-              <div className="overflow-auto md:flex-1 md:min-h-0 max-h-[75vh] md:max-h-none">
+              <div className="overflow-auto flex-1 min-h-0">
                 <table className="w-full text-left text-xs text-slate-300">
                   <thead className="sticky top-0 z-10 bg-slate-900 uppercase text-slate-400 border-b border-slate-800 text-[11px] whitespace-nowrap">
                     <tr>

@@ -27,6 +27,7 @@ import {
   Smartphone,
   RefreshCw,
   Trash2,
+  TimerOff,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -143,6 +144,30 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
       } else {
         loadTokenDetail();
       }
+    } catch (e: any) {
+      setToast({ message: e.message || 'Có lỗi xảy ra', type: 'error' });
+    }
+  };
+
+  // [ADMIN] Công tắc 'Hết hạn' giả lập
+  const handleToggleForceExpire = async () => {
+    const enable = !token.forceExpired;
+    if (!confirm(enable
+      ? 'Chuyển Token này sang trạng thái HẾT HẠN?\n(Mod sẽ báo hết hạn ở lần kiểm tra tiếp theo, token phụ cũng theo)'
+      : 'Tắt Hết hạn? Token sẽ tính hạn lại như bình thường theo số ngày sử dụng.')) return;
+    try {
+      const res = await fetch(`/api/tokens/${token.id}/force-expire`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: enable }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setToast({ message: json.error || 'Không thể đổi trạng thái', type: 'error' });
+        return;
+      }
+      setToast({ message: json.message, type: 'success' });
+      loadTokenDetail();
     } catch (e: any) {
       setToast({ message: e.message || 'Có lỗi xảy ra', type: 'error' });
     }
@@ -425,6 +450,19 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                 className="whitespace-nowrap px-4 py-2 border rounded-xl text-xs font-semibold transition bg-emerald-600/20 hover:bg-emerald-600/30 border-emerald-500/40 text-emerald-300 flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" /> Gia Hạn
+              </button>
+            )}
+            {user.role === 'ADMIN' && !isDeleted && (
+              <button
+                onClick={handleToggleForceExpire}
+                className={`whitespace-nowrap px-4 py-2 border rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
+                  token.forceExpired
+                    ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/50 text-amber-300'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
+                }`}
+                title={token.forceExpired ? 'Đang ép hết hạn - bấm để tắt' : 'Ép token này hết hạn (giả lập)'}
+              >
+                <TimerOff className="w-3.5 h-3.5" /> Hết Hạn: {token.forceExpired ? 'BẬT' : 'TẮT'}
               </button>
             )}
             {(!isDeleted || user.role === 'ADMIN') && (

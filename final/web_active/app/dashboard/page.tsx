@@ -183,7 +183,7 @@ export default function DashboardPage() {
           {/* [MOD FEATURE]: 2-TAB DASHBOARD: CUSTOMER VS SVIP */}
           {/* Mô tả: Chuyển đổi linh hoạt giữa Dashboard Customer và Dashboard SVIP Client */}
           {/* ========================================================================= */}
-          <div className="flex items-center gap-2 p-1.5 bg-slate-900/90 border border-slate-800 rounded-2xl w-fit shadow-md">
+          <div className="flex items-center gap-2 p-1.5 bg-slate-900/90 border border-slate-800 rounded-2xl w-fit max-w-full whitespace-nowrap overflow-x-auto shadow-md">
             <button
               onClick={() => handleTabChange('CUSTOMER')}
               className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${

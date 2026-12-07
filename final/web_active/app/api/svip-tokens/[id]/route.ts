@@ -123,7 +123,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         characterUid: cleanUid,
         customerName: customerName !== undefined ? (customerName ? String(customerName).trim() : null) : existingToken.customerName,
         durationDays: duration,
-        expireAt,
+        expireAt: (existingToken as any).forceExpired ? existingToken.expireAt : expireAt,
         periodStartAt: startDateTime,
         activityAt: new Date(),
         characterReincarnation: parsedMain,

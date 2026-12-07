@@ -57,7 +57,10 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     if (!isFinite(amount) || amount < 0) return NextResponse.json({ error: 'Số tiền không hợp lệ' }, { status: 400 });
 
     // Ngày bắt đầu kỳ gia hạn: mặc định = ngày hết hạn của kỳ trước; chỉ Admin được đặt tay
-    let startAt = new Date(token.expireAt);
+    // Đang bật 'Hết hạn' giả lập thì mốc gia hạn = hạn thật (ngày bắt đầu kỳ + số ngày), không phải hạn đã bị ép
+    let startAt = (token as any).forceExpired
+      ? new Date(new Date((token as any).periodStartAt ?? token.createdAt).getTime() + token.durationDays * 86400 * 1000)
+      : new Date(token.expireAt);
     if (body.startAt) {
       const d = new Date(body.startAt);
       if (isNaN(d.getTime())) return NextResponse.json({ error: 'Ngày bắt đầu gia hạn không hợp lệ' }, { status: 400 });
@@ -125,6 +128,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         data: {
           periodStartAt: startAt,
           activityAt: new Date(),
+          forceExpired: false,
           durationDays: days,
           expireAt: endAt,
           price: token.price + countAmount,

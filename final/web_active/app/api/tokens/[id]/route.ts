@@ -266,6 +266,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       }
     }
     const expireAtUnix = Math.floor(expireAt.getTime() / 1000);
+    // Đang bật 'Hết hạn' giả lập: giữ hạn đã ép trong DB (chuỗi token vẫn mang hạn thật để tắt đi là dùng lại được)
+    const storedExpireAt = (existingToken as any).forceExpired ? existingToken.expireAt : expireAt;
 
     let telegramsList: string[];
     if (adminTelegrams) {
@@ -321,7 +323,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         isTest: isTest !== undefined ? Boolean(isTest) : existingToken.isTest,
         packageId: packageId !== undefined ? packageId : existingToken.packageId,
         durationDays: updatedParams.durationDays,
-        expireAt,
+        expireAt: storedExpireAt,
         fovMin: updatedParams.fovMin,
         fovMax: updatedParams.fovMax,
         bossRefreshMin: updatedParams.bossRefreshMin,
@@ -354,7 +356,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     // Đồng bộ thời hạn cho tất cả các Token Con nếu Token Cha được gia hạn/cập nhật hạn
     await prisma.token.updateMany({
       where: { parentId: id },
-      data: { expireAt },
+      data: { expireAt: storedExpireAt },
     });
 
     const auditDetail = noteDetail

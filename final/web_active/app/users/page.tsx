@@ -175,7 +175,7 @@ export default function UsersPage() {
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         <Navbar user={currentUser} />
 
-        <main className="p-4 sm:p-6 md:p-8 flex flex-col gap-6 flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
+        <main className="p-4 sm:p-6 md:p-8 flex flex-col gap-6 flex-1 min-h-0 overflow-y-auto">
           {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
           {/* Header */}
@@ -200,13 +200,13 @@ export default function UsersPage() {
           </div>
 
           {/* Table */}
-          <div className="glass-card p-4 sm:p-6 rounded-2xl overflow-hidden md:flex-1 md:min-h-0 flex flex-col">
+          <div className="glass-card p-4 sm:p-6 rounded-2xl overflow-hidden flex-1 shrink-0 min-h-[500px] flex flex-col">
             {loading ? (
               <div className="py-12 text-center text-slate-400 text-xs">Đang tải tài khoản...</div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-auto flex-1 min-h-0">
                 <table className="w-full text-left text-xs text-slate-300">
-                  <thead className="bg-slate-900/80 uppercase text-slate-400 border-b border-slate-800 text-[11px]">
+                  <thead className="sticky top-0 z-10 bg-slate-900 uppercase text-slate-400 border-b border-slate-800 text-[11px]">
                     <tr>
                       <th className="py-3.5 px-4">Tên Hiển Thị</th>
                       <th className="py-3.5 px-4">Tên Đăng Nhập</th>

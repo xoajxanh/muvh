@@ -17,7 +17,11 @@ function toLocalInput(d: Date) {
 }
 
 export default function RenewTokenModal({ token, isAdmin, onClose, onDone, onError }: Props) {
-  const defaultStart = toLocalInput(new Date(token.expireAt));
+  // Đang bật 'Hết hạn' giả lập thì mốc gia hạn = hạn thật (ngày bắt đầu kỳ + số ngày)
+  const realExpire = token.forceExpired
+    ? new Date(new Date(token.periodStartAt ?? token.createdAt).getTime() + Number(token.durationDays) * 86400 * 1000)
+    : new Date(token.expireAt);
+  const defaultStart = toLocalInput(realExpire);
   const [days, setDays] = useState('30');
   const [amount, setAmount] = useState('');
   const [startAt, setStartAt] = useState(defaultStart);
