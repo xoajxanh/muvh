@@ -11,130 +11,14 @@ export const prisma =
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
 
-let paymentSchemaReady = false;
-
-// Sổ thanh toán (TokenPayment) + cột Token.periodStartAt - tự tạo & đổ dữ liệu cũ nếu chưa có.
-// Tách từng lệnh riêng, không dùng FOREIGN KEY ở DB (Prisma vẫn join bình thường), và tự thử lại ở lần gọi sau nếu lỗi.
-export async function ensurePaymentSchema() {
-  if (paymentSchemaReady) return;
-  const steps: [string, string][] = [
-    ['periodStartAt', `IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[Token]') AND name = 'periodStartAt') ALTER TABLE [dbo].[Token] ADD [periodStartAt] DATETIME2 NULL;`],
-    ['forceExpired col', `IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[Token]') AND name = 'forceExpired') ALTER TABLE [dbo].[Token] ADD [forceExpired] BIT NOT NULL DEFAULT 0;`],
-    ['activityAt col', `IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[Token]') AND name = 'activityAt') ALTER TABLE [dbo].[Token] ADD [activityAt] DATETIME2 NULL;`],
-    ['activityAt backfill', `UPDATE t SET t.[activityAt] = ISNULL((SELECT MAX(n.[createdAt]) FROM [dbo].[TokenNote] n WHERE n.[tokenId] = t.[id]), t.[createdAt]) FROM [dbo].[Token] t WHERE t.[activityAt] IS NULL;`],
-    ['create table', `IF OBJECT_ID(N'[dbo].[TokenPayment]', N'U') IS NULL CREATE TABLE [dbo].[TokenPayment] (
-        [id] NVARCHAR(100) NOT NULL PRIMARY KEY,
-        [tokenId] NVARCHAR(100) NOT NULL,
-        [type] NVARCHAR(20) NOT NULL,
-        [amount] FLOAT NOT NULL DEFAULT 0,
-        [days] FLOAT NOT NULL DEFAULT 0,
-        [startAt] DATETIME2 NOT NULL,
-        [endAt] DATETIME2 NOT NULL,
-        [paidAt] DATETIME2 NOT NULL DEFAULT GETDATE(),
-        [createdById] NVARCHAR(100) NULL,
-        [note] NVARCHAR(MAX) NULL,
-        [createdAt] DATETIME2 NOT NULL DEFAULT GETDATE()
-      );`],
-    ['index token', `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_TokenPayment_Token') CREATE INDEX [IX_TokenPayment_Token] ON [dbo].[TokenPayment] ([tokenId]);`],
-    ['index paidAt', `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_TokenPayment_PaidAt') CREATE INDEX [IX_TokenPayment_PaidAt] ON [dbo].[TokenPayment] ([paidAt]);`],
-    ['backfill', `IF NOT EXISTS (SELECT 1 FROM [dbo].[TokenPayment])
-        INSERT INTO [dbo].[TokenPayment] ([id],[tokenId],[type],[amount],[days],[startAt],[endAt],[paidAt],[createdById],[note])
-        SELECT LOWER(NEWID()), t.[id], 'CREATE', t.[price], t.[durationDays], t.[createdAt], t.[expireAt], t.[createdAt], t.[createdById], N'Dữ liệu cũ (trước khi có sổ thanh toán)'
-        FROM [dbo].[Token] t;`],
-  ];
-  for (const [name, sql] of steps) {
-    try {
-      await prisma.$executeRawUnsafe(sql);
-    } catch (e) {
-      console.error(`[ensurePaymentSchema] bước "${name}" lỗi:`, e);
-      return; // lần gọi sau sẽ thử lại
-    }
-  }
-  paymentSchemaReady = true;
-}
-
 let seedExecuted = false;
 
 export async function ensureInitialSeed() {
   if (seedExecuted) return;
   seedExecuted = true;
   try {
-    // Safely ensure missing columns exist and types are FLOAT on live DB without dropping any data
-    try {
-      await prisma.$executeRawUnsafe(`
-        IF NOT EXISTS (
-          SELECT * FROM sys.columns 
-          WHERE object_id = OBJECT_ID(N'[dbo].[Token]') 
-          AND name = 'customerName'
-        )
-        BEGIN
-          ALTER TABLE [dbo].[Token] ADD [customerName] NVARCHAR(255) NULL;
-        END;
-
-        IF NOT EXISTS (
-          SELECT * FROM sys.columns 
-          WHERE object_id = OBJECT_ID(N'[dbo].[Token]') 
-          AND name = 'isTest'
-        )
-        BEGIN
-          ALTER TABLE [dbo].[Token] ADD [isTest] BIT NOT NULL DEFAULT 0;
-        END;
-
-        IF NOT EXISTS (
-          SELECT * FROM sys.columns 
-          WHERE object_id = OBJECT_ID(N'[dbo].[Token]') 
-          AND name = 'characterReincarnationSecondary'
-        )
-        BEGIN
-          ALTER TABLE [dbo].[Token] ADD [characterReincarnationSecondary] INT NOT NULL DEFAULT 7;
-        END;
-
-        ALTER TABLE [dbo].[VipPackage] ALTER COLUMN [durationDays] FLOAT NOT NULL;
-        ALTER TABLE [dbo].[Token] ALTER COLUMN [durationDays] FLOAT NOT NULL;
-      `);
-    } catch (migErr) {
-      console.error('Column check warning:', migErr);
-    }
-
-    // Bảng Notification (thông báo toàn hệ thống gửi kèm API check token) - tự tạo nếu chưa có
-    try {
-      await prisma.$executeRawUnsafe(`
-        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Notification')
-        BEGIN
-          CREATE TABLE [dbo].[Notification] (
-            [id] NVARCHAR(100) NOT NULL PRIMARY KEY,
-            [content] NVARCHAR(MAX) NOT NULL,
-            [startAt] DATETIME2 NOT NULL,
-            [endAt] DATETIME2 NOT NULL,
-            [isActive] BIT NOT NULL DEFAULT 1,
-            [createdById] NVARCHAR(100) NULL,
-            [createdAt] DATETIME2 NOT NULL DEFAULT GETDATE(),
-            [updatedAt] DATETIME2 NOT NULL DEFAULT GETDATE()
-          );
-          CREATE INDEX [IX_Notification_Active_Time] ON [dbo].[Notification] ([isActive], [startAt], [endAt]);
-        END;
-      `);
-    } catch (notiErr) {
-      console.error('Notification table check warning:', notiErr);
-    }
-
-    // Cột User.isLocked (khóa tài khoản nhân viên)
-    try {
-      await prisma.$executeRawUnsafe(`
-        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[User]') AND name = 'isLocked')
-        BEGIN
-          ALTER TABLE [dbo].[User] ADD [isLocked] BIT NOT NULL DEFAULT 0;
-        END;
-        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[dbo].[User]') AND name = 'uiPrefs')
-        BEGIN
-          ALTER TABLE [dbo].[User] ADD [uiPrefs] NVARCHAR(MAX) NULL;
-        END;
-      `);
-    } catch (lockErr) {
-      console.error('User.isLocked check warning:', lockErr);
-    }
-
-    await ensurePaymentSchema();
+    // [MOD FEATURE]: KHÔNG CÒN TỰ ALTER / CREATE BẢNG LÚC CHẠY.
+    // Mọi thay đổi cấu trúc DB nằm trong prisma/sql/*.sql, chạy tay trước khi deploy code mới.
 
     const userCount = await prisma.user.count();
     if (userCount === 0) {

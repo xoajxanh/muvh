@@ -1,28 +1,73 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { prisma, ensurePaymentSchema } from '@/lib/db';
-import { generateEncryptedToken, generateSvipEncryptedToken } from '@/lib/keygen';
+import { prisma } from '@/lib/db';
+import {
+  listTxns,
+  computeCoverage,
+  findOverlap,
+  overlapMessage,
+  syncTokenCache,
+  canManage,
+  parseDate,
+  roundDays,
+  describeTxn,
+  DAY_MS,
+  writeTxnLog,
+} from '@/lib/transactions';
 
 export const dynamic = 'force-dynamic';
 
 // =========================================================================
-// [MOD FEATURE]: GIA HẠN TOKEN (DÙNG CHUNG CHO TOKEN THƯỜNG VÀ SVIP)
-// Body: { days, amount, startAt?, paidAt?, note? }
-//  - startAt mặc định = ngày hết hạn hiện tại của token (Admin có thể sửa tay để đặt ngày đặc biệt)
-//  - Hạn mới = startAt + days. Token ghi nhớ periodStartAt = startAt.
-//  - Ghi 1 dòng sổ thanh toán RENEW (doanh thu tính theo paidAt, mặc định = bây giờ)
+// [MOD FEATURE]: GIA HẠN TOKEN (DÙNG CHUNG TOKEN THƯỜNG & SVIP) - THEO GIAO DỊCH
+// GET  -> dữ liệu cho form: token chính + các token phụ, giao dịch hiện có (để cảnh báo chồng ngày), giá trị mặc định.
+// POST -> body: { items: [{ tokenId, startAt, days, amount, note, paidAt? }] }
+//         items[0] là token chính (= id trên URL), các item sau là token phụ của nó (bỏ tick thì không gửi).
+//         Mỗi item sinh 1 giao dịch RENEW; giao dịch token phụ trỏ parentTxnId về giao dịch token chính.
+//         Chồng ngày với giao dịch sẵn có => từ chối toàn bộ (không ghi gì).
+// Ngày bắt đầu mặc định = ngày kết thúc xa nhất hiện có (nếu đã qua thì = bây giờ).
 // =========================================================================
+
+function defaultStart(maxEnd: Date | null, now: Date) {
+  return maxEnd && maxEnd.getTime() > now.getTime() ? maxEnd : now;
+}
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getSessionUser(req);
   if (!session) return NextResponse.json({ error: 'Chưa đăng nhập' }, { status: 401 });
-  const token = await prisma.token.findUnique({ where: { id: params.id } });
+  const token = await prisma.token.findUnique({
+    where: { id: params.id },
+    include: { children: { where: { isDeleted: false }, orderBy: { createdAt: 'asc' } } },
+  });
   if (!token) return NextResponse.json({ error: 'Token không tồn tại' }, { status: 404 });
-  if (session.role === 'SALE' && token.createdById !== session.userId) {
+  if (!canManage(session, token)) {
     return NextResponse.json({ error: 'Bạn không có quyền xem Token của nhân viên khác!' }, { status: 403 });
   }
-  const payments = await prisma.tokenPayment.findMany({ where: { tokenId: params.id }, orderBy: { paidAt: 'desc' } });
-  return NextResponse.json({ payments, expireAt: token.expireAt, type: token.type });
+
+  const now = new Date();
+  const describe = async (t: any) => {
+    const txns = await listTxns(prisma, t.id);
+    const cov = computeCoverage(txns, now);
+    const last = cov.last;
+    return {
+      id: t.id,
+      customerName: t.customerName,
+      characterUid: t.characterUid,
+      deviceSnMd5: t.deviceSnMd5,
+      isTest: t.isTest,
+      price: t.price,
+      createdById: t.createdById,
+      maxEnd: cov.maxEnd,
+      defaultStartAt: defaultStart(cov.maxEnd, now),
+      defaultDays: last ? Math.round(last.days) || 30 : 30,
+      txns: txns.map((x: any) => ({ id: x.id, startAt: x.startAt, endAt: x.endAt })),
+    };
+  };
+
+  return NextResponse.json({
+    main: await describe(token),
+    children: await Promise.all(token.children.map(describe)),
+    type: token.type,
+  });
 }
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
@@ -31,136 +76,103 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   try {
     const { id } = params;
-    await ensurePaymentSchema();
-    const token = await prisma.token.findUnique({ where: { id } });
+    const token = await prisma.token.findUnique({ where: { id }, include: { parent: true } });
     if (!token) return NextResponse.json({ error: 'Token không tồn tại' }, { status: 404 });
-
-    if (session.role === 'SALE') {
-      if (token.createdById !== session.userId) {
-        return NextResponse.json({ error: 'Bạn không có quyền gia hạn Token của nhân viên khác!' }, { status: 403 });
-      }
-      if (new Date(token.expireAt) < new Date()) {
-        return NextResponse.json({ error: 'Token đã hết hạn. Nhân viên Sale không được gia hạn, vui lòng liên hệ Admin!' }, { status: 403 });
-      }
+    if (!canManage(session, token)) {
+      return NextResponse.json({ error: 'Bạn không có quyền gia hạn Token của nhân viên khác!' }, { status: 403 });
     }
     if (token.isDeleted) {
       return NextResponse.json({ error: 'Token đã bị xóa logic, hãy khôi phục trước khi gia hạn' }, { status: 400 });
     }
     if (token.parentId) {
-      return NextResponse.json({ error: 'Token phụ kế thừa hạn từ Token cha. Hãy gia hạn Token cha để Token phụ tự cập nhật.' }, { status: 400 });
+      return NextResponse.json({ error: 'Token phụ được gia hạn cùng Token cha (trong form gia hạn của Token cha), hoặc thêm giao dịch tay ở trang chi tiết.' }, { status: 400 });
     }
+
+    // Sale được gia hạn cả token đã hết hạn (bản chất là tạo giao dịch mới); mọi thao tác đều ghi log, Sale không xóa được giao dịch.
+    const now = new Date();
 
     const body = await req.json();
-    const days = Number(body.days);
-    const amount = Number(body.amount ?? 0);
-    if (!isFinite(days) || days <= 0) return NextResponse.json({ error: 'Số ngày gia hạn không hợp lệ' }, { status: 400 });
-    if (!isFinite(amount) || amount < 0) return NextResponse.json({ error: 'Số tiền không hợp lệ' }, { status: 400 });
-
-    // Ngày bắt đầu kỳ gia hạn: mặc định = ngày hết hạn của kỳ trước; chỉ Admin được đặt tay
-    // Đang bật 'Hết hạn' giả lập thì mốc gia hạn = hạn thật (ngày bắt đầu kỳ + số ngày), không phải hạn đã bị ép
-    let startAt = (token as any).forceExpired
-      ? new Date(new Date((token as any).periodStartAt ?? token.createdAt).getTime() + token.durationDays * 86400 * 1000)
-      : new Date(token.expireAt);
-    if (body.startAt) {
-      const d = new Date(body.startAt);
-      if (isNaN(d.getTime())) return NextResponse.json({ error: 'Ngày bắt đầu gia hạn không hợp lệ' }, { status: 400 });
-      if (session.role !== 'ADMIN' && Math.abs(d.getTime() - startAt.getTime()) > 1000) {
-        return NextResponse.json({ error: 'Chỉ Admin mới được đổi ngày bắt đầu gia hạn' }, { status: 403 });
-      }
-      startAt = d;
-    }
-    let paidAt = new Date();
-    if (body.paidAt && session.role === 'ADMIN') {
-      const d = new Date(body.paidAt);
-      if (!isNaN(d.getTime())) paidAt = d;
+    const rawItems: any[] = Array.isArray(body.items) ? body.items : [];
+    if (rawItems.length === 0 || rawItems[0].tokenId !== id) {
+      return NextResponse.json({ error: 'Dữ liệu gia hạn không hợp lệ' }, { status: 400 });
     }
 
-    const endAt = new Date(startAt.getTime() + days * 86400 * 1000);
+    const children = await prisma.token.findMany({ where: { parentId: id, isDeleted: false } });
+    const childMap = new Map(children.map((c) => [c.id, c]));
 
-    // Sinh lại chuỗi token
-    let encryptedToken: string;
-    if (token.type === 'SVIP') {
-      encryptedToken = generateSvipEncryptedToken({
-        deviceSnMd5: token.deviceSnMd5,
-        characterUid: token.characterUid,
-        mainTier: token.characterReincarnation,
-        subTier: token.characterReincarnationSecondary,
-        durationDays: days,
-        startTimeUnix: Math.floor(startAt.getTime() / 1000),
-      }).encryptedToken;
-    } else {
-      let telegrams: string[];
-      try {
-        telegrams = JSON.parse(token.adminTelegrams);
-      } catch {
-        telegrams = ['@admin1', '@admin2'];
-      }
-      encryptedToken = generateEncryptedToken({
-        deviceSnMd5: token.deviceSnMd5,
-        characterUid: token.characterUid,
-        durationDays: days,
-        expireAtUnix: Math.floor(endAt.getTime() / 1000),
-        fovMin: token.fovMin,
-        fovMax: token.fovMax,
-        bossRefreshMin: token.bossRefreshMin,
-        bossRefreshMax: token.bossRefreshMax,
-        maxMoveSpeed: token.maxMoveSpeed,
-        maxAttackSpeed: token.maxAttackSpeed,
-        maxMonsterRange: token.maxMonsterRange,
-        maxPickupCount: token.maxPickupCount,
-        pickupDelayMin: token.pickupDelayMin,
-        pickupDelayMax: token.pickupDelayMax,
-        activeTabBasic: token.activeTabBasic,
-        activeTabAdvanced: token.activeTabAdvanced,
-        activeTabAutofarm: token.activeTabAutofarm,
-        characterReincarnation: token.characterReincarnation,
-        characterReincarnationSecondary: token.characterReincarnationSecondary,
-        adminTelegrams: telegrams,
-      }).encryptedToken;
+    // Kiểm tra từng dòng trước khi ghi
+    const items: { tok: any; startAt: Date; endAt: Date; days: number; amount: number; note: string; paidAt: Date }[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < rawItems.length; i++) {
+      const it = rawItems[i];
+      const tok = i === 0 ? token : childMap.get(it.tokenId);
+      const label = i === 0 ? 'Token chính: ' : `Token phụ ${tok?.customerName || tok?.characterUid || it.tokenId}: `;
+      if (!tok) return NextResponse.json({ error: `${label}không phải token phụ của token này` }, { status: 400 });
+      if (seen.has(tok.id)) return NextResponse.json({ error: `${label}bị lặp` }, { status: 400 });
+      seen.add(tok.id);
+      if (!canManage(session, tok)) return NextResponse.json({ error: `${label}bạn không có quyền gia hạn` }, { status: 403 });
+
+      const days = Number(it.days);
+      const amount = Number(it.amount ?? 0);
+      const startAt = parseDate(it.startAt);
+      if (!startAt) return NextResponse.json({ error: `${label}ngày bắt đầu không hợp lệ` }, { status: 400 });
+      if (!isFinite(days) || days <= 0) return NextResponse.json({ error: `${label}số ngày không hợp lệ` }, { status: 400 });
+      if (!isFinite(amount) || amount < 0) return NextResponse.json({ error: `${label}số tiền không hợp lệ` }, { status: 400 });
+      const endAt = new Date(startAt.getTime() + days * DAY_MS);
+
+      const conflict = findOverlap(await listTxns(prisma, tok.id), startAt, endAt);
+      if (conflict) return NextResponse.json({ error: overlapMessage(conflict, label) }, { status: 400 });
+
+      const paidAt = parseDate(it.paidAt) || now;
+
+      items.push({
+        tok,
+        startAt,
+        endAt,
+        days: roundDays(endAt.getTime() - startAt.getTime()),
+        amount: tok.isTest ? 0 : amount,
+        note: it.note ? String(it.note).trim() : '',
+        paidAt,
+      });
     }
 
-    const note = body.note ? String(body.note).trim() : '';
-    const countAmount = token.isTest ? 0 : amount;
+    await prisma.$transaction(
+      async (tx) => {
+        let mainTxnId: string | null = null;
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          // Kiểm tra lại trong transaction (tránh 2 người gia hạn cùng lúc)
+          const conflict = findOverlap(await listTxns(tx, it.tok.id), it.startAt, it.endAt);
+          if (conflict) throw new Error(overlapMessage(conflict));
 
-    const [updated] = await prisma.$transaction([
-      prisma.token.update({
-        where: { id },
-        data: {
-          periodStartAt: startAt,
-          activityAt: new Date(),
-          forceExpired: false,
-          durationDays: days,
-          expireAt: endAt,
-          price: token.price + countAmount,
-          encryptedToken,
-        },
-      }),
-      prisma.tokenPayment.create({
-        data: {
-          tokenId: id,
-          type: 'RENEW',
-          amount: countAmount,
-          days,
-          startAt,
-          endAt,
-          paidAt,
-          createdById: session.userId,
-          note: note || null,
-        },
-      }),
-      // Token con (NV phụ / máy phụ) kế thừa hạn từ cha
-      prisma.token.updateMany({ where: { parentId: id }, data: { expireAt: endAt } }),
-      prisma.tokenNote.create({
-        data: {
-          tokenId: id,
-          createdById: session.userId,
-          action: 'UPDATE',
-          detail: `Gia hạn ${days} ngày (từ ${startAt.toLocaleString('vi-VN')} đến ${endAt.toLocaleString('vi-VN')}), thu ${countAmount.toLocaleString('vi-VN')} VNĐ.${note ? ' Ghi chú: ' + note : ''}`,
-        },
-      }),
-    ]);
+          const created: { id: string } = await tx.tokenTransaction.create({
+            data: {
+              tokenId: it.tok.id,
+              parentTxnId: i === 0 ? null : mainTxnId,
+              type: 'RENEW',
+              startAt: it.startAt,
+              endAt: it.endAt,
+              days: it.days,
+              amount: it.amount,
+              paidAt: it.paidAt,
+              note: it.note || null,
+              createdById: session.userId,
+            },
+          });
+          if (i === 0) mainTxnId = created.id;
 
-    return NextResponse.json({ success: true, token: updated, message: 'Gia hạn thành công!' });
+          await tx.token.update({
+            where: { id: it.tok.id },
+            data: { activityAt: now, ...(it.tok.isTest ? {} : { price: it.amount }) },
+          });
+          await syncTokenCache(tx, it.tok.id);
+          await writeTxnLog(tx, it.tok, session, 'RENEW', `gia hạn${i > 0 ? ' (kèm token cha)' : ''}: ${describeTxn(it)}.`);
+        }
+      },
+      { timeout: 20000 },
+    );
+
+    return NextResponse.json({ success: true, message: `Gia hạn thành công ${items.length} token!` });
   } catch (err: any) {
     console.error('[Renew] Error:', err);
     return NextResponse.json({ error: err.message || 'Lỗi khi gia hạn Token' }, { status: 500 });

@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { generateEncryptedToken } from '@/lib/keygen';
-import { syncPriceToLedger } from '@/lib/payments';
+import { tokenRuntime, syncTokenCache } from '@/lib/transactions';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getSessionUser(req);
@@ -25,6 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
           expireAt: true,
           isDeleted: true,
           durationDays: true,
+          forceExpired: true,
         },
       },
       children: {
@@ -60,23 +60,13 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     return NextResponse.json({ error: 'Bạn không có quyền xem Token của nhân viên khác!' }, { status: 403 });
   }
 
+  // Trạng thái thật tính theo giao dịch (token phụ: còn hạn khi CẢ nó và token cha đều còn hạn)
   const now = new Date();
-  let effectiveExpireAt = token.expireAt;
-  let isExpired = new Date(token.expireAt) < now;
-  let isDeleted = token.isDeleted;
-
-  // Nếu là Token Phụ, kế thừa trạng thái từ Token Cha
-  if (token.parent) {
-    effectiveExpireAt = token.parent.expireAt;
-    isExpired = new Date(token.parent.expireAt) < now;
-    if (token.parent.isDeleted) {
-      isDeleted = true;
-    }
-  }
-
-  const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
-  const isExpiringSoon = !isExpired && new Date(effectiveExpireAt) <= threeDaysLater;
-  const status = isDeleted ? 'DELETED' : isExpired ? 'EXPIRED' : isExpiringSoon ? 'EXPIRING_SOON' : 'ACTIVE';
+  const { txns, own, eff: cov, status: txnStatus } = await tokenRuntime(prisma, token, token.parent, now);
+  const status = txnStatus === 'FORCE_EXPIRED' ? 'EXPIRED' : txnStatus;
+  const isExpired = status === 'EXPIRED' || status === 'PENDING';
+  const isExpiringSoon = status === 'EXPIRING_SOON';
+  const effectiveExpireAt = cov.end || own.maxEnd || token.expireAt;
 
   return NextResponse.json({
     token: {
@@ -84,7 +74,11 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       isExpired,
       isExpiringSoon,
       status,
+      txnStatus,
       effectiveExpireAt,
+      activeStartAt: cov.start,
+      nextStartAt: cov.next ? cov.next.startAt : null,
+      totalPaid: txns.reduce((sum, t) => sum + (Number(t.amount) || 0), 0),
     },
   });
 }
@@ -143,7 +137,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       }
 
       const now = new Date();
-      if (new Date(existingToken.expireAt) < now) {
+      if (new Date(existingToken.expireAt) < now || existingToken.forceExpired) {
         return NextResponse.json(
           { error: 'Token này đã hết hạn sử dụng. Nhân viên Sale không được phép chỉnh sửa! Vui lòng liên hệ Admin để gia hạn.' },
           { status: 403 }
@@ -157,7 +151,6 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       customerName,
       isTest,
       packageId,
-      durationDays,
       fovMin,
       fovMax,
       bossRefreshMin,
@@ -174,7 +167,6 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       characterReincarnation,
       characterReincarnationSecondary,
       adminTelegrams,
-      price,
       isCustom,
       noteDetail,
       parentCharacterUid,
@@ -253,22 +245,6 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       newParentId = null;
     }
 
-    const newDuration = durationDays !== undefined ? Number(durationDays) : existingToken.durationDays;
-    // Tính hạn sử dụng: Nếu là token con, kế thừa từ cha; nếu độc lập, tính từ createdAt
-    // Sau khi gia hạn: mốc tính hạn = ngày bắt đầu kỳ gia hạn (periodStartAt); chưa gia hạn lần nào thì dùng ngày tạo
-    const baseCreatedAt = new Date((existingToken as any).periodStartAt ?? existingToken.createdAt);
-    let expireAt = new Date(baseCreatedAt.getTime() + newDuration * 86400 * 1000);
-    const effectiveParentId = newParentId !== undefined ? newParentId : existingToken.parentId;
-    if (effectiveParentId) {
-      const pTok = await prisma.token.findUnique({ where: { id: effectiveParentId } });
-      if (pTok) {
-        expireAt = new Date(pTok.expireAt);
-      }
-    }
-    const expireAtUnix = Math.floor(expireAt.getTime() / 1000);
-    // Đang bật 'Hết hạn' giả lập: giữ hạn đã ép trong DB (chuỗi token vẫn mang hạn thật để tắt đi là dùng lại được)
-    const storedExpireAt = (existingToken as any).forceExpired ? existingToken.expireAt : expireAt;
-
     let telegramsList: string[];
     if (adminTelegrams) {
       telegramsList = Array.isArray(adminTelegrams)
@@ -292,8 +268,6 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     const updatedParams = {
       deviceSnMd5: (deviceSnMd5 !== undefined ? deviceSnMd5 : existingToken.deviceSnMd5).trim(),
       characterUid: (characterUid !== undefined ? characterUid : existingToken.characterUid).trim(),
-      durationDays: newDuration,
-      expireAtUnix,
       fovMin: fovMin !== undefined ? Number(fovMin) : existingToken.fovMin,
       fovMax: fovMax !== undefined ? Number(fovMax) : existingToken.fovMax,
       bossRefreshMin: bossRefreshMin !== undefined ? Number(bossRefreshMin) : existingToken.bossRefreshMin,
@@ -312,7 +286,6 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       adminTelegrams: telegramsList,
     };
 
-    const { encryptedToken } = generateEncryptedToken(updatedParams);
 
     const updatedToken = await prisma.token.update({
       where: { id },
@@ -322,8 +295,6 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         customerName: customerName !== undefined ? (customerName ? String(customerName).trim() : null) : existingToken.customerName,
         isTest: isTest !== undefined ? Boolean(isTest) : existingToken.isTest,
         packageId: packageId !== undefined ? packageId : existingToken.packageId,
-        durationDays: updatedParams.durationDays,
-        expireAt: storedExpireAt,
         fovMin: updatedParams.fovMin,
         fovMax: updatedParams.fovMax,
         bossRefreshMin: updatedParams.bossRefreshMin,
@@ -340,28 +311,18 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         characterReincarnation: updatedParams.characterReincarnation,
         characterReincarnationSecondary: updatedParams.characterReincarnationSecondary,
         adminTelegrams: JSON.stringify(telegramsList),
-        price: price !== undefined ? Number(price) : existingToken.price,
         isCustom: isCustom !== undefined ? Boolean(isCustom) : existingToken.isCustom,
         activityAt: new Date(),
-        encryptedToken,
         parentId: newParentId !== undefined ? newParentId : existingToken.parentId,
       },
     });
 
-    // Đồng bộ sổ thanh toán nếu giá bị sửa tay
-    if (price !== undefined) {
-      await syncPriceToLedger(prisma, existingToken, Number(price));
-    }
-
-    // Đồng bộ thời hạn cho tất cả các Token Con nếu Token Cha được gia hạn/cập nhật hạn
-    await prisma.token.updateMany({
-      where: { parentId: id },
-      data: { expireAt: storedExpireAt },
-    });
+    // Thời hạn & tiền chỉ đổi qua giao dịch (Gia hạn / bảng giao dịch). Ở đây chỉ sinh lại chuỗi token theo cấu hình mới.
+    await syncTokenCache(prisma, id);
 
     const auditDetail = noteDetail
       ? noteDetail.trim()
-      : `Cập nhật cấu hình Token (MD5: ${updatedParams.deviceSnMd5}, UID: ${updatedParams.characterUid}, Hạn: ${updatedParams.durationDays} ngày).`;
+      : `Cập nhật cấu hình Token (MD5: ${updatedParams.deviceSnMd5}, UID: ${updatedParams.characterUid}).`;
 
     await prisma.tokenNote.create({
       data: {
@@ -436,7 +397,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
     // Admin Hard Delete - Atomically delete dependent notes and token
     await prisma.$transaction([
       prisma.tokenNote.deleteMany({ where: { tokenId: id } }),
-      prisma.tokenPayment.deleteMany({ where: { tokenId: id } }),
+      prisma.tokenTransaction.deleteMany({ where: { tokenId: id } }),
       prisma.token.delete({ where: { id } }),
     ]);
 

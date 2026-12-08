@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { prisma, ensureInitialSeed, ensurePaymentSchema } from '@/lib/db';
+import { prisma, ensureInitialSeed } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,8 +38,17 @@ export async function GET(req: NextRequest) {
     notTestWhere.createdById = targetUserId;
   }
 
-  // Doanh thu tính theo SỔ THANH TOÁN (TokenPayment.paidAt) - gia hạn tính vào tháng thu tiền
-  const payWhere: any = { token: notTestWhere };
+  // =========================================================================
+  // [MOD FEATURE]: DOANH THU THEO GIAO DỊCH (TokenTransaction)
+  // - Tính theo ngày thu tiền (paidAt): thu ngày nào, tháng nào thì tính cho tháng đó.
+  // - Doanh số tính cho NGƯỜI LẬP GIAO DỊCH (createdById của giao dịch), không phải người tạo token.
+  // - Bỏ giao dịch đã xóa, token TEST và token đã xóa.
+  // =========================================================================
+  const tokenScope: any = { isTest: false, isDeleted: false, type: targetType };
+  const payWhere: any = { isDeleted: false, token: tokenScope };
+  if (targetUserId) {
+    payWhere.createdById = targetUserId;
+  }
 
   const [
     totalRevenueAgg,
@@ -51,21 +60,21 @@ export async function GET(req: NextRequest) {
     expiredCount,
     recentTokens,
   ] = await Promise.all([
-    prisma.tokenPayment.aggregate({ where: payWhere, _sum: { amount: true } }),
-    prisma.tokenPayment.aggregate({
+    prisma.tokenTransaction.aggregate({ where: payWhere, _sum: { amount: true } }),
+    prisma.tokenTransaction.aggregate({
       where: { ...payWhere, paidAt: { gte: startOfCurrentMonth } },
       _sum: { amount: true },
     }),
-    prisma.tokenPayment.aggregate({
+    prisma.tokenTransaction.aggregate({
       where: { ...payWhere, paidAt: { gte: startOfPrevMonth, lt: startOfCurrentMonth } },
       _sum: { amount: true },
     }),
     prisma.token.count({ where: notTestWhere }),
     prisma.token.count({ where: { ...notTestWhere, createdAt: { gte: startOfCurrentMonth } } }),
     prisma.token.count({
-      where: { ...notTestWhere, expireAt: { gte: now, lte: threeDaysLater } },
+      where: { ...notTestWhere, forceExpired: false, expireAt: { gte: now, lte: threeDaysLater } },
     }),
-    prisma.token.count({ where: { ...notTestWhere, expireAt: { lt: now } } }),
+    prisma.token.count({ where: { ...notTestWhere, OR: [{ expireAt: { lt: now } }, { forceExpired: true }] } }),
     prisma.token.findMany({
       where: notTestWhere,
       take: 5,
@@ -86,7 +95,7 @@ export async function GET(req: NextRequest) {
     const endOfMonth = new Date(currentYear, month + 1, 0, 23, 59, 59);
 
     const [mRevenue, mCount] = await Promise.all([
-      prisma.tokenPayment.aggregate({
+      prisma.tokenTransaction.aggregate({
         where: { ...payWhere, paidAt: { gte: startOfMonth, lte: endOfMonth } },
         _sum: { amount: true },
       }),
@@ -119,15 +128,15 @@ export async function GET(req: NextRequest) {
     salesStats = await Promise.all(
       users.map(async (u) => {
         const [uTotalRev, uTotalCount, uMonthRev, uMonthCount] = await Promise.all([
-          prisma.tokenPayment.aggregate({
-            where: { token: { isTest: false, isDeleted: false, type: targetType, createdById: u.id } },
+          prisma.tokenTransaction.aggregate({
+            where: { isDeleted: false, createdById: u.id, token: tokenScope },
             _sum: { amount: true },
           }),
           prisma.token.count({
             where: { isTest: false, isDeleted: false, type: targetType, createdById: u.id },
           }),
-          prisma.tokenPayment.aggregate({
-            where: { paidAt: { gte: startOfCurrentMonth }, token: { isTest: false, isDeleted: false, type: targetType, createdById: u.id } },
+          prisma.tokenTransaction.aggregate({
+            where: { isDeleted: false, createdById: u.id, paidAt: { gte: startOfCurrentMonth }, token: tokenScope },
             _sum: { amount: true },
           }),
           prisma.token.count({

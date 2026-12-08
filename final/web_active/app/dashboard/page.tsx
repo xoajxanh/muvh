@@ -437,7 +437,7 @@ export default function DashboardPage() {
                     Thống Kê Doanh Số Từng Nhân Viên
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Bảng so sánh hiệu suất bán hàng tháng này và tổng tích lũy của từng tài khoản
+                    Doanh thu tính theo ngày thu tiền và cho người lập giao dịch (tạo mới / gia hạn); số token tính theo người tạo token
                   </p>
                 </div>
                 <Link

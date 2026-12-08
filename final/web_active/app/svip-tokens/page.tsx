@@ -6,6 +6,7 @@ import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
 import RenewTokenModal from '@/components/RenewTokenModal';
+import TokenTransactionsPanel from '@/components/TokenTransactionsPanel';
 import { ColumnPicker, ColumnHideStyle, useColumnVisibility } from '@/components/ColumnPicker';
 import {
   Crown,
@@ -368,10 +369,21 @@ export default function SvipTokensPage() {
         </span>
       );
     }
-    const isExpired = new Date(t.expireAt) < new Date();
+    // Trạng thái theo giao dịch (txnStatus do API tính); thiếu thì suy từ expireAt
     const threeDaysLater = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-    const isExpiringSoon = !isExpired && new Date(t.expireAt) <= threeDaysLater;
+    const st: string =
+      t.txnStatus ||
+      (t.forceExpired || new Date(t.expireAt) < new Date() ? 'EXPIRED' : new Date(t.expireAt) <= threeDaysLater ? 'EXPIRING_SOON' : 'ACTIVE');
+    const isExpired = st === 'EXPIRED' || st === 'FORCE_EXPIRED';
+    const isExpiringSoon = st === 'EXPIRING_SOON';
 
+    if (st === 'PENDING') {
+      return (
+        <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/30 flex items-center gap-1 w-fit">
+          <Clock className="w-3 h-3" /> Chờ kỳ mới
+        </span>
+      );
+    }
     if (isExpired) {
       return (
         <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-700/50 text-slate-400 border border-slate-600 flex items-center gap-1 w-fit">
@@ -617,7 +629,7 @@ export default function SvipTokensPage() {
                           <td className="py-3.5 px-4">
                             <div className="flex items-center gap-1.5">
                               <span className="font-semibold text-slate-200">
-                                {token.durationDays === 0.000694444 ? '60 giây' : `${token.durationDays} ngày`}
+                                {token.durationDays === 0.000694444 ? '60 giây' : `${Math.round(Number(token.durationDays) * 100) / 100} ngày`}
                               </span>
                               {token.isTest && (
                                 <span className="px-1.5 py-0.2 rounded text-[10px] font-extrabold bg-amber-500/20 text-amber-400 border border-amber-500/30">
@@ -650,7 +662,7 @@ export default function SvipTokensPage() {
                               >
                                 <Copy className="w-4 h-4" />
                               </button>
-                              {!token.isDeleted && !token.parentId && (user?.role === 'ADMIN' || new Date(token.expireAt) >= new Date()) && (
+                              {!token.isDeleted && !token.parentId && true && (
                                 <button
                                   onClick={() => setRenewToken(token)}
                                   title="Gia hạn (ghi sổ thanh toán)"
@@ -732,11 +744,11 @@ export default function SvipTokensPage() {
       {/* Modal Tạo / Sửa Token SVIP */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-panel w-full max-w-xl rounded-2xl border border-slate-700/80 bg-slate-950 p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className={`glass-panel w-full ${editingToken ? 'max-w-4xl' : 'max-w-xl'} rounded-2xl border border-slate-700/80 bg-slate-950 p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto`}>
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <Crown className="w-5 h-5 text-amber-400" />
-                {editingToken ? 'Cập Nhật / Gia Hạn Token SVIP' : 'Tạo Token SVIP Mới'}
+                {editingToken ? 'Cập Nhật Token SVIP' : 'Tạo Token SVIP Mới'}
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
@@ -757,7 +769,7 @@ export default function SvipTokensPage() {
                       <TimerOff className="w-3.5 h-3.5 text-amber-400" /> Hết hạn (giả lập)
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      Bật: Mod báo hết hạn ngay lần kiểm tra tới. Tắt: tính hạn lại theo số ngày như bình thường.
+                      Bật: Mod báo hết hạn ngay lần kiểm tra tới. Tắt: chạy lại theo giao dịch như bình thường.
                     </div>
                   </div>
                   <button
@@ -886,6 +898,14 @@ export default function SvipTokensPage() {
                 </div>
               </div>
 
+              {/* Ngày bắt đầu / thời hạn / giá chỉ nhập lúc TẠO; khi sửa thì đổi qua Gia hạn hoặc bảng Giao dịch */}
+              {editingToken ? (
+                <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-400">
+                  Thời hạn và giá tiền không sửa ở đây nữa: dùng nút <b className="text-emerald-300">Gia hạn</b> hoặc bảng{' '}
+                  <b className="text-emerald-300">Giao dịch</b> bên dưới.
+                </div>
+              ) : (
+                <>
               {/* Ngày Bắt Đầu & Thời Hạn */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -949,9 +969,12 @@ export default function SvipTokensPage() {
                 <span className="font-bold text-emerald-400">{calculateExpirePreview()}</span>
               </div>
 
+                </>
+              )}
+
               {/* Giá Tiền & Tùy chọn Test */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-                <div>
+                <div className={editingToken ? 'hidden' : ''}>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
                     Giá Bán (VNĐ)
                   </label>
@@ -1026,6 +1049,17 @@ export default function SvipTokensPage() {
                 </button>
               </div>
             </form>
+
+            {/* [MOD FEATURE]: BẢNG GIAO DỊCH / CHU KỲ SỬ DỤNG (chỉ khi sửa) */}
+            {editingToken && (
+              <TokenTransactionsPanel
+                tokenId={editingToken.id}
+                isAdmin={user?.role === 'ADMIN'}
+                readOnly={editingToken.isDeleted}
+                onChanged={() => loadTokens()}
+                onToast={(message, type) => showToast(message, type)}
+              />
+            )}
           </div>
         </div>
       )}

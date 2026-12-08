@@ -19,6 +19,7 @@ model User {
   updatedAt    DateTime    @updatedAt
   tokens       Token[]     @relation("UserTokens")
   tokenNotes   TokenNote[] @relation("UserTokenNotes")
+  tokenTransactions TokenTransaction[] @relation("UserTokenTransactions")
   messageTemplates MessageTemplate[] @relation("UserMessageTemplates")
 }
 
@@ -51,8 +52,8 @@ model Token {
   characterUid            String
   packageId               String?
   vipPackage              VipPackage? @relation(fields: [packageId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  durationDays            Float
-  expireAt                DateTime
+  durationDays            Float       // Cache: số ngày của kỳ đang hiệu lực (nguồn gốc: TokenTransaction)
+  expireAt                DateTime    // Cache: ngày kết thúc xa nhất của các giao dịch còn hiệu lực (nguồn gốc: TokenTransaction)
   fovMin                  Int         @default(20)
   fovMax                  Int         @default(90)
   bossRefreshMin          Int         @default(1)
@@ -69,7 +70,7 @@ model Token {
   characterReincarnation          Int         @default(8)
   characterReincarnationSecondary Int         @default(7)
   adminTelegrams          String      @default("[\"@admin1\", \"@admin2\"]")
-  price                   Float       @default(0)
+  price                   Float       @default(0) // Giá mỗi kỳ (gợi ý khi gia hạn). Tổng tiền = SUM(TokenTransaction.amount)
   isCustom                Boolean     @default(false)
   customerName            String?
   isTest                  Boolean     @default(false)
@@ -84,10 +85,10 @@ model Token {
   lastOnline              DateTime?
   lastCharacterName       String?
   lastServerName          String?
-  forceExpired            Boolean     @default(false) // Admin bật 'Hết hạn' giả lập (expireAt bị đặt về quá khứ, tắt đi thì tính lại theo duration)
+  forceExpired            Boolean     @default(false) // Admin bật 'Hết hạn' giả lập: chỉ là cờ, không đụng tới ngày tháng
   activityAt              DateTime?   // Lần cuối tạo / sửa / gia hạn (để xếp danh sách; khác updatedAt vì ping online cũng làm đổi updatedAt)
-  periodStartAt           DateTime?   // Ngày bắt đầu kỳ hiện tại (null = kỳ đầu tiên, tính từ createdAt)
-  payments                TokenPayment[]
+  periodStartAt           DateTime?   // Cache: ngày bắt đầu kỳ đang hiệu lực
+  transactions            TokenTransaction[]
   notes                   TokenNote[]
 
   parentId                String?
@@ -160,21 +161,32 @@ model Notification {
   @@index([isActive, startAt, endAt])
 }
 
-// Sổ thanh toán: mỗi lần tạo / gia hạn token là 1 dòng. Doanh thu tính theo paidAt.
-model TokenPayment {
-  id          String   @id @default(uuid())
+// Giao dịch (chu kỳ sử dụng) của token. Mỗi lần tạo / gia hạn / điều chỉnh là 1 dòng.
+//  - Kiểm tra hạn: token còn hạn khi có giao dịch chưa xóa với startAt <= now < endAt.
+//  - Doanh thu: SUM(amount) theo paidAt (ngày thu tiền), tính cho người lập giao dịch (createdById).
+//  - Các giao dịch của cùng 1 token không được chồng ngày lên nhau.
+model TokenTransaction {
+  id          String    @id @default(uuid())
   tokenId     String
-  token       Token    @relation(fields: [tokenId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  type        String   // "CREATE" | "RENEW"
-  amount      Float    @default(0)
-  days        Float    @default(0)
-  startAt     DateTime // Ngày bắt đầu kỳ
-  endAt       DateTime // Ngày hết hạn của kỳ
-  paidAt      DateTime @default(now())
+  token       Token     @relation(fields: [tokenId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  parentTxnId String?   // Giao dịch của token cha sinh ra giao dịch này (gia hạn kèm token phụ)
+  type        String    // "CREATE" | "RENEW" | "MANUAL" | "OPENING" (số dư đầu kỳ khi chuyển đổi)
+  startAt     DateTime
+  endAt       DateTime
+  days        Float     @default(0)
+  amount      Float     @default(0)
+  paidAt      DateTime  @default(now())
+  note        String?   @db.NVarChar(Max)
   createdById String?
-  note        String?  @db.NVarChar(Max)
-  createdAt   DateTime @default(now())
+  createdBy   User?     @relation("UserTokenTransactions", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  isDeleted   Boolean   @default(false)
+  deletedAt   DateTime?
+  deletedById String?
+  updatedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  @@index([tokenId])
+  @@index([tokenId, isDeleted, startAt, endAt])
   @@index([paidAt])
+  @@index([createdById])
 }

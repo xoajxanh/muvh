@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { prisma, ensurePaymentSchema } from '@/lib/db';
+import { prisma } from '@/lib/db';
+import { syncTokenCache } from '@/lib/transactions';
 
 export const dynamic = 'force-dynamic';
 
 // =========================================================================
 // [MOD FEATURE]: CÔNG TẮC "HẾT HẠN" GIẢ LẬP (CHỈ ADMIN) - DÙNG CHUNG TOKEN THƯỜNG & SVIP
 // Body: { enabled: boolean }
-//  - Bật : forceExpired = true, expireAt = hiện tại - 1s (token cha thì token phụ cũng theo).
-//          Mọi chỗ kiểm tra hạn (API check token của Mod, danh sách, dashboard) đều thấy đã hết hạn.
-//  - Tắt : forceExpired = false, expireAt tính lại như bình thường = (ngày bắt đầu kỳ hoặc ngày tạo) + số ngày;
-//          token phụ thì lấy lại hạn của token cha.
-//  Chuỗi token (encryptedToken) không đổi nên tắt đi là dùng lại được ngay.
+//  - Chỉ bật / tắt cờ forceExpired, KHÔNG đụng tới ngày tháng hay giao dịch.
+//  - API check token: token bị ép (hoặc token cha bị ép) => trả về hết hạn.
+//  - Tắt đi là token chạy lại theo giao dịch như bình thường.
 // =========================================================================
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getSessionUser(req);
@@ -21,47 +20,39 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   }
 
   try {
-    await ensurePaymentSchema();
     const { id } = params;
-    const token = await prisma.token.findUnique({ where: { id }, include: { parent: true } });
+    const token = await prisma.token.findUnique({ where: { id } });
     if (!token) return NextResponse.json({ error: 'Token không tồn tại' }, { status: 404 });
 
     const body = await req.json();
     const enabled = Boolean(body.enabled);
 
-    let newExpireAt: Date;
-    if (enabled) {
-      newExpireAt = new Date(Date.now() - 1000);
-    } else if (token.parentId && token.parent) {
-      newExpireAt = new Date(token.parent.expireAt);
-    } else {
-      const base = new Date((token as any).periodStartAt ?? token.createdAt);
-      newExpireAt = new Date(base.getTime() + token.durationDays * 86400 * 1000);
-    }
-
     const [updated] = await prisma.$transaction([
       prisma.token.update({
         where: { id },
-        data: { forceExpired: enabled, expireAt: newExpireAt, activityAt: new Date() },
+        data: { forceExpired: enabled, activityAt: new Date() },
       }),
-      // Token phụ (không tự bị ép riêng) kế thừa hạn của token cha
-      prisma.token.updateMany({ where: { parentId: id, forceExpired: false }, data: { expireAt: newExpireAt } }),
       prisma.tokenNote.create({
         data: {
           tokenId: id,
           createdById: session.userId,
           action: 'UPDATE',
           detail: enabled
-            ? 'Admin bật HẾT HẠN (giả lập) cho Token này.'
-            : `Admin tắt HẾT HẠN (giả lập). Hạn tính lại: ${newExpireAt.toLocaleString('vi-VN')}.`,
+            ? 'Admin bật HẾT HẠN (giả lập) cho Token này (token phụ đi kèm cũng bị chặn).'
+            : 'Admin tắt HẾT HẠN (giả lập). Token chạy lại theo giao dịch.',
         },
       }),
     ]);
 
+    // Cache hạn (expireAt...) luôn theo giao dịch, kể cả dữ liệu cũ bị code trước đẩy về quá khứ
+    await syncTokenCache(prisma, id);
+    const kids = await prisma.token.findMany({ where: { parentId: id }, select: { id: true } });
+    for (const k of kids) await syncTokenCache(prisma, k.id);
+
     return NextResponse.json({
       success: true,
       token: updated,
-      message: enabled ? 'Đã chuyển Token sang trạng thái HẾT HẠN' : 'Đã tắt Hết hạn, Token tính hạn lại như bình thường',
+      message: enabled ? 'Đã chuyển Token sang trạng thái HẾT HẠN' : 'Đã tắt Hết hạn, Token chạy lại theo giao dịch',
     });
   } catch (err: any) {
     console.error('[ForceExpire] Error:', err);

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma, ensureInitialSeed } from '@/lib/db';
 import { generateEncryptedToken } from '@/lib/keygen';
-import { recordCreatePayment } from '@/lib/payments';
+import { createInitialTxn, listTxns, computeCoverage, attachTxnInfo, syncTokenCache, roundDays } from '@/lib/transactions';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,12 +55,15 @@ export async function GET(req: NextRequest) {
     whereClause.isDeleted = true;
   } else {
     whereClause.isDeleted = false;
+    // expireAt là cache (ngày kết thúc xa nhất của giao dịch); 'Hết hạn' giả lập là cờ forceExpired
     if (status === 'ACTIVE') {
       whereClause.expireAt = { gte: now };
+      whereClause.forceExpired = false;
     } else if (status === 'EXPIRING_SOON') {
       whereClause.expireAt = { gte: now, lte: threeDaysLater };
+      whereClause.forceExpired = false;
     } else if (status === 'EXPIRED') {
-      whereClause.expireAt = { lt: now };
+      whereClause.AND = [{ OR: [{ expireAt: { lt: now } }, { forceExpired: true }] }];
     }
   }
 
@@ -71,7 +74,7 @@ export async function GET(req: NextRequest) {
       include: {
         vipPackage: { select: { id: true, name: true } },
         createdBy: { select: { id: true, username: true, displayName: true } },
-        parent: { select: { id: true, characterUid: true, deviceSnMd5: true, customerName: true, expireAt: true, isDeleted: true } },
+        parent: { select: { id: true, characterUid: true, deviceSnMd5: true, customerName: true, expireAt: true, isDeleted: true, forceExpired: true } },
         children: { select: { id: true, characterUid: true, deviceSnMd5: true, customerName: true, expireAt: true, isDeleted: true } },
         _count: { select: { notes: true, children: true } },
       },
@@ -84,7 +87,7 @@ export async function GET(req: NextRequest) {
   const totalPages = Math.ceil(total / limit) || 1;
 
   return NextResponse.json({
-    tokens,
+    tokens: await attachTxnInfo(prisma, tokens),
     pagination: {
       page,
       limit,
@@ -196,9 +199,15 @@ export async function POST(req: NextRequest) {
       subTokenTag = ` [TOKEN MÁY PHỤ của Máy chính: ${parentToken.deviceSnMd5}]`;
     }
 
-    const duration = parentToken ? parentToken.durationDays : Number(durationDays);
+    // Kỳ đầu tiên: token độc lập = bây giờ + số ngày; token phụ = bây giờ -> hết kỳ hiện tại của token cha
     const now = new Date();
-    const expireAt = parentToken ? new Date(parentToken.expireAt) : new Date(now.getTime() + duration * 86400 * 1000);
+    let expireAt = new Date(now.getTime() + Number(durationDays) * 86400 * 1000);
+    if (parentToken) {
+      const pCov = computeCoverage(await listTxns(prisma, parentToken.id), now);
+      const pEnd = pCov.end || pCov.maxEnd;
+      if (pEnd && pEnd.getTime() > now.getTime()) expireAt = new Date(pEnd);
+    }
+    const duration = roundDays(expireAt.getTime() - now.getTime());
     const expireAtUnix = Math.floor(expireAt.getTime() / 1000);
 
     const telegramsList = Array.isArray(adminTelegrams)
@@ -261,7 +270,7 @@ export async function POST(req: NextRequest) {
         characterReincarnation: tokenParams.characterReincarnation,
         characterReincarnationSecondary: tokenParams.characterReincarnationSecondary,
         adminTelegrams: JSON.stringify(telegramsList),
-        price: Number(price ?? 0),
+        price: Boolean(isTest) ? 0 : Number(price ?? 0),
         isCustom: Boolean(isCustom ?? false),
         activityAt: new Date(),
         encryptedToken,
@@ -270,15 +279,15 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Ghi sổ thanh toán (lần thu tiền đầu tiên)
-    await recordCreatePayment(prisma, {
+    // Giao dịch đầu tiên của token
+    await createInitialTxn(prisma, {
       tokenId: tokenRecord.id,
-      amount: Number(price ?? 0),
-      days: duration,
-      startAt: tokenRecord.createdAt,
+      startAt: now,
       endAt: expireAt,
+      amount: tokenRecord.price,
       createdById: session.userId,
     });
+    await syncTokenCache(prisma, tokenRecord.id);
 
     // Create Audit Log Note
     const testTag = Boolean(isTest) ? ' [TEST]' : '';

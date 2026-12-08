@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { generateSvipEncryptedToken } from '@/lib/keygen';
-import { syncPriceToLedger } from '@/lib/payments';
+import { listTxns, computeCoverage, statusFromCoverage, syncTokenCache } from '@/lib/transactions';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getSessionUser(req);
@@ -33,17 +32,22 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   }
 
   const now = new Date();
-  const isExpired = new Date(token.expireAt) < now;
-  const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
-  const isExpiringSoon = !isExpired && new Date(token.expireAt) <= threeDaysLater;
-  const status = token.isDeleted ? 'DELETED' : isExpired ? 'EXPIRED' : isExpiringSoon ? 'EXPIRING_SOON' : 'ACTIVE';
+  const txns = await listTxns(prisma, token.id);
+  const cov = computeCoverage(txns, now);
+  const txnStatus = statusFromCoverage(token, null, cov, now);
+  const status = txnStatus === 'FORCE_EXPIRED' ? 'EXPIRED' : txnStatus;
 
   return NextResponse.json({
     token: {
       ...token,
-      isExpired,
-      isExpiringSoon,
+      isExpired: status === 'EXPIRED' || status === 'PENDING',
+      isExpiringSoon: status === 'EXPIRING_SOON',
       status,
+      txnStatus,
+      effectiveExpireAt: cov.end || cov.maxEnd || token.expireAt,
+      activeStartAt: cov.start,
+      nextStartAt: cov.next ? cov.next.startAt : null,
+      totalPaid: txns.reduce((sum, t) => sum + (Number(t.amount) || 0), 0),
     },
   });
 }
@@ -70,18 +74,15 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       deviceSnMd5,
       characterUid,
       customerName,
-      durationDays,
-      startDate,
       mainTier,
       subTier,
-      price,
       isTest,
       notes,
     } = body;
+    // Ngày bắt đầu / số ngày / giá: không sửa ở đây nữa, chỉ đổi qua Gia hạn hoặc bảng giao dịch
 
     const cleanDeviceSn = deviceSnMd5 ? String(deviceSnMd5).trim() : existingToken.deviceSnMd5;
     const cleanUid = characterUid ? String(characterUid).trim() : existingToken.characterUid;
-    const duration = durationDays !== undefined ? parseFloat(durationDays) : existingToken.durationDays;
 
     if (cleanUid.toUpperCase() === 'ALL' && session.role !== 'ADMIN') {
       return NextResponse.json({
@@ -89,32 +90,9 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       }, { status: 403 });
     }
 
-    // Tự động lấy Ngày Bắt Đầu, cộng thêm với số ngày thời lượng sử dụng
-    let startDateTime = new Date((existingToken as any).periodStartAt ?? existingToken.createdAt);
-    if (startDate) {
-      const parsedStart = new Date(startDate);
-      if (!isNaN(parsedStart.getTime())) {
-        startDateTime = parsedStart;
-      }
-    }
-
-    const expireAt = new Date(startDateTime.getTime() + duration * 86400 * 1000);
-    const startTimeUnix = Math.floor(startDateTime.getTime() / 1000);
-
     const parsedMain = mainTier !== undefined ? Number(mainTier) : existingToken.characterReincarnation;
     const parsedSub = subTier !== undefined ? Number(subTier) : existingToken.characterReincarnationSecondary;
     const parsedIsTest = isTest !== undefined ? Boolean(isTest) : existingToken.isTest;
-    const parsedPrice = parsedIsTest ? 0 : (price !== undefined ? Number(price) : existingToken.price);
-
-    // Sinh lại Token mới theo chuẩn Keygen.ps1
-    const { encryptedToken } = generateSvipEncryptedToken({
-      deviceSnMd5: cleanDeviceSn,
-      characterUid: cleanUid,
-      mainTier: parsedMain,
-      subTier: parsedSub,
-      durationDays: duration,
-      startTimeUnix,
-    });
 
     const updatedToken = await prisma.token.update({
       where: { id },
@@ -122,22 +100,15 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         deviceSnMd5: cleanDeviceSn,
         characterUid: cleanUid,
         customerName: customerName !== undefined ? (customerName ? String(customerName).trim() : null) : existingToken.customerName,
-        durationDays: duration,
-        expireAt: (existingToken as any).forceExpired ? existingToken.expireAt : expireAt,
-        periodStartAt: startDateTime,
         activityAt: new Date(),
         characterReincarnation: parsedMain,
         characterReincarnationSecondary: parsedSub,
-        price: parsedPrice,
         isTest: parsedIsTest,
-        encryptedToken,
+        ...(parsedIsTest ? { price: 0 } : {}),
       },
     });
-
-    // Đồng bộ sổ thanh toán nếu giá bị sửa tay
-    if (parsedPrice !== existingToken.price) {
-      await syncPriceToLedger(prisma, existingToken, parsedPrice);
-    }
+    // Sinh lại chuỗi token theo cấu hình mới (hạn lấy từ giao dịch)
+    await syncTokenCache(prisma, id);
 
     if (notes && String(notes).trim() !== '') {
       await prisma.tokenNote.create({
@@ -198,7 +169,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
 
   if (action === 'hard' && session.role === 'ADMIN') {
     await prisma.tokenNote.deleteMany({ where: { tokenId: id } });
-    await prisma.tokenPayment.deleteMany({ where: { tokenId: id } });
+    await prisma.tokenTransaction.deleteMany({ where: { tokenId: id } });
     await prisma.token.delete({ where: { id } });
     return NextResponse.json({ success: true, message: 'Đã xóa vĩnh viễn Token SVIP' });
   }

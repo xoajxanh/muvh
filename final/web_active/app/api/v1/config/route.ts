@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, ensureInitialSeed } from '@/lib/db';
 import { attachNotification } from '@/lib/notification';
-import { generateEncryptedToken } from '@/lib/keygen';
+import { listTxns, computeCoverage, combineCoverage, buildTokenString } from '@/lib/transactions';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,95 +73,43 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
     const now = new Date();
 
     // =========================================================================
-    // [MOD FEATURE]: XỬ LÝ TOKEN PHỤ (Kế thừa trạng thái & hạn dùng của Token Cha)
+    // [MOD FEATURE]: KIỂM TRA HẠN THEO GIAO DỊCH (TokenTransaction)
+    // - Token còn hạn khi có giao dịch chưa xóa: startAt <= now < endAt (gia hạn sớm không ảnh hưởng kỳ hiện tại).
+    // - Token phụ: phải còn giao dịch của CHÍNH NÓ và token cha cũng phải còn hạn (cha hết hạn thì phụ hết theo),
+    //   token cha chưa xóa / chưa bị ép hết hạn. Hạn dùng = phần giao nhau của 2 vùng phủ.
+    // - Chuỗi token sinh động theo vùng phủ liên tục hiện tại (không dùng chuỗi lưu sẵn).
     // =========================================================================
-    let activeTokenToReturn = token.encryptedToken;
-    let activeExpireAt = token.expireAt;
-    let activeDurationDays = token.durationDays;
-    let isSubTokenResult = false;
-    let parentUidResult: string | undefined = undefined;
-
-    if (token.parentId && token.parent) {
-      const isDeviceSub = token.parent.deviceSnMd5 !== token.deviceSnMd5;
-      const parentLabel = isDeviceSub
-        ? `Mã máy chính: ${token.parent.deviceSnMd5}`
-        : `UID chính: ${token.parent.characterUid}`;
-
-      if (token.parent.isDeleted) {
-        return NextResponse.json({
-          error: 'LH zalo: 0923144441',
-          status: 'DELETED',
-          isDeleted: true,
+    const isSub = !!(token.parentId && token.parent);
+    const isDeviceSub = isSub && token.parent!.deviceSnMd5 !== token.deviceSnMd5;
+    const subInfo = isSub
+      ? {
           isSubToken: true,
           subTokenType: isDeviceSub ? 'DEVICE' : 'CHARACTER',
-          parentCharacterUid: token.parent.characterUid,
-          parentDeviceSnMd5: token.parent.deviceSnMd5,
-        }, { status: 403 });
-      }
+          parentCharacterUid: token.parent!.characterUid,
+          parentDeviceSnMd5: token.parent!.deviceSnMd5,
+        }
+      : { isSubToken: false };
 
-      const parentExpireAt = new Date(token.parent.expireAt);
-      if (parentExpireAt < now || (token as any).forceExpired) {
-        return NextResponse.json({
-          error: 'LH zalo: 0923144441',
-          status: 'EXPIRED',
-          isExpired: true,
-          expireAt: token.parent.expireAt,
-          isSubToken: true,
-          subTokenType: isDeviceSub ? 'DEVICE' : 'CHARACTER',
-          parentCharacterUid: token.parent.characterUid,
-          parentDeviceSnMd5: token.parent.deviceSnMd5,
-        }, { status: 403 });
-      }
-
-      // Token Cha còn hạn -> Token Phụ HỢP LỆ & ACTIVE!
-      let parsedTelegrams: string[] = ['@admin1', '@admin2'];
-      try {
-        parsedTelegrams = JSON.parse(token.adminTelegrams);
-      } catch {
-        parsedTelegrams = ['@admin1', '@admin2'];
-      }
-
-      const parentExpireUnix = Math.floor(parentExpireAt.getTime() / 1000);
-      const { encryptedToken: dynamicToken } = generateEncryptedToken({
-        deviceSnMd5: token.deviceSnMd5,
-        characterUid: token.characterUid,
-        durationDays: token.parent.durationDays,
-        expireAtUnix: parentExpireUnix,
-        fovMin: token.fovMin,
-        fovMax: token.fovMax,
-        bossRefreshMin: token.bossRefreshMin,
-        bossRefreshMax: token.bossRefreshMax,
-        maxMoveSpeed: token.maxMoveSpeed,
-        maxAttackSpeed: token.maxAttackSpeed,
-        maxMonsterRange: token.maxMonsterRange,
-        maxPickupCount: token.maxPickupCount,
-        pickupDelayMin: token.pickupDelayMin,
-        pickupDelayMax: token.pickupDelayMax,
-        activeTabBasic: token.activeTabBasic,
-        activeTabAdvanced: token.activeTabAdvanced,
-        activeTabAutofarm: token.activeTabAutofarm,
-        characterReincarnation: token.characterReincarnation,
-        characterReincarnationSecondary: token.characterReincarnationSecondary,
-        adminTelegrams: parsedTelegrams,
-      });
-
-      activeTokenToReturn = dynamicToken;
-      activeExpireAt = token.parent.expireAt;
-      activeDurationDays = token.parent.durationDays;
-      isSubTokenResult = true;
-      parentUidResult = token.parent.characterUid;
-    } else {
-      // Token độc lập / Token chính
-      if (new Date(token.expireAt) < now) {
-        return NextResponse.json({
-          error: 'LH zalo: 0923144441',
-          status: 'EXPIRED',
-          isExpired: true,
-          expireAt: token.expireAt,
-          isSubToken: false,
-        }, { status: 403 });
-      }
+    if (isSub && token.parent!.isDeleted) {
+      return NextResponse.json({ error: 'LH zalo: 0923144441', status: 'DELETED', isDeleted: true, ...subInfo }, { status: 403 });
     }
+
+    const ownCov = computeCoverage(await listTxns(prisma, token.id), now);
+    const cov = isSub ? combineCoverage(ownCov, computeCoverage(await listTxns(prisma, token.parent!.id), now)) : ownCov;
+    const forced = token.forceExpired || (isSub && token.parent!.forceExpired);
+    if (forced || !cov.active || !cov.start || !cov.end) {
+      return NextResponse.json({
+        error: 'LH zalo: 0923144441',
+        status: 'EXPIRED',
+        isExpired: true,
+        expireAt: cov.maxEnd || token.expireAt,
+        ...subInfo,
+      }, { status: 403 });
+    }
+
+    const activeTokenToReturn = buildTokenString(token, cov.start, cov.end);
+    const activeExpireAt = cov.end;
+    const activeDurationDays = cov.days;
 
     // =========================================================================
     // [MOD FEATURE]: CHỐNG CHƠI SONG SONG TRÊN CÙNG MÃ MÁY (ANTI-CONCURRENT 75S)
@@ -210,8 +158,8 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
       token: activeTokenToReturn,
       expireAt: activeExpireAt,
       durationDays: activeDurationDays,
-      isSubToken: isSubTokenResult,
-      ...(parentUidResult ? { parentCharacterUid: parentUidResult } : {}),
+      isSubToken: isSub,
+      ...(isSub ? { parentCharacterUid: token.parent!.characterUid } : {}),
     });
   } catch (err: any) {
     return NextResponse.json({ error: 'LH zalo: 0923144441' }, { status: 500 });

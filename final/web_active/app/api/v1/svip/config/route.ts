@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, ensureInitialSeed } from '@/lib/db';
 import { attachNotification } from '@/lib/notification';
+import { listTxns, computeCoverage, buildTokenString } from '@/lib/transactions';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,13 +76,15 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
       }, { status: 444 });
     }
 
+    // Kiểm tra hạn theo giao dịch đang hiệu lực (startAt <= now < endAt) + cờ 'Hết hạn' giả lập
     const now = new Date();
-    if (new Date(token.expireAt) < now) {
+    const cov = computeCoverage(await listTxns(prisma, token.id), now);
+    if (token.forceExpired || !cov.active || !cov.start || !cov.end) {
       return NextResponse.json({
         error: 'LH zalo: 0923144441',
         status: 'EXPIRED',
         isExpired: true,
-        expireAt: token.expireAt,
+        expireAt: cov.maxEnd || token.expireAt,
       }, { status: 403 });
     }
 
@@ -129,9 +132,9 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
       success: true,
       status: 'ACTIVE',
       isExpired: false,
-      token: token.encryptedToken,
-      expireAt: token.expireAt,
-      durationDays: token.durationDays,
+      token: buildTokenString(token, cov.start, cov.end),
+      expireAt: cov.end,
+      durationDays: cov.days,
       characterUid: token.characterUid,
       mainTier: token.characterReincarnation,
       subTier: token.characterReincarnationSecondary,

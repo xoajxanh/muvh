@@ -6,6 +6,7 @@ import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
 import RenewTokenModal from '@/components/RenewTokenModal';
+import TokenTransactionsPanel from '@/components/TokenTransactionsPanel';
 import {
   Key,
   Copy,
@@ -75,6 +76,7 @@ export default function TokenDetailPage() {
   const [noteDetail, setNoteDetail] = useState('');
   const [updating, setUpdating] = useState(false);
   const [showRenew, setShowRenew] = useState(false);
+  const [txnReload, setTxnReload] = useState(0);
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -154,7 +156,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
     const enable = !token.forceExpired;
     if (!confirm(enable
       ? 'Chuyển Token này sang trạng thái HẾT HẠN?\n(Mod sẽ báo hết hạn ở lần kiểm tra tiếp theo, token phụ cũng theo)'
-      : 'Tắt Hết hạn? Token sẽ tính hạn lại như bình thường theo số ngày sử dụng.')) return;
+      : 'Tắt Hết hạn? Token sẽ chạy lại theo giao dịch như bình thường.')) return;
     try {
       const res = await fetch(`/api/tokens/${token.id}/force-expire`, {
         method: 'POST',
@@ -311,7 +313,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
       return;
     }
 
-    const isExp = token?.expireAt ? new Date(token.expireAt) < new Date() : false;
+    const isExp = token?.status === 'EXPIRED';
     const isDel = Boolean(token?.isDeleted);
     const userCanEdit = user?.role === 'ADMIN' ? !isDel : (!isExp && !isDel);
     if (!userCanEdit) {
@@ -328,7 +330,6 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
         customerName: customerName.trim() || null,
         isTest,
         packageId: isCustom ? null : selectedPackageId,
-        durationDays: Number(durationDays),
         fovMin: Number(fovMin),
         fovMax: Number(fovMax),
         bossRefreshMin: Number(bossRefreshMin),
@@ -345,7 +346,6 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
         characterReincarnation: Number(characterReincarnation),
         characterReincarnationSecondary: Number(characterReincarnationSecondary),
         adminTelegrams: selectedTelegrams,
-        price: Number(price),
         isCustom,
         noteDetail: noteDetail.trim() || 'Cập nhật thông số token',
         subTokenType,
@@ -383,8 +383,9 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
     );
   }
 
-  const now = new Date();
-  const isExpired = new Date(token.expireAt) < now;
+  // Trạng thái tính ở server theo giao dịch: ACTIVE | EXPIRING_SOON | EXPIRED | PENDING (chờ kỳ mới) | DELETED
+  const isPending = token.status === 'PENDING';
+  const isExpired = token.status === 'EXPIRED' || isPending;
   const isSale = user.role === 'SALE';
   const isDeleted = Boolean(token.isDeleted);
   // Sale is locked from editing when expired or deleted. Admin can edit/extend expired tokens.
@@ -419,9 +420,13 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                     <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40 flex items-center gap-1">
                       <Ban className="w-3 h-3" /> ĐÃ XÓA (SALE)
                     </span>
+                  ) : isPending ? (
+                    <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-500/10 text-sky-300 border border-sky-500/30 flex items-center gap-1">
+                      <Clock className="w-3 h-3" /> CHỜ KỲ MỚI ({new Date(token.nextStartAt).toLocaleString('vi-VN')})
+                    </span>
                   ) : isExpired ? (
                     <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> ĐÃ HẾT HẠN
+                      <Clock className="w-3 h-3" /> {token.txnStatus === 'FORCE_EXPIRED' ? 'HẾT HẠN (ÉP)' : 'ĐÃ HẾT HẠN'}
                     </span>
                   ) : (
                     <span className="whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -444,7 +449,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-            {!isDeleted && !token.parentId && (user.role === 'ADMIN' || !isExpired) && (
+            {!isDeleted && !token.parentId && (
               <button
                 onClick={() => setShowRenew(true)}
                 className="whitespace-nowrap px-4 py-2 border rounded-xl text-xs font-semibold transition bg-emerald-600/20 hover:bg-emerald-600/30 border-emerald-500/40 text-emerald-300 flex items-center gap-1.5"
@@ -514,6 +519,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
               onDone={(m) => {
                 setShowRenew(false);
                 setToast({ message: m, type: 'success' });
+                setTxnReload((v) => v + 1);
                 loadTokenDetail();
               }}
             />
@@ -536,7 +542,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                       </span>
                     </div>
                     <p className="text-slate-300 mt-0.5">
-                      Token này kế thừa trạng thái & hạn dùng từ Token Máy Chính (Mã MD5: <span className="font-mono text-cyan-300 font-bold">{token.parent.deviceSnMd5}</span> - Hết hạn: <span className="text-amber-300 font-semibold">{new Date(token.parent.expireAt).toLocaleDateString('vi-VN')}</span>). Khi Token máy chính gia hạn, token máy phụ này sẽ tự động được sử dụng tiếp.
+                      Token máy phụ của Máy Chính (Mã MD5: <span className="font-mono text-cyan-300 font-bold">{token.parent.deviceSnMd5}</span> - Hết hạn: <span className="text-amber-300 font-semibold">{new Date(token.parent.expireAt).toLocaleDateString('vi-VN')}</span>). Hạn dùng theo giao dịch riêng của token này, được gia hạn kèm trong form Gia hạn của Token máy chính.
                     </p>
                   </div>
                 </div>
@@ -561,7 +567,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                       </span>
                     </div>
                     <p className="text-slate-300 mt-0.5">
-                      Token này kế thừa trạng thái & hạn dùng từ Token Cha (UID: <span className="font-mono text-cyan-300 font-bold">{token.parent.characterUid}</span> - Hết hạn: <span className="text-amber-300 font-semibold">{new Date(token.parent.expireAt).toLocaleDateString('vi-VN')}</span>). Khi Token cha gia hạn, token phụ này sẽ tự động được sử dụng tiếp.
+                      Token nhân vật phụ của Token Cha (UID: <span className="font-mono text-cyan-300 font-bold">{token.parent.characterUid}</span> - Hết hạn: <span className="text-amber-300 font-semibold">{new Date(token.parent.expireAt).toLocaleDateString('vi-VN')}</span>). Hạn dùng theo giao dịch riêng của token này, được gia hạn kèm trong form Gia hạn của Token cha.
                     </p>
                   </div>
                 </div>
@@ -585,16 +591,16 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                 <div>
                   <div className="font-bold text-rose-200 text-sm flex items-center gap-1.5">
                     TOKEN ĐÃ HẾT HẠN SỬ DỤNG
-                    <span className="text-[11px] font-normal text-rose-300/80">({new Date(token.expireAt).toLocaleString('vi-VN')})</span>
+                    <span className="text-[11px] font-normal text-rose-300/80">({new Date(token.effectiveExpireAt || token.expireAt).toLocaleString('vi-VN')})</span>
                   </div>
                   <p className="text-slate-300 mt-0.5">
                     {isSale ? (
                       <span className="text-rose-300/90 font-medium">
-                        🔒 Giao diện chỉnh sửa đã bị khóa đối với nhân viên Sale. Khách hàng cần liên hệ Admin để gia hạn hoặc kích hoạt gói mới.
+                        🔒 Sửa cấu hình đã bị khóa đối với Sale. Bấm <strong className="text-cyan-300">&quot;Gia Hạn&quot;</strong> (token chính) hoặc thêm giao dịch ở bảng Giao Dịch bên dưới để kích hoạt lại (mọi thao tác đều được ghi log).
                       </span>
                     ) : (
                       <span className="text-slate-300 font-medium">
-                        Tài khoản Quản trị viên (Admin) có thể bấm <strong className="text-cyan-300">&quot;Chỉnh Sửa Config&quot;</strong> để gia hạn thêm ngày hoặc cập nhật lại thông số cho khách hàng.
+                        Tài khoản Quản trị viên (Admin) có thể bấm <strong className="text-cyan-300">&quot;Gia Hạn&quot;</strong> (token chính) hoặc thêm giao dịch ở bảng Giao Dịch bên dưới.
                       </span>
                     )}
                   </p>
@@ -897,34 +903,8 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                    <div>
-                      <label className="block font-semibold text-slate-300 mb-1">Thời Hạn Sử Dụng (Ngày)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        min="0.001"
-                        value={durationDays}
-                        onChange={(e) => {
-                          setDurationDays(Number(e.target.value));
-                          setIsCustom(true);
-                        }}
-                        className="w-full h-10 px-3 bg-slate-900 border border-slate-800 rounded-xl text-slate-200"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-slate-300 mb-1">Giá Tiền (VNĐ)</label>
-                      <input
-                        type="number"
-                        value={price}
-                        onChange={(e) => {
-                          setPrice(Number(e.target.value));
-                          setIsCustom(true);
-                        }}
-                        className="w-full h-10 px-3 bg-slate-900 border border-slate-800 rounded-xl text-emerald-400 font-semibold"
-                        required
-                      />
+                    <div className="sm:col-span-2 p-3 rounded-xl bg-slate-900/60 border border-slate-800 text-slate-400">
+                      Thời hạn và giá tiền không sửa ở đây nữa: dùng nút <b className="text-emerald-300">Gia Hạn</b> hoặc bảng <b className="text-emerald-300">Giao Dịch</b> bên dưới.
                     </div>
 
                     <div>
@@ -1212,20 +1192,14 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                     <div className="p-3 bg-slate-900/60 rounded-xl border border-slate-800">
                       <span className="text-slate-400 block text-[10px]">Hạn Sử Dụng</span>
                       <span className="font-bold text-slate-200">
-                        {token.parent ? (
-                          <span className="text-indigo-300">
-                            Theo Cha ({new Date(token.parent.expireAt).toLocaleDateString('vi-VN')})
-                          </span>
-                        ) : (
-                          `${new Date(token.expireAt).toLocaleDateString('vi-VN')} (${token.durationDays}d)`
-                        )}
+                        {`${new Date(token.effectiveExpireAt || token.expireAt).toLocaleDateString('vi-VN')} (${Math.round(Number(token.durationDays) * 100) / 100}d)`}
                       </span>
                     </div>
 
                     <div className="p-3 bg-slate-900/60 rounded-xl border border-slate-800">
-                      <span className="text-slate-400 block text-[10px]">Giá Tiền Token</span>
+                      <span className="text-slate-400 block text-[10px]">Giá Mỗi Kỳ / Tổng Đã Thu</span>
                       <span className="font-bold text-emerald-400">
-                        {token.price.toLocaleString('vi-VN')} đ
+                        {token.price.toLocaleString('vi-VN')} đ / {Number(token.totalPaid || 0).toLocaleString('vi-VN')} đ
                       </span>
                     </div>
 
@@ -1316,6 +1290,16 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
             </div>
           </div>
 
+          {/* [MOD FEATURE]: BẢNG GIAO DỊCH / CHU KỲ SỬ DỤNG */}
+          <TokenTransactionsPanel
+            tokenId={token.id}
+            isAdmin={user.role === 'ADMIN'}
+            readOnly={isDeleted}
+            reloadKey={txnReload}
+            onChanged={() => loadTokenDetail()}
+            onToast={(message, type) => setToast({ message, type })}
+          />
+
           {/* ========================================================================= */}
           {/* [MOD FEATURE]: DANH SÁCH TOKEN CON LIÊN KẾT (NV PHỤ & MÁY PHỤ) */}
           {/* ========================================================================= */}
@@ -1359,7 +1343,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                         </thead>
                         <tbody className="divide-y divide-slate-800/60">
                           {charChildren.map((child: any) => {
-                            const childActive = !child.isDeleted && !isExpired;
+                            const childActive = !child.isDeleted && !isExpired && !token.forceExpired && new Date(child.expireAt) > new Date();
                             return (
                               <tr
                                 key={child.id}
@@ -1471,7 +1455,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                         </thead>
                         <tbody className="divide-y divide-slate-800/60">
                           {deviceChildren.map((child: any) => {
-                            const childActive = !child.isDeleted && !isExpired;
+                            const childActive = !child.isDeleted && !isExpired && !token.forceExpired && new Date(child.expireAt) > new Date();
                             return (
                               <tr
                                 key={child.id}

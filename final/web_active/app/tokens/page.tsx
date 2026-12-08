@@ -29,6 +29,41 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+// =========================================================================
+// [MOD FEATURE]: NHÃN TRẠNG THÁI THEO GIAO DỊCH (txnStatus do API tính)
+// =========================================================================
+function txnStatusBadge(tok: any, now: Date, threeDaysLater: Date) {
+  const st: string =
+    tok.txnStatus ||
+    (new Date(tok.expireAt) < now ? 'EXPIRED' : new Date(tok.expireAt) <= threeDaysLater ? 'EXPIRING_SOON' : 'ACTIVE');
+  if (st === 'EXPIRED' || st === 'FORCE_EXPIRED') {
+    return (
+      <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1 w-max">
+        <Clock className="w-3 h-3" /> {st === 'FORCE_EXPIRED' ? 'HẾT HẠN (ÉP)' : 'HẾT HẠN'}
+      </span>
+    );
+  }
+  if (st === 'PENDING') {
+    return (
+      <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-300 border border-sky-500/30 flex items-center gap-1 w-max">
+        <Clock className="w-3 h-3" /> CHỜ KỲ MỚI
+      </span>
+    );
+  }
+  if (st === 'EXPIRING_SOON') {
+    return (
+      <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1 w-max animate-pulse">
+        <AlertTriangle className="w-3 h-3" /> SẮP HẾT HẠN
+      </span>
+    );
+  }
+  return (
+    <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1 w-max">
+      <CheckCircle2 className="w-3 h-3" /> HOẠT ĐỘNG
+    </span>
+  );
+}
+
 export default function TokensPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
@@ -270,31 +305,19 @@ export default function TokensPage() {
         );
       }
     } else {
-      const exp = new Date(tok.expireAt);
-      if (exp < now) {
-        mainBadge = (
-          <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center gap-1 w-max">
-            <Clock className="w-3 h-3" /> HẾT HẠN
-          </span>
-        );
-      } else if (exp <= threeDaysLater) {
-        mainBadge = (
-          <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center gap-1 w-max animate-pulse">
-            <AlertTriangle className="w-3 h-3" /> SẮP HẾT HẠN
-          </span>
-        );
-      } else {
-        mainBadge = (
-          <span className="whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1 w-max">
-            <CheckCircle2 className="w-3 h-3" /> HOẠT ĐỘNG
-          </span>
-        );
-      }
+      mainBadge = txnStatusBadge(tok, now, threeDaysLater);
     }
+
+    // Token phụ: hạn theo giao dịch riêng -> hiện thêm nhãn khi không còn hoạt động
+    const subExtra =
+      (tok.parentId || tok.parent) && !tok.isDeleted && ['EXPIRED', 'FORCE_EXPIRED', 'PENDING'].includes(tok.txnStatus)
+        ? txnStatusBadge(tok, now, threeDaysLater)
+        : null;
 
     return (
       <div className="flex items-center gap-1.5 flex-wrap">
         {mainBadge}
+        {subExtra}
         {tok.isTest && (
           <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-500/40 tracking-wider">
             [TEST]
@@ -524,19 +547,22 @@ export default function TokensPage() {
                                     </span>
                                   )}
                                   <span className="text-[10px] text-slate-400">
-                                    Hết hạn: {new Date(tok.parent.expireAt).toLocaleDateString('vi-VN')}
+                                    Hết hạn: {new Date(tok.expireAt).toLocaleDateString('vi-VN')}
                                   </span>
                                 </div>
                               );
                             })() : (
-                              <span>{new Date(tok.expireAt).toLocaleDateString('vi-VN')} ({tok.durationDays}d)</span>
+                              <span>{new Date(tok.expireAt).toLocaleDateString('vi-VN')} ({Math.round(Number(tok.durationDays) * 100) / 100}d)</span>
                             )}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             {renderLastOnline(tok)}
                           </td>
-                          <td className="py-3.5 px-4 font-semibold text-emerald-400">
+                          <td className="py-3.5 px-4 font-semibold text-emerald-400" title="Giá mỗi kỳ / Tổng đã thu">
                             {tok.price.toLocaleString('vi-VN')} đ
+                            {tok.totalPaid !== undefined && tok.totalPaid !== tok.price && (
+                              <span className="block text-[10px] font-normal text-slate-400">Σ {Number(tok.totalPaid).toLocaleString('vi-VN')} đ</span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 text-slate-400">{tok.createdBy?.displayName}</td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -572,7 +598,7 @@ export default function TokensPage() {
                               </Link>
 
                               {/* Gia hạn (ghi sổ thanh toán) - token phụ kế thừa hạn từ cha nên không gia hạn riêng */}
-                              {!tok.isDeleted && !tok.parentId && (user.role === 'ADMIN' || new Date(tok.expireAt) >= new Date()) && (
+                              {!tok.isDeleted && !tok.parentId && true && (
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
