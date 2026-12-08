@@ -819,11 +819,33 @@ local function Mod_UpdatePeriodicCheck(isInitialLogin, onFinish)
     lastCheckTime = now
     isCheckingAPI = true
 
+    -- =========================================================================
+    -- [MOD FEATURE]: ĐẾM LỖI CHECK NGẦM - ĐỦ 5 LẦN LIÊN TIẾP MỚI VĂNG
+    -- Chỉ áp dụng cho check ngầm 60s khi Mod đang Active (không áp dụng lúc
+    -- đăng nhập / bấm kiểm tra tay). Lỗi bất kỳ (mạng, server, hết hạn, giải mã)
+    -- -> tăng bộ đếm, giữ nguyên trạng thái. Thành công -> reset về 0.
+    -- =========================================================================
+    local isBackgroundCheck = (not isInitialLogin) and (not onFinish)
+    local wasActive = (_G.Mod_IsActive == true)
+    local function Mod_AbsorbBackgroundFailure(reason)
+        if not (isBackgroundCheck and wasActive) then return false end
+        _G.Mod_LicenseFailCount = (_G.Mod_LicenseFailCount or 0) + 1
+        local failCount = _G.Mod_LicenseFailCount
+        if _G.WriteLog then
+            _G.WriteLog("[ActiveCheck] Check ngam that bai lan " .. tostring(failCount) ..
+                "/5: " .. tostring(reason))
+        end
+        if failCount < 5 then return true end
+        _G.Mod_LicenseFailCount = 0
+        return false
+    end
+
     Mod_FetchRemotePayloadFromAPI(isInitialLogin == true, function(isSuccess, remotePayload)
         isCheckingAPI = false
         _G.Mod_HasFetchedConfig = true
 
         if not isSuccess or not remotePayload or remotePayload == "" then
+            if Mod_AbsorbBackgroundFailure("Khong ket noi duoc API") then return end
             _G.Mod_IsActive = false
             _G.Mod_ActiveStatusMsg = "Lỗi kết nối mạng / Không thể kết nối Server API!"
             if _G.WriteLog then _G.WriteLog("[ActiveCheck] LOI: KHONG THE KET NOI API SERVER!") end
@@ -841,6 +863,7 @@ local function Mod_UpdatePeriodicCheck(isInitialLogin, onFinish)
             tokenStr = apiObj.token
             if _G.WriteLog then _G.WriteLog("[ActiveCheck] [BUOC 3] Extract Token Envelope tu JSON thanh cong!") end
         elseif apiObj and apiObj.error then
+            if Mod_AbsorbBackgroundFailure("Server tra loi: " .. tostring(apiObj.error)) then return end
             _G.Mod_IsActive = false
             _G.Mod_ActiveStatusMsg = _G.Mod_ExtractJsonString(remotePayload, "error") or tostring(apiObj.error)
             if _G.WriteLog then _G.WriteLog("[ActiveCheck] LOI PHAN HOI TU SERVER: " .. tostring(apiObj.error)) end
@@ -861,13 +884,16 @@ local function Mod_UpdatePeriodicCheck(isInitialLogin, onFinish)
             if _G.WriteLog then _G.WriteLog("[ActiveCheck] [BUOC 5] Giai ma Token chu ky MD5 TRUNG KHOP 100%!") end
             local valid, reason = Mod_ValidateConfig(config)
             if valid then
+                _G.Mod_LicenseFailCount = 0
                 Mod_ApplyConfig(config)
             else
+                if Mod_AbsorbBackgroundFailure("Validate: " .. tostring(reason)) then return end
                 _G.Mod_IsActive = false
                 _G.Mod_ActiveStatusMsg = reason
                 if _G.WriteLog then _G.WriteLog("[ActiveCheck] LOI VALIDATE CONFIG: " .. tostring(reason)) end
             end
         else
+            if Mod_AbsorbBackgroundFailure("Giai ma: " .. tostring(err)) then return end
             _G.Mod_IsActive = false
             _G.Mod_ActiveStatusMsg = err or "Giải mã cấu hình từ Server thất bại"
             if _G.WriteLog then _G.WriteLog("[ActiveCheck] LOI GIAI MA ENVELOPE: " .. tostring(err)) end
@@ -3733,8 +3759,21 @@ local function CreateModUI()
                 -- end
             end
 
+            -- =========================================================================
+            -- [MOD FEATURE]: KHÓA AUTO PK / ĐÁNH QUÁI KHI ĐANG CHẠY BỘ TỚI BOSS
+            -- Mô tả: Auto Boss ON + đang trên đường tới Boss (State 3/4) và còn cách Boss > 3 ô
+            --        -> vòng Auto PK bỏ qua: không đánh người, không bật AutoFight đánh quái dọc đường,
+            --        cứ thế chạy tới chân Boss. Tới gần (<= 3 ô) hoặc sang State khác thì mở khóa.
+            -- =========================================================================
+            _G.Mod_AutoBoss_Approaching = false
+            _G.Mod_IsBossApproachLock = function()
+                return _G.Mod_AutoFarmBoss_Enabled == true and _G.Mod_AutoBoss_Approaching == true
+                    and (_G.Mod_AutoFarmBoss_State == 3 or _G.Mod_AutoFarmBoss_State == 4)
+            end
+
             local function SetBossState(newState, reason)
                 local oldState = _G.Mod_AutoFarmBoss_State or 0
+                if newState ~= 3 and newState ~= 4 then _G.Mod_AutoBoss_Approaching = false end
                 if oldState ~= newState then
                     LogMsg(string.format("[FSM] State %s -> %s (%s)", tostring(oldState), tostring(newState), tostring(reason or "")))
                     _G.Mod_AutoFarmBoss_State = newState
@@ -5173,6 +5212,7 @@ local function CreateModUI()
                         -- =========================================================================
                     elseif _G.Mod_AutoFarmBoss_State == 3 then
                         local target = _G.Mod_AutoFarmBoss_Target
+                        _G.Mod_AutoBoss_Approaching = true -- [MOD FEATURE]: đang trên đường tới Boss -> khóa Auto PK
                         if not target then
                             LogMsg("[FSM] State 3: Target bị rỗng (nil) -> Chuyển về State 1 (Về thành)")
                             SetBossState(1, "State 3 Target nil")
@@ -5596,6 +5636,9 @@ local function CreateModUI()
                             dist = math.sqrt(dx * dx + dy * dy)
                         end
 
+                        -- [MOD FEATURE]: còn cách Boss > 3 ô -> khóa Auto PK / đánh quái dọc đường
+                        _G.Mod_AutoBoss_Approaching = (dist > 3.0)
+
                         -- ĐIỀU KIỆN 1: NẾU CÒN CÁCH TỌA ĐỘ BOSS > 2M -> ÉP CHẠY BẰNG CHẾT, KHÔNG ĐỔI STATE, KHÔNG ĐỨNG IM!
                         if dist > 2.0 then
                             _G.Mod_AutoFarmBoss_BossWait = 0
@@ -5605,11 +5648,14 @@ local function CreateModUI()
                             -- Mô tả: Chỉ tắt AutoFight khi đang bật để không ngắt quãng lộ trình chạy bộ;
                             --        tuyệt đối không gọi SetAutoTaskFight tránh khựng/flicker rung giật mỗi 0.3s.
                             -- =========================================================================
-                            if _G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.isAutoFight and _G.RoleManager.me.isAutoFight ~= "None" then
-                                if _G.RoleManager.me.SetAutoFight then _G.RoleManager.me:SetAutoFight("None") end
-                            end
-                            if _G.QiJiHelperData and _G.QiJiHelperData.isAutoFight then
-                                if _G.QiJiHelperData.SetAutoFightData then _G.QiJiHelperData.SetAutoFightData(false) end
+                            -- [MOD FEATURE]: chỉ ép tắt khi còn cách > 3 ô (đang khóa PK); 2-3 ô để Auto PK tự xử lý
+                            if _G.Mod_AutoBoss_Approaching then
+                                if _G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.isAutoFight and _G.RoleManager.me.isAutoFight ~= "None" then
+                                    if _G.RoleManager.me.SetAutoFight then _G.RoleManager.me:SetAutoFight("None") end
+                                end
+                                if _G.QiJiHelperData and _G.QiJiHelperData.isAutoFight then
+                                    if _G.QiJiHelperData.SetAutoFightData then _G.QiJiHelperData.SetAutoFightData(false) end
+                                end
                             end
 
                             local me = _G.RoleManager and _G.RoleManager.me
@@ -6138,7 +6184,9 @@ local function CreateModUI()
                 if _G.Timer and _G.Timer.StartLoop then
                     _G.Timer.StartLoop(0.5, -1, function()
                         pcall(function()
-                            if _G.Mod_IsActive and _G.Mod_AutoPK_Enabled and _G.RoleManager and _G.RoleManager.me then
+                            -- [MOD FEATURE]: đang chạy bộ tới Boss (Auto Boss) -> không PK, không đánh quái dọc đường
+                            local bossApproachLock = _G.Mod_IsBossApproachLock and _G.Mod_IsBossApproachLock()
+                            if _G.Mod_IsActive and _G.Mod_AutoPK_Enabled and not bossApproachLock and _G.RoleManager and _G.RoleManager.me then
                                 local nowTime = CS.UnityEngine.Time.realtimeSinceStartup
                                 local delay = _G.Mod_PKScanDelay or 0.8
                                 if (nowTime - (_G.Mod_LastPKScanTime or 0)) >= delay then
@@ -6519,8 +6567,9 @@ local function CreateModUI()
                         end
                     end)
 
-                    -- Auto PK Logic
-                    if _G.Mod_AutoPK_Enabled and _G.RoleManager and _G.RoleManager.me then
+                    -- Auto PK Logic ([MOD FEATURE]: bỏ qua khi đang chạy bộ tới Boss)
+                    if _G.Mod_AutoPK_Enabled and not (_G.Mod_IsBossApproachLock and _G.Mod_IsBossApproachLock())
+                        and _G.RoleManager and _G.RoleManager.me then
                         local function modSortRole(a, b)
                             local distA = a.tempPathFindingDistance or 9999
                             local distB = b.tempPathFindingDistance or 9999
@@ -8789,13 +8838,18 @@ local function CreateModUI()
                 pcall(function()
                     _G.Mod_AutoBoss_SkipHpPct = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_SkipHpPct", 90)
                 end)
-                if not _G.Mod_AutoBoss_SkipHpPct or _G.Mod_AutoBoss_SkipHpPct <= 0 then
+                -- [MOD FEATURE]: cho phép 0% (= không bỏ qua boss), chỉ reset khi giá trị hỏng
+                if not _G.Mod_AutoBoss_SkipHpPct or _G.Mod_AutoBoss_SkipHpPct < 0 or _G.Mod_AutoBoss_SkipHpPct > 100 then
                     _G.Mod_AutoBoss_SkipHpPct = 90
                 end
             end
 
             local function UpdateSkipHpLabel()
-                skipValTxt.text = string.format("BỎ KHI < %d%%", _G.Mod_AutoBoss_SkipHpPct or 90)
+                if (_G.Mod_AutoBoss_SkipHpPct or 90) <= 0 then
+                    skipValTxt.text = "KHÔNG BỎ BOSS"
+                else
+                    skipValTxt.text = string.format("BỎ KHI < %d%%", _G.Mod_AutoBoss_SkipHpPct or 90)
+                end
             end
             UpdateSkipHpLabel()
 
@@ -8829,7 +8883,7 @@ local function CreateModUI()
             local skipPlusBtn = createHeaderSubBtn("SkipHpPlusBtn", 383, -63, 49, 25, "+5%", Color(0.2, 0.5, 0.2, 1))
 
             skipMinusBtn.onClick:AddListener(function()
-                _G.Mod_AutoBoss_SkipHpPct = math.max(10, (_G.Mod_AutoBoss_SkipHpPct or 90) - 5)
+                _G.Mod_AutoBoss_SkipHpPct = math.max(0, (_G.Mod_AutoBoss_SkipHpPct or 90) - 5)
                 pcall(function()
                     CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoBoss_SkipHpPct", _G.Mod_AutoBoss_SkipHpPct)
                     CS.UnityEngine.PlayerPrefs.Save()

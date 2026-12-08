@@ -15627,13 +15627,18 @@ local function CreateModUI()
                 pcall(function()
                     _G.Mod_AutoBoss_SkipHpPct = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_SkipHpPct", 90)
                 end)
-                if not _G.Mod_AutoBoss_SkipHpPct or _G.Mod_AutoBoss_SkipHpPct <= 0 then
+                -- [MOD FEATURE]: cho phép 0% (= không bỏ qua boss), chỉ reset khi giá trị hỏng
+                if not _G.Mod_AutoBoss_SkipHpPct or _G.Mod_AutoBoss_SkipHpPct < 0 or _G.Mod_AutoBoss_SkipHpPct > 100 then
                     _G.Mod_AutoBoss_SkipHpPct = 90
                 end
             end
 
             local function UpdateSkipHpLabel()
-                skipValTxt.text = string.format("BỎ KHI < %d%%", _G.Mod_AutoBoss_SkipHpPct or 90)
+                if (_G.Mod_AutoBoss_SkipHpPct or 90) <= 0 then
+                    skipValTxt.text = "KHÔNG BỎ BOSS"
+                else
+                    skipValTxt.text = string.format("BỎ KHI < %d%%", _G.Mod_AutoBoss_SkipHpPct or 90)
+                end
             end
             UpdateSkipHpLabel()
 
@@ -15669,7 +15674,7 @@ local function CreateModUI()
             local skipPlusBtn = createSkipHpBtn("SkipHpPlusBtn", 398, 48, "+5%", Color(0.2, 0.5, 0.2, 1))
 
             skipMinusBtn.onClick:AddListener(function()
-                _G.Mod_AutoBoss_SkipHpPct = math.max(10, (_G.Mod_AutoBoss_SkipHpPct or 90) - 5)
+                _G.Mod_AutoBoss_SkipHpPct = math.max(0, (_G.Mod_AutoBoss_SkipHpPct or 90) - 5)
                 pcall(function()
                     CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoBoss_SkipHpPct", _G.Mod_AutoBoss_SkipHpPct)
                     CS.UnityEngine.PlayerPrefs.Save()
