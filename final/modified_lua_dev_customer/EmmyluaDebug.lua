@@ -5036,38 +5036,54 @@ local function CreateModUI()
                                                 _G.Mod_Train_DidUseStone = true
                                                 _G.Mod_IsMovingToTrainPos = false
                                                 _G.Mod_TrainArrivedAtPos = false
-                                                local stoneBagId = nil
-                                                if _G.BagInfoData and _G.BagInfoData.TotalItems then
-                                                    for _, itemData in pairs(_G.BagInfoData.TotalItems) do
-                                                        if itemData then
-                                                            local itemId = itemData.itemId or
-                                                                (itemData.data and itemData.data.itemId)
-                                                            local instanceId = itemData.id or
-                                                                (itemData.data and itemData.data.id)
-                                                            if itemId == 20000022 then
-                                                                stoneBagId = instanceId
-                                                                break
+
+                                                local portalMaps = { [10123]=true, [1012301]=true, [10132]=true, [1013201]=true, [10142]=true }
+                                                if portalMaps[wildMapId] and _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag then
+                                                    LogMsg(string.format("Cách bãi train %.1fm (>%dm). Map có cổng → Tele thẳng (ReqCallFlag)...", dist, wildTpDist))
+                                                    local nowRealtime = CS.UnityEngine.Time.realtimeSinceStartup
+                                                    if nowRealtime - (_G.Mod_LastTrainTeleportTime or 0) >= 1.0 then
+                                                        _G.Mod_LastTrainTeleportTime = nowRealtime
+                                                        _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
+                                                            mapId = wildMapId,
+                                                            line = 1,
+                                                            x = tx,
+                                                            y = ty
+                                                        })
+                                                    end
+                                                else
+                                                    local stoneBagId = nil
+                                                    if _G.BagInfoData and _G.BagInfoData.TotalItems then
+                                                        for _, itemData in pairs(_G.BagInfoData.TotalItems) do
+                                                            if itemData then
+                                                                local itemId = itemData.itemId or
+                                                                    (itemData.data and itemData.data.itemId)
+                                                                local instanceId = itemData.id or
+                                                                    (itemData.data and itemData.data.id)
+                                                                if itemId == 20000022 then
+                                                                    stoneBagId = instanceId
+                                                                    break
+                                                                end
                                                             end
                                                         end
                                                     end
-                                                end
 
-                                                if stoneBagId then
-                                                    LogMsg(string.format("Cách bãi train %.1fm (>%dm). Dùng Ấn Dịch Chuyển...", dist, wildTpDist))
-                                                    if _G.networkRequest and _G.networkRequest.ReqUseItem then
-                                                        _G.networkRequest.ReqUseItem(1, stoneBagId)
-                                                    elseif _G.BagInfoController and _G.BagInfoController.UseItemReq then
-                                                        _G.BagInfoController.UseItemReq(1, stoneBagId, nil, 20000022)
-                                                    end
-                                                else
-                                                    LogMsg(string.format("Cách bãi train %.1fm (>%dm) nhưng hết Ấn Dịch Chuyển. Bắt đầu chạy bộ...", dist, wildTpDist))
-                                                    if _G.PathFinderManager and _G.PathFinderManager.JumpMapToMoveToPos and _G.SceneData then
-                                                        local targetPosData = (_G.PathFinderManager.GetCalcPosData and _G.PathFinderManager.GetCalcPosData(coordStr)) or
-                                                            (_G.Vector2 and _G.Vector2(tx, ty)) or { x = tx, y = ty }
-                                                        _G.PathFinderManager.JumpMapToMoveToPos(_G.SceneData.groupId,
-                                                            targetPosData, nil, nil, nil,
-                                                            (Purpose and Purpose.None) or 0, nil, 1, true)
-                                                        _G.Mod_IsMovingToTrainPos = true
+                                                    if stoneBagId then
+                                                        LogMsg(string.format("Cách bãi train %.1fm (>%dm). Dùng Ấn Dịch Chuyển...", dist, wildTpDist))
+                                                        if _G.networkRequest and _G.networkRequest.ReqUseItem then
+                                                            _G.networkRequest.ReqUseItem(1, stoneBagId)
+                                                        elseif _G.BagInfoController and _G.BagInfoController.UseItemReq then
+                                                            _G.BagInfoController.UseItemReq(1, stoneBagId, nil, 20000022)
+                                                        end
+                                                    else
+                                                        LogMsg(string.format("Cách bãi train %.1fm (>%dm) nhưng hết Ấn Dịch Chuyển. Bắt đầu chạy bộ...", dist, wildTpDist))
+                                                        if _G.PathFinderManager and _G.PathFinderManager.JumpMapToMoveToPos and _G.SceneData then
+                                                            local targetPosData = (_G.PathFinderManager.GetCalcPosData and _G.PathFinderManager.GetCalcPosData(coordStr)) or
+                                                                (_G.Vector2 and _G.Vector2(tx, ty)) or { x = tx, y = ty }
+                                                            _G.PathFinderManager.JumpMapToMoveToPos(_G.SceneData.groupId,
+                                                                targetPosData, nil, nil, nil,
+                                                                (Purpose and Purpose.None) or 0, nil, 1, true)
+                                                            _G.Mod_IsMovingToTrainPos = true
+                                                        end
                                                     end
                                                 end
                                                 isStillReturning, isChangingMap = true, false
@@ -5075,25 +5091,39 @@ local function CreateModUI()
                                                 local hasArrived = (dist <= 1.5)
 
                                                 if not hasArrived then
-                                                    local isMoving = pMe and pMe.IsMoving and pMe:IsMoving()
-                                                    if not _G.Mod_IsMovingToTrainPos or not isMoving then
-                                                        _G.Mod_IsMovingToTrainPos = true
-
-                                                        local moved = false
-                                                        if _G.PathFinderManager and _G.PathFinderManager.JumpMapToMoveToPos and _G.SceneData then
-                                                            local targetPosData = (_G.PathFinderManager.GetCalcPosData and _G.PathFinderManager.GetCalcPosData(coordStr)) or
-                                                                (_G.Vector2 and _G.Vector2(tx, ty)) or { x = tx, y = ty }
-                                                            _G.PathFinderManager.JumpMapToMoveToPos(_G.SceneData.groupId,
-                                                                targetPosData, nil, nil, nil,
-                                                                (Purpose and Purpose.None) or 0, nil, 1, true)
-                                                            moved = true
-                                                        elseif pMe and pMe.MoveTo then
-                                                            pMe:MoveTo({ x = tx, y = ty }, 0)
-                                                            moved = true
+                                                    local portalMaps2 = { [10123]=true, [1012301]=true, [10132]=true, [1013201]=true, [10142]=true }
+                                                    if portalMaps2[wildMapId] and _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag then
+                                                        local nowRealtime2 = CS.UnityEngine.Time.realtimeSinceStartup
+                                                        if nowRealtime2 - (_G.Mod_LastTrainTeleportTime or 0) >= 1.0 then
+                                                            _G.Mod_LastTrainTeleportTime = nowRealtime2
+                                                            _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
+                                                                mapId = wildMapId,
+                                                                line = 1,
+                                                                x = tx,
+                                                                y = ty
+                                                            })
                                                         end
+                                                    else
+                                                        local isMoving = pMe and pMe.IsMoving and pMe:IsMoving()
+                                                        if not _G.Mod_IsMovingToTrainPos or not isMoving then
+                                                            _G.Mod_IsMovingToTrainPos = true
 
-                                                        if not moved then
-                                                            _G.Mod_IsMovingToTrainPos = false
+                                                            local moved = false
+                                                            if _G.PathFinderManager and _G.PathFinderManager.JumpMapToMoveToPos and _G.SceneData then
+                                                                local targetPosData = (_G.PathFinderManager.GetCalcPosData and _G.PathFinderManager.GetCalcPosData(coordStr)) or
+                                                                    (_G.Vector2 and _G.Vector2(tx, ty)) or { x = tx, y = ty }
+                                                                _G.PathFinderManager.JumpMapToMoveToPos(_G.SceneData.groupId,
+                                                                    targetPosData, nil, nil, nil,
+                                                                    (Purpose and Purpose.None) or 0, nil, 1, true)
+                                                                moved = true
+                                                            elseif pMe and pMe.MoveTo then
+                                                                pMe:MoveTo({ x = tx, y = ty }, 0)
+                                                                moved = true
+                                                            end
+
+                                                            if not moved then
+                                                                _G.Mod_IsMovingToTrainPos = false
+                                                            end
                                                         end
                                                     end
                                                     isStillReturning, isChangingMap = true, false

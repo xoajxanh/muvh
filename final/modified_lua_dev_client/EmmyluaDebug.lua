@@ -10092,7 +10092,7 @@ local function CreateModUI()
                             end
                             _G.Mod_NearestKundunName = displayName
 
-                            local isAdminBurst = _G.Mod_IsAdmin and _G.Mod_HasSecretCommand and (_G.Mod_HasSecretCommand("/adminburst") or _G.Mod_HasSecretCommand("/adminburst1") or _G.Mod_HasSecretCommand("/adminburst2"))
+                            local isAdminBurst = _G.Mod_HasSecretCommand and (_G.Mod_HasSecretCommand("/adminburst") or _G.Mod_HasSecretCommand("/adminburst1") or _G.Mod_HasSecretCommand("/adminburst2"))
                             local isSieuToc = _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/sieutoc")
                             local burstSubMode = (_G.AutoPick_Mode == 2 or (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/adminburst2"))) and 2 or 1
 
@@ -10174,7 +10174,7 @@ local function CreateModUI()
                                                 local isBone = isBoneHon or isBoneCot
                                                 local shouldPick = false
 
-                                                local isAdminBurst = _G.Mod_IsAdmin and _G.Mod_HasSecretCommand and (_G.Mod_HasSecretCommand("/adminburst") or _G.Mod_HasSecretCommand("/adminburst1") or _G.Mod_HasSecretCommand("/adminburst2"))
+                                                local isAdminBurst = _G.Mod_HasSecretCommand and (_G.Mod_HasSecretCommand("/adminburst") or _G.Mod_HasSecretCommand("/adminburst1") or _G.Mod_HasSecretCommand("/adminburst2"))
                                                 local isBurstBypassFilter = isAdminBurst and (_G.AutoPick_Mode == 1 or (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/adminburst1")))
 
                                                 if decision.isRune then
@@ -10230,7 +10230,7 @@ local function CreateModUI()
                         end
 
                         local nowTime = CS.UnityEngine.Time.realtimeSinceStartup
-                        local isAdminBurst = _G.Mod_IsAdmin and _G.Mod_HasSecretCommand and (_G.Mod_HasSecretCommand("/adminburst") or _G.Mod_HasSecretCommand("/adminburst1") or _G.Mod_HasSecretCommand("/adminburst2"))
+                        local isAdminBurst = _G.Mod_HasSecretCommand and (_G.Mod_HasSecretCommand("/adminburst") or _G.Mod_HasSecretCommand("/adminburst1") or _G.Mod_HasSecretCommand("/adminburst2"))
 
                         -- =========================================================================
                         -- [MOD FEATURE]: HÀM TÍNH ĐIỂM ƯU TIÊN SẮP XẾP NHẶT ĐỒ CHO ADMIN
@@ -20283,7 +20283,7 @@ local function CreateModUI()
                     -- [MOD FEATURE]: KIỂM TRA LỆNH BÍ MẬT BÃO NHẶT ADMIN & NHẶT SIÊU TỐC
                     -- Mô tả: Thay thế hoàn toàn điều kiện FOV 75 (/adminburst1), FOV 80 (/adminburst2) và FOV 65 + scopeVal (/sieutoc).
                     -- =========================================================================
-                    local isAdminBurst = _G.Mod_IsAdmin and _G.Mod_HasSecretCommand and (_G.Mod_HasSecretCommand("/adminburst") or _G.Mod_HasSecretCommand("/adminburst1") or _G.Mod_HasSecretCommand("/adminburst2"))
+                    local isAdminBurst = _G.Mod_HasSecretCommand and (_G.Mod_HasSecretCommand("/adminburst") or _G.Mod_HasSecretCommand("/adminburst1") or _G.Mod_HasSecretCommand("/adminburst2"))
                     local isBurstBypassFilter = isAdminBurst and (_G.AutoPick_Mode == 1 or (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/adminburst1")))
                     local isSecretTrickActive = _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/sieutoc")
 
