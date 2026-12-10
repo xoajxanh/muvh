@@ -22,9 +22,9 @@ interface Props {
 const DAY_MS = 86400 * 1000;
 
 function toLocalInput(d: Date) {
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
 }
-const fmt = (v: any) => (v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '-');
+const fmt = (v: any) => (v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'medium' }) : '-');
 
 interface Row {
   tokenId: string;
@@ -190,6 +190,7 @@ export default function RenewTokenModal({ token, isAdmin, onClose, onDone, onErr
                 Ngày bắt đầu
                 <input
                   type="datetime-local"
+                  step="1"
                   value={r.startAt}
                   onChange={(e) => update(i, { startAt: e.target.value, followMain: false })}
                   className={inputCls}
@@ -264,7 +265,7 @@ export default function RenewTokenModal({ token, isAdmin, onClose, onDone, onErr
 
             <label className="text-xs text-slate-300 space-y-1 block">
               Ngày thu tiền (tính doanh thu tháng đó, áp dụng cho tất cả dòng)
-              <input type="datetime-local" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={inputCls} />
+              <input type="datetime-local" step="1" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={inputCls} />
             </label>
 
             <div className="text-xs text-slate-300 flex justify-between">
