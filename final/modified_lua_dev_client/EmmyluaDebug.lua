@@ -15822,7 +15822,7 @@ local function CreateModUI()
             lwLblRt.sizeDelta = Vector2(220, 16)
             local lwLblTxt = lootWaitLblGo:AddComponent(typeof(Text))
             lwLblTxt.raycastTarget = false
-            lwLblTxt.text = "CHỜ NHẶT ĐỒ MAP ẨN SAU KHI DỌN SẠCH:"
+            lwLblTxt.text = "CHỜ NHẶT ĐỒ MAP ẨN:"
             lwLblTxt.color = Color(1, 0.85, 0.4, 1)
             lwLblTxt.fontSize = 11
             lwLblTxt.alignment = TextAnchor.MiddleLeft
