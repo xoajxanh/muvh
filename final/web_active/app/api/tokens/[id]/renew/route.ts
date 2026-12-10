@@ -114,8 +114,19 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
       const days = Number(it.days);
       const amount = Number(it.amount ?? 0);
-      const startAt = parseDate(it.startAt);
+      let startAt = parseDate(it.startAt);
       if (!startAt) return NextResponse.json({ error: `${label}ngày bắt đầu không hợp lệ` }, { status: 400 });
+      // Không để hở / chồng giây giữa kỳ cũ và kỳ mới (bot quét đúng lúc đó sẽ báo hết hạn oan):
+      // nếu ngày bắt đầu (tính theo phút) trùng phút kết thúc của một giao dịch, hoặc chỉ cách < 1 phút sau đó -> khớp đúng giây kết thúc.
+      for (const t of await listTxns(prisma, tok.id)) {
+        if ((t as any).isDeleted) continue;
+        const endMs = new Date((t as any).endAt).getTime();
+        const diff = startAt.getTime() - endMs;
+        if (Math.floor(startAt.getTime() / 60000) === Math.floor(endMs / 60000) || (diff >= 0 && diff < 60000)) {
+          startAt = new Date(endMs);
+          break;
+        }
+      }
       if (!isFinite(days) || days <= 0) return NextResponse.json({ error: `${label}số ngày không hợp lệ` }, { status: 400 });
       if (!isFinite(amount) || amount < 0) return NextResponse.json({ error: `${label}số tiền không hợp lệ` }, { status: 400 });
       const endAt = new Date(startAt.getTime() + days * DAY_MS);
