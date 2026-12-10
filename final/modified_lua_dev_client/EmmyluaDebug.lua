@@ -175,6 +175,22 @@ _G.Mod_ParseTrainSpots = function(str)
     return mapId, spots
 end
 
+-- [MOD FEATURE]: Sau khi tele (ReqCallFlag) tới bãi train, nhích 1 ô để đồng bộ vị trí với server
+-- (tránh lag dịch chuyển làm nhân vật tự chạy về đầu map).
+_G.Mod_JiggleAfterTele = function(x, y)
+    if not x or not y then return end
+    _G.Mod_StartTrackedTimer("TrainJiggle", 0.5, 1, function()
+        pcall(function()
+            local me = _G.RoleManager and _G.RoleManager.me
+            if not me or me.isDead or not me.MoveTo then return end
+            local mx = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
+            local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
+            if math.max(math.abs(mx - x), math.abs(my - y)) > 3 then return end -- chưa tới nơi / đã bị kéo đi chỗ khác
+            me:MoveTo({ x = x + 1, y = y }, 0)
+        end)
+    end)
+end
+
 _G.Mod_RestartAllBackgroundLoops = function()
     if _G.Mod_StartTrainRotateLoop then pcall(_G.Mod_StartTrainRotateLoop) end
     if _G.Mod_StartSmoothCameraLoop then pcall(_G.Mod_StartSmoothCameraLoop) end
@@ -6278,6 +6294,7 @@ local function CreateModUI()
                                         x = tx,
                                         y = ty
                                     })
+                                    _G.Mod_JiggleAfterTele(tx, ty)
                                 end
                             end
                             isStillReturning = true
@@ -6397,6 +6414,7 @@ local function CreateModUI()
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
                                 mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
+                            _G.Mod_JiggleAfterTele(nxt.x, nxt.y)
                         end
                     end)
                 end)
