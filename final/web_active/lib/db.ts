@@ -20,6 +20,18 @@ export async function ensureInitialSeed() {
     // [MOD FEATURE]: KHÔNG CÒN TỰ ALTER / CREATE BẢNG LÚC CHẠY.
     // Mọi thay đổi cấu trúc DB nằm trong prisma/sql/*.sql, chạy tay trước khi deploy code mới.
 
+    // Thêm cột đơn giản (ADD COLUMN có DEFAULT) thì tự thêm lúc chạy, an toàn chạy lại nhiều lần.
+    // Thay đổi lớn (bảng mới, đổi kiểu, chuyển dữ liệu) vẫn làm bằng script tay.
+    for (const [tbl, col] of [['Token', 'activeTabMapVip'], ['VipPackage', 'activeTabMapVip']]) {
+      try {
+        await prisma.$executeRawUnsafe(
+          `IF COL_LENGTH(N'dbo.${tbl}', N'${col}') IS NULL ALTER TABLE [dbo].[${tbl}] ADD [${col}] BIT NOT NULL CONSTRAINT [DF_${tbl}_${col}] DEFAULT 0;`
+        );
+      } catch (e) {
+        console.error(`[ensureInitialSeed] thêm cột ${tbl}.${col} lỗi:`, e);
+      }
+    }
+
     const userCount = await prisma.user.count();
     if (userCount === 0) {
       console.log('Seeding initial Super Admin user...');
