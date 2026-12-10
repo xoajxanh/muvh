@@ -6403,8 +6403,8 @@ local function CreateModUI()
                         local atSpot, idx = _G.Mod_IsAtTrainSpot(2.0)
                         if not atSpot then return end
 
-                        -- Quét 20 ô; phải liên tục KHÔNG thấy quái 3 lần quét (0.3s) mới tele, tránh bỏ đi khi quái chỉ vừa khuất tầm
-                        if Mod_HasMonsterAroundMe(20) then _G.Mod_TrainEmptyScans = 0 return end
+                        -- Quét 8 ô; phải liên tục KHÔNG thấy quái 3 lần quét (0.3s) mới tele, tránh bỏ đi khi quái chỉ vừa khuất tầm
+                        if Mod_HasMonsterAroundMe(8) then _G.Mod_TrainEmptyScans = 0 return end
                         _G.Mod_TrainEmptyScans = (_G.Mod_TrainEmptyScans or 0) + 1
                         if _G.Mod_TrainEmptyScans < 3 then return end
 
