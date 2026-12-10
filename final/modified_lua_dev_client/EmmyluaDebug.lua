@@ -6363,7 +6363,9 @@ local function CreateModUI()
                 local roles = _G.RoleManager.GetRolesByType(2)
                 if not roles then return false end
                 for _, role in pairs(roles) do
-                    if role and not role.isDead and role.hp and role.hp > 0 then
+                    -- Chỉ loại quái đã chết; hp không đọc được (nil) vẫn tính là còn sống
+                    local rHp = role and (role.hp or (role.data and role.data.hp))
+                    if role and not role.isDead and (rHp == nil or rHp > 0) then
                         local ownerId = role.ownerId or (role.data and role.data.ownerId) or role.masterId or 0
                         local isSummon = role.isSummon or (role.data and role.data.isSummon)
                         if (ownerId == 0 or ownerId == nil) and not isSummon then
@@ -6401,11 +6403,15 @@ local function CreateModUI()
                         local atSpot, idx = _G.Mod_IsAtTrainSpot(2.0)
                         if not atSpot then return end
 
-                        if Mod_HasMonsterAroundMe(12) then return end
+                        -- Quét 20 ô; phải liên tục KHÔNG thấy quái 3 lần quét (0.3s) mới tele, tránh bỏ đi khi quái chỉ vừa khuất tầm
+                        if Mod_HasMonsterAroundMe(20) then _G.Mod_TrainEmptyScans = 0 return end
+                        _G.Mod_TrainEmptyScans = (_G.Mod_TrainEmptyScans or 0) + 1
+                        if _G.Mod_TrainEmptyScans < 3 then return end
 
                         local now = CS.UnityEngine.Time.realtimeSinceStartup
                         if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
                         _G.Mod_LastTrainRotateTime = now
+                        _G.Mod_TrainEmptyScans = 0
 
                         local nxt = trainSpots[(idx % #trainSpots) + 1]
                         local curMap = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
