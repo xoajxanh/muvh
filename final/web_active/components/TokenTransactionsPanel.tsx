@@ -21,9 +21,9 @@ interface Props {
 const DAY_MS = 86400 * 1000;
 
 function toLocalInput(d: Date) {
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
-const fmt = (v: any) => (v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'medium' }) : '-');
+const fmt = (v: any) => (v ? new Date(v).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const money = (v: any) => `${Number(v || 0).toLocaleString('vi-VN')} đ`;
 
 const TYPE_LABEL: Record<string, string> = {
@@ -73,8 +73,7 @@ export default function TokenTransactionsPanel({ tokenId, isAdmin, readOnly, rel
 
   const openAdd = () => {
     const maxEnd = alive.reduce((m: number, r: any) => Math.max(m, new Date(r.endAt).getTime()), 0);
-    // Bắt đầu = ngày kết thúc xa nhất (chính xác đến giây) + 1s
-    const start = maxEnd > Date.now() ? new Date(Math.floor(maxEnd / 1000) * 1000 + 1000) : new Date();
+    const start = maxEnd > Date.now() ? new Date(maxEnd) : new Date();
     setForm({ id: null, startAt: toLocalInput(start), days: '30', amount: '', paidAt: toLocalInput(new Date()), note: '' });
   };
 
@@ -199,7 +198,6 @@ export default function TokenTransactionsPanel({ tokenId, isAdmin, readOnly, rel
               Ngày bắt đầu
               <input
                 type="datetime-local"
-                step="1"
                 value={form.startAt}
                 onChange={(e) => setForm({ ...form, startAt: e.target.value })}
                 className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white"
@@ -231,7 +229,6 @@ export default function TokenTransactionsPanel({ tokenId, isAdmin, readOnly, rel
                 Ngày thu tiền (tính doanh thu)
                 <input
                   type="datetime-local"
-                  step="1"
                   value={form.paidAt}
                   onChange={(e) => setForm({ ...form, paidAt: e.target.value })}
                   className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white"

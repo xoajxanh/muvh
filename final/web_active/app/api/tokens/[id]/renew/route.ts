@@ -24,12 +24,11 @@ export const dynamic = 'force-dynamic';
 //         items[0] là token chính (= id trên URL), các item sau là token phụ của nó (bỏ tick thì không gửi).
 //         Mỗi item sinh 1 giao dịch RENEW; giao dịch token phụ trỏ parentTxnId về giao dịch token chính.
 //         Chồng ngày với giao dịch sẵn có => từ chối toàn bộ (không ghi gì).
-// Ngày bắt đầu mặc định = ngày kết thúc xa nhất hiện có + 1s (nếu đã qua thì = bây giờ).
+// Ngày bắt đầu mặc định = ngày kết thúc xa nhất hiện có (nếu đã qua thì = bây giờ).
 // =========================================================================
 
 function defaultStart(maxEnd: Date | null, now: Date) {
-  // Ngày kết thúc xa nhất chính xác đến giây, +1s làm ngày bắt đầu kỳ mới (tránh bị báo chồng khung giờ)
-  return maxEnd && maxEnd.getTime() > now.getTime() ? new Date(Math.floor(maxEnd.getTime() / 1000) * 1000 + 1000) : now;
+  return maxEnd && maxEnd.getTime() > now.getTime() ? maxEnd : now;
 }
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
