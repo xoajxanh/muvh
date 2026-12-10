@@ -721,6 +721,10 @@ local function CreateModUI()
             _G.Mod_AutoRevive_KTD = CS.UnityEngine.PlayerPrefs.GetInt(
                 "Mod_AutoRevive_KTD", 0) == 1
         end
+        -- [MOD FEATURE]: BỎ TỰ ĐỘNG NHẶT KHI RỜI MAP KUNDUN (mặc định TẮT)
+        if _G.Mod_AutoPickOffOutsideKun == nil then
+            pcall(function() _G.Mod_AutoPickOffOutsideKun = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoPickOffOutsideKun", 0) == 1 end)
+        end
         if _G.Mod_ShowKundunHP == nil then
             pcall(function() _G.Mod_ShowKundunHP = CS.UnityEngine.PlayerPrefs.GetInt("Mod_ShowKundunHP", 0) == 1 end)
         end
@@ -8186,7 +8190,12 @@ local function CreateModUI()
 
                         -- STATE 6: LOOT WAIT
                     elseif _G.Mod_AutoFarmBoss_State == 6 then
-                        local lootDuration = 5.0 -- 5 giây chờ nhặt đồ cho Client
+                        -- [MOD FEATURE]: thời gian chờ nhặt đồ chỉnh được ở header Auto Boss (mặc định 5s, tối thiểu 1s)
+                        local lootDuration = tonumber(_G.Mod_AutoBoss_LootWait)
+                        if not lootDuration then
+                            pcall(function() lootDuration = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_LootWait", 5) end)
+                        end
+                        lootDuration = math.max(1, tonumber(lootDuration) or 5)
                         local lootStart = _G.Mod_AutoFarmBoss_LootStartTime or nowRealtime
 
                         -- Duy trì ngắt di chuyển & chặn game tự ý bật lại Auto Fight kéo về đầu map
@@ -8621,7 +8630,8 @@ local function CreateModUI()
                     elseif rLevel == 8 then lvKey = "L8"
                     elseif rLevel == 9 then lvKey = "L9"
                     elseif rLevel == 10 then lvKey = "L10"
-                    elseif rLevel > 10 then lvKey = "L10M"
+                    elseif rLevel >= 15 then lvKey = "L15" -- [MOD FEATURE]: cấu hình riêng LV10..LV15 (>15 gộp LV15)
+                    elseif rLevel > 10 then lvKey = "L" .. tostring(rLevel)
                     end
 
                     local clrKey = "Luc"
@@ -8663,7 +8673,8 @@ local function CreateModUI()
                     if fLevel < 1 then fLevel = 1 end
 
                     if slotKey then
-                        fumoPref = "AutoPick_Fumo_" .. slotKey .. "_LV" .. fLevel
+                        -- [MOD FEATURE]: Phụ Ma chỉ lọc theo LOẠI (Mũ/Quần/Áo/Tay/Giày/VK), không chia theo level nữa
+                        fumoPref = "AutoPick_FumoType_" .. slotKey
                     end
                 end
 
@@ -10001,6 +10012,37 @@ local function CreateModUI()
                     --        hiển thị thông báo máu kèm LV (ví dụ: "Thánh cốt Kundun - LV3000 HP: 95.50%"),
                     --        lưu giữ thông tin Kundun gần nhất vào _G.Mod_NearestKundun.
                     -- =========================================================================
+                    -- =========================================================================
+                    -- [MOD FEATURE]: TỰ TẮT TỰ ĐỘNG NHẶT KHI RỜI MAP KUNDUN
+                    -- Mô tả: Map Kundun: 250001/250002 (Khu Xương Cốt), 270001/270002 (Hành Lang Pháp Trận),
+                    --        270003 (Vết Nứt Ma Uyên - Kundun Phụ Ma). Ra ngoài các map này (ổn định >= 1s)
+                    --        mà nút đang bật thì tắt TỰ ĐỘNG NHẶT để khỏi bị kẹt "không nhặt đồ".
+                    -- =========================================================================
+                    pcall(function()
+                        if not (_G.Mod_AutoPickOffOutsideKun and _G.AutoPick_Enabled) then
+                            _G.Mod_KunPickLastMap = nil
+                            return
+                        end
+                        local nowK = CS.UnityEngine.Time.realtimeSinceStartup or os.time()
+                        if nowK < (_G.Mod_KunPickNextCheck or 0) then return end
+                        _G.Mod_KunPickNextCheck = nowK + 1.0
+                        local mid = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
+                        if mid == 0 then _G.Mod_KunPickLastMap = nil return end
+                        local inKun = (mid == 250001 or mid == 250002 or mid == 270001 or mid == 270002 or mid == 270003)
+                        if not inKun and _G.Mod_KunPickLastMap == mid then
+                            _G.AutoPick_Enabled = false
+                            CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoPick_Enabled", 0)
+                            CS.UnityEngine.PlayerPrefs.SetInt("AutoPick_Enabled", 0)
+                            CS.UnityEngine.PlayerPrefs.Save()
+                            if _G.Mod_ReleaseCombatOverride then _G.Mod_ReleaseCombatOverride("AUTO_PICK") end
+                            if _G.Mod_UpdateToggleUI then pcall(_G.Mod_UpdateToggleUI, "AutoPick_Enabled") end
+                            if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                                _G.FloatingWordUtility.QuickMsg("Đã rời map Kundun: TỰ ĐỘNG NHẶT đã TẮT")
+                            end
+                        end
+                        _G.Mod_KunPickLastMap = mid
+                    end)
+
                     local currentMapId = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
                     local isKundunMap = (currentMapId == 250001 or currentMapId == 270001 or currentMapId == 270002 or currentMapId == 270003 or string.match(tostring(currentMapId), "^270"))
                     local currentSec = _G.Time.GetServerSecondTime and _G.Time.GetServerSecondTime() or os.time()
@@ -12449,6 +12491,8 @@ local function CreateModUI()
                         CS.UnityEngine.PlayerPrefs.DeleteKey("Mod_AutoPick_Fumo_" .. slot .. "_LV" .. lv)
                         _G["AutoPick_Fumo_" .. slot .. "_LV" .. lv] = false
                     end
+                    CS.UnityEngine.PlayerPrefs.DeleteKey("Mod_AutoPick_FumoType_" .. slot)
+                    _G["AutoPick_FumoType_" .. slot] = false
                 end
 
                 CS.UnityEngine.PlayerPrefs.Save()
@@ -13198,22 +13242,38 @@ local function CreateModUI()
         if _G.AutoPick_Bone_Cot == nil then
             _G.AutoPick_Bone_Cot = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoPick_Bone_Cot", 1) == 1
         end
-        local runeLevels = { "L5L", "L5", "L6", "L7", "L8", "L9", "L10", "L10M" }
+        local runeLevels = { "L5L", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12", "L13", "L14", "L15" }
         local runeColors = { "Luc", "Lam", "Do" }
         for _, lv in ipairs(runeLevels) do
             for _, clr in ipairs(runeColors) do
                 local key = "AutoPick_Rune_" .. lv .. "_" .. clr
                 if _G[key] == nil then
-                    _G[key] = CS.UnityEngine.PlayerPrefs.GetInt("Mod_" .. key, 0) == 1
+                    local pk = "Mod_" .. key
+                    if CS.UnityEngine.PlayerPrefs.HasKey(pk) then
+                        _G[key] = CS.UnityEngine.PlayerPrefs.GetInt(pk, 0) == 1
+                    elseif lv == "L11" or lv == "L12" or lv == "L13" or lv == "L14" or lv == "L15" then
+                        -- [MOD FEATURE]: kế thừa cấu hình cũ "> LV10" (L10M) cho LV11..LV15
+                        _G[key] = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoPick_Rune_L10M_" .. clr, 0) == 1
+                    else
+                        _G[key] = false
+                    end
                 end
             end
         end
         local fumoSlots = { "Mu", "Quan", "Ao", "Tay", "Giay", "VKChinh", "VKPhu" }
         for _, slot in ipairs(fumoSlots) do
-            for lv = 1, 7 do
-                local key = "AutoPick_Fumo_" .. slot .. "_LV" .. lv
-                if _G[key] == nil then
-                    _G[key] = CS.UnityEngine.PlayerPrefs.GetInt("Mod_" .. key, 0) == 1
+            -- [MOD FEATURE]: Phụ Ma lọc theo LOẠI. Mặc định kế thừa: BẬT nếu trước đây có bật bất kỳ LV nào của loại đó
+            local key = "AutoPick_FumoType_" .. slot
+            if _G[key] == nil then
+                local pk = "Mod_" .. key
+                if CS.UnityEngine.PlayerPrefs.HasKey(pk) then
+                    _G[key] = CS.UnityEngine.PlayerPrefs.GetInt(pk, 0) == 1
+                else
+                    local anyOn = false
+                    for lv = 1, 7 do
+                        if CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoPick_Fumo_" .. slot .. "_LV" .. lv, 0) == 1 then anyOn = true end
+                    end
+                    _G[key] = anyOn
                 end
             end
         end
@@ -14520,11 +14580,14 @@ local function CreateModUI()
             if defaultFont then runeTitleTxt.font = defaultFont end
 
             curY = curY - 24
+            -- [MOD FEATURE]: 2 cột x 6 hàng. Trái: <LV5, LV5..LV9. Phải: LV10..LV15 (cấu hình riêng từng level)
             local runeGrid = {
-                { left = { label = "< LV5", key = "L5L" }, right = { label = "LV8", key = "L8" } },
-                { left = { label = "LV5",   key = "L5" },  right = { label = "LV9", key = "L9" } },
-                { left = { label = "LV6",   key = "L6" },  right = { label = "LV10", key = "L10" } },
-                { left = { label = "LV7",   key = "L7" },  right = { label = "> LV10", key = "L10M" } },
+                { left = { label = "< LV5", key = "L5L" }, right = { label = "LV10", key = "L10" } },
+                { left = { label = "LV5",   key = "L5" },  right = { label = "LV11", key = "L11" } },
+                { left = { label = "LV6",   key = "L6" },  right = { label = "LV12", key = "L12" } },
+                { left = { label = "LV7",   key = "L7" },  right = { label = "LV13", key = "L13" } },
+                { left = { label = "LV8",   key = "L8" },  right = { label = "LV14", key = "L14" } },
+                { left = { label = "LV9",   key = "L9" },  right = { label = "LV15", key = "L15" } },
             }
 
             for _, row in ipairs(runeGrid) do
@@ -14543,7 +14606,7 @@ local function CreateModUI()
                 curY = curY - 24
             end
 
-            -- BẢNG PHỤ MA (7 HÀNG x 7 CỘT)
+            -- BẢNG PHỤ MA (7 NÚT THEO LOẠI)
             curY = curY - 15
             local fumoTitleGo = GameObject("FumoTitle")
             fumoTitleGo.transform:SetParent(contentGo.transform, false)
@@ -14570,14 +14633,11 @@ local function CreateModUI()
                 { label = "VK Phụ",   key = "VKPhu" },
             }
 
-            for _, row in ipairs(fumoRows) do
-                CreateFumoLabel(row.label, 10, curY)
-                for lv = 1, 7 do
-                    local btnX = 68 + (lv - 1) * 46
-                    CreateFumoToggle("LV" .. lv, "AutoPick_Fumo_" .. row.key .. "_LV" .. lv, btnX, curY, 42)
-                end
-                curY = curY - 23
+            -- [MOD FEATURE]: 1 hàng ngang 7 nút theo LOẠI (không chia theo level)
+            for i, row in ipairs(fumoRows) do
+                CreateFumoToggle(row.label, "AutoPick_FumoType_" .. row.key, 10 + (i - 1) * 56, curY, 54)
             end
+            curY = curY - 26
 
             -- Cập nhật tổng chiều cao content
             contentRt.sizeDelta = Vector2(0, math.abs(curY) + 20)
@@ -15385,6 +15445,104 @@ local function CreateModUI()
                 end)
                 UpdateDiamondToggle()
             end)
+
+            -- =========================================================================
+            -- [MOD FEATURE]: CẤU HÌNH THỜI GIAN CHỜ NHẶT ĐỒ SAU KHI BOSS CHẾT (CLIENT)
+            -- Mô tả: Trước đây cứng 5s (STATE 6). Nay chỉnh +-1s, tối thiểu 1s, không giới hạn trên.
+            -- =========================================================================
+            if _G.Mod_AutoBoss_LootWait == nil then
+                pcall(function()
+                    _G.Mod_AutoBoss_LootWait = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_LootWait", 5)
+                end)
+                if not _G.Mod_AutoBoss_LootWait or _G.Mod_AutoBoss_LootWait < 1 then _G.Mod_AutoBoss_LootWait = 5 end
+            end
+
+            local lootWaitLblGo = GameObject("LootWaitLabel")
+            lootWaitLblGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.AutoBossUIList, lootWaitLblGo)
+            local lwLblRt = lootWaitLblGo:AddComponent(typeof(RectTransform))
+            lwLblRt.anchorMin, lwLblRt.anchorMax, lwLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            lootWaitLblGo.transform:SetParent(headerContentGo.transform, false)
+            lwLblRt.anchoredPosition = Vector2(210, -104)
+            lwLblRt.sizeDelta = Vector2(220, 16)
+            local lwLblTxt = lootWaitLblGo:AddComponent(typeof(Text))
+            lwLblTxt.raycastTarget = false
+            lwLblTxt.text = "CHỜ NHẶT ĐỒ SAU KHI DIỆT BOSS:"
+            lwLblTxt.color = Color(1, 0.85, 0.4, 1)
+            lwLblTxt.fontSize = 11
+            lwLblTxt.alignment = TextAnchor.MiddleLeft
+            if defaultFont then lwLblTxt.font = defaultFont end
+
+            local lootWaitValGo = GameObject("LootWaitVal")
+            lootWaitValGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.AutoBossUIList, lootWaitValGo)
+            local lwValRt = lootWaitValGo:AddComponent(typeof(RectTransform))
+            lwValRt.anchorMin, lwValRt.anchorMax, lwValRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            lootWaitValGo.transform:SetParent(headerContentGo.transform, false)
+            lwValRt.anchoredPosition = Vector2(210, -122)
+            lwValRt.sizeDelta = Vector2(110, 28)
+            local lwValBg = GameObject("Bg")
+            lwValBg.transform:SetParent(lootWaitValGo.transform, false)
+            local lwValBgRt = lwValBg:AddComponent(typeof(RectTransform))
+            lwValBgRt.anchorMin, lwValBgRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            lwValBgRt.sizeDelta = Vector2(0, 0)
+            local lwValBgImg = lwValBg:AddComponent(typeof(Image))
+            lwValBgImg.color = Color(0.1, 0.1, 0.1, 1)
+            local lwValTxtGo = GameObject("Text")
+            lwValTxtGo.transform:SetParent(lootWaitValGo.transform, false)
+            local lwValTxtRt = lwValTxtGo:AddComponent(typeof(RectTransform))
+            lwValTxtRt.anchorMin, lwValTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            lwValTxtRt.sizeDelta = Vector2(0, 0)
+            local lwValTxt = lwValTxtGo:AddComponent(typeof(Text))
+            lwValTxt.raycastTarget = false
+            lwValTxt.color = Color(0.8, 1, 0.8, 1)
+            lwValTxt.fontSize = 13
+            lwValTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then lwValTxt.font = defaultFont end
+
+            local function UpdateLootWaitLabel()
+                lwValTxt.text = string.format("CHỜ %d GIÂY", _G.Mod_AutoBoss_LootWait or 5)
+            end
+            UpdateLootWaitLabel()
+
+            local function CreateLootWaitBtn(name, posX, btnText, btnColor)
+                local btnGo = GameObject(name)
+                btnGo.transform:SetParent(panelGo.transform, false)
+                table.insert(_G.AutoBossUIList, btnGo)
+                local bRt = btnGo:AddComponent(typeof(RectTransform))
+                bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                btnGo.transform:SetParent(headerContentGo.transform, false)
+                bRt.anchoredPosition = Vector2(posX - startX, -122)
+                bRt.sizeDelta = Vector2(48, 28)
+                local bImg = btnGo:AddComponent(typeof(Image))
+                bImg.color = btnColor
+                local bTxtGo = GameObject("Text")
+                bTxtGo.transform:SetParent(btnGo.transform, false)
+                local bTxtRt = bTxtGo:AddComponent(typeof(RectTransform))
+                bTxtRt.anchorMin, bTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                bTxtRt.sizeDelta = Vector2(0, 0)
+                local bTxt = bTxtGo:AddComponent(typeof(Text))
+                bTxt.raycastTarget = false
+                bTxt.text = btnText
+                bTxt.color = Color.white
+                bTxt.fontSize = 13
+                bTxt.alignment = TextAnchor.MiddleCenter
+                if defaultFont then bTxt.font = defaultFont end
+                return btnGo:AddComponent(typeof(Button))
+            end
+
+            local lootMinusBtn = CreateLootWaitBtn("LootWaitMinusBtn", 345, "-1s", Color(0.5, 0.2, 0.2, 1))
+            local lootPlusBtn = CreateLootWaitBtn("LootWaitPlusBtn", 398, "+1s", Color(0.2, 0.5, 0.2, 1))
+            local function SetLootWait(v)
+                _G.Mod_AutoBoss_LootWait = math.max(1, v)
+                pcall(function()
+                    CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoBoss_LootWait", _G.Mod_AutoBoss_LootWait)
+                    CS.UnityEngine.PlayerPrefs.Save()
+                end)
+                UpdateLootWaitLabel()
+            end
+            lootMinusBtn.onClick:AddListener(function() SetLootWait((_G.Mod_AutoBoss_LootWait or 5) - 1) end)
+            lootPlusBtn.onClick:AddListener(function() SetLootWait((_G.Mod_AutoBoss_LootWait or 5) + 1) end)
 
             -- CỘT TRÁI - HÀNG 5: NÚT NHỚ SKILL MAP ẨN (y = -138)
             local saveSkillBtnGo = GameObject("SaveMapAnSkillBtn")
@@ -17022,6 +17180,10 @@ local function CreateModUI()
                 curY = curY - 45
 
                 CreateToggle("HIỆN MÁU KUNDUN", "Mod_ShowKundunHP", btnX, curY, btnW, nil, contentGo, 35)
+                curY = curY - 45
+
+                -- [MOD FEATURE]: Bật nút này, khi ra khỏi map Kundun thì tự tắt TỰ ĐỘNG NHẶT (chống quên tắt)
+                CreateToggle("BỎ NHẶT KUN KHI RỜI MAP", "Mod_AutoPickOffOutsideKun", btnX, curY, btnW, nil, contentGo, 35, 13)
                 curY = curY - 45
 
                 -- =========================================================================
