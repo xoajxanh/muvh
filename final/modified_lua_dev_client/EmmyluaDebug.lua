@@ -2603,7 +2603,8 @@ local function CreateModUI()
             if #saved > 0 then
                 local dataStr = table.concat(saved, ";")
                 pcall(function()
-                    CS.UnityEngine.PlayerPrefs.SetString("Mod_MapAn_SavedSkills", dataStr)
+                    -- [MOD FEATURE]: lưu theo UID nhân vật (acc / nhân vật khác lưu riêng)
+                    CS.UnityEngine.PlayerPrefs.SetString("Mod_MapAn_SavedSkills_" .. Mod_GetPresetRoleUid(), dataStr)
                     CS.UnityEngine.PlayerPrefs.Save()
                 end)
                 local msg = string.format("Đã nhớ %d Skill Map Ẩn (%d Bật, %d Tắt)", #saved, #onSkills, #offSkills)
@@ -2623,7 +2624,12 @@ local function CreateModUI()
         _G.Mod_ApplyMapAnSkills = function()
             local dataStr = ""
             pcall(function()
-                dataStr = CS.UnityEngine.PlayerPrefs.GetString("Mod_MapAn_SavedSkills", "")
+                local uidKey = "Mod_MapAn_SavedSkills_" .. Mod_GetPresetRoleUid()
+                dataStr = CS.UnityEngine.PlayerPrefs.GetString(uidKey, "")
+                -- Kế thừa dữ liệu cũ (chưa phân theo UID) nếu nhân vật này chưa có bản riêng
+                if (not dataStr or dataStr == "") and not CS.UnityEngine.PlayerPrefs.HasKey(uidKey) then
+                    dataStr = CS.UnityEngine.PlayerPrefs.GetString("Mod_MapAn_SavedSkills", "")
+                end
             end)
             if not dataStr or dataStr == "" then
                 return
