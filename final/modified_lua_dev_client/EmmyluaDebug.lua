@@ -6368,10 +6368,13 @@ local function CreateModUI()
                         local coordStr = _G.Mod_TrainCoord
                         if not coordStr or coordStr == "" or not string.find(coordStr, ";", 1, true) then return end
                         local isHunt = _G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive()
-                        if not (_G.Mod_AutoFarmBoss_Enabled or isHunt) then return end
-                        -- Chỉ xoay khi đang nhàn rỗi ở bãi train (không đang đi/đánh/nhặt Boss)
+                        -- Mọi chức năng dùng điểm quay về bãi train đều áp dụng: Auto Boss, Auto Hunt, Auto HL, Auto QTQ
+                        local usesTrain = _G.Mod_AutoFarmBoss_Enabled or isHunt
+                            or _G.Mod_AutoBloodCastle_Enabled or _G.Mod_AutoDemonPlaza_Enabled
+                        if not usesTrain then return end
+                        -- Auto Boss: chỉ xoay khi đang nhàn rỗi ở bãi train (không đang đi/đánh/nhặt Boss)
                         local st = _G.Mod_AutoFarmBoss_State or 0
-                        if st >= 3 and not isHunt then return end
+                        if _G.Mod_AutoFarmBoss_Enabled and st >= 3 and not isHunt then return end
                         if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon then return end
                         local me = _G.RoleManager and _G.RoleManager.me
                         if not me or me.isDead then return end
