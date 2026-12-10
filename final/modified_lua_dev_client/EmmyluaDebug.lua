@@ -9416,7 +9416,7 @@ local function CreateModUI()
                                     -- 1. HỒI SINH TẠI CHỖ (30 KC / THẺ)
                                     _G.Mod_LastResurrectTime = nowTime
                                     pcall(function()
-                                        local reviveItemId = 17020002
+                                        local reviveItemId = 3000190
                                         local reviveGoodId = 30104
                                         local bagCount = 0
                                         if _G.BagInfoData and _G.BagInfoData.GetItemTotalCountByItemId then
