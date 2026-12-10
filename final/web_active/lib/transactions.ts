@@ -91,11 +91,18 @@ export function computeCoverage(txnsIn: TxnLike[], now = new Date()): Coverage {
   };
 }
 
-/** Giao dịch (chưa xóa) bị chồng ngày với khoảng [start, end). Chạm đầu-cuối thì không tính là chồng. */
+const MIN_MS = 60 * 1000;
+/** Coi giây = 00: so sánh theo phút. */
+export const floorMin = (ms: number) => Math.floor(ms / MIN_MS) * MIN_MS;
+
+/** Giao dịch (chưa xóa) bị chồng ngày với khoảng [start, end), so sánh theo phút (giây coi như 00).
+ *  Chạm đầu-cuối (bắt đầu mới = kết thúc cũ, cùng phút) thì không tính là chồng. */
 export function findOverlap(txns: TxnLike[], start: Date, end: Date, excludeId?: string): TxnLike | null {
+  const s = floorMin(start.getTime());
+  const e = floorMin(end.getTime());
   for (const t of txns) {
     if (t.isDeleted || t.id === excludeId) continue;
-    if (new Date(t.startAt).getTime() < end.getTime() && new Date(t.endAt).getTime() > start.getTime()) return t;
+    if (floorMin(new Date(t.startAt).getTime()) < e && floorMin(new Date(t.endAt).getTime()) > s) return t;
   }
   return null;
 }

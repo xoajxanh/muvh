@@ -95,7 +95,10 @@ export default function TokenTransactionsPanel({ tokenId, isAdmin, readOnly, rel
   const conflict =
     start && end
       ? alive.find(
-          (r) => r.id !== form?.id && new Date(r.startAt).getTime() < end.getTime() && new Date(r.endAt).getTime() > start.getTime(),
+          (r) =>
+            r.id !== form?.id &&
+            Math.floor(new Date(r.startAt).getTime() / 60000) < Math.floor(end.getTime() / 60000) &&
+            Math.floor(new Date(r.endAt).getTime() / 60000) > Math.floor(start.getTime() / 60000),
         )
       : null;
 

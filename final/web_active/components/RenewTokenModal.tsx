@@ -44,9 +44,11 @@ interface Row {
 function overlapOf(row: Row) {
   const d = Number(row.days);
   if (!row.startAt || !(d > 0)) return null;
-  const s = new Date(row.startAt).getTime();
-  const e = s + d * DAY_MS;
-  return row.txns.find((t) => new Date(t.startAt).getTime() < e && new Date(t.endAt).getTime() > s) || null;
+  // So sánh theo phút (giây coi như 00), bắt đầu = kết thúc cũ thì không tính là chồng
+  const fl = (ms: number) => Math.floor(ms / 60000) * 60000;
+  const s = fl(new Date(row.startAt).getTime());
+  const e = fl(new Date(row.startAt).getTime() + d * DAY_MS);
+  return row.txns.find((t) => fl(new Date(t.startAt).getTime()) < e && fl(new Date(t.endAt).getTime()) > s) || null;
 }
 
 const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-white text-xs';
