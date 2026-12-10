@@ -9035,8 +9035,8 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, vLineGo)
             local vLineRt = vLineGo:AddComponent(typeof(RectTransform))
             vLineRt.anchorMin, vLineRt.anchorMax, vLineRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            vLineRt.anchoredPosition = Vector2(460, -45)
-            vLineRt.sizeDelta = Vector2(2, 535)
+            vLineRt.anchoredPosition = Vector2(460, -52)
+            vLineRt.sizeDelta = Vector2(2, 504)
             local vLineImg = vLineGo:AddComponent(typeof(Image))
             vLineImg.color = Color(0.4, 0.4, 0.4, 1)
 
@@ -9644,7 +9644,7 @@ local function CreateModUI()
             vipTab.txt.alignment = TextAnchor.MiddleRight
             do
                 local vrt = vipTab.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
-                vrt.anchoredPosition = Vector2(360, -190)
+                vrt.anchoredPosition = Vector2(335, -190)
                 vrt.sizeDelta = Vector2(110, 30)
             end
             local vipPlaceholder = CreateTierTab("", "MAPVIP_BODY")
