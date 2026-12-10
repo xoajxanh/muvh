@@ -317,6 +317,165 @@ _G.WriteLog = WriteLog
 _G.Mod_CombatOverrideMap = _G.Mod_CombatOverrideMap or {}
 _G.Mod_CombatOverrideOrder = _G.Mod_CombatOverrideOrder or {}
 
+-- =========================================================================
+-- [MOD FEATURE]: BỘ CÀI ĐẶT DÙNG SẴN CHO PK / BOSS / HL-QTQ (COMBAT PRESETS - CLIENT)
+-- Mô tả: Mỗi chức năng (PK, Boss, HL/QTQ) ghi nhớ: Tốc chạy, Phạm vi (tầm) đánh, Phát hiện địch và
+--        bộ skill bật/tắt trong mục Tự động dùng (Thiết lập treo máy). Lưu theo UID nhân vật.
+--        Khi vào chức năng nào thì áp dụng bộ ghi nhớ của chức năng đó (chưa ghi nhớ -> giữ nguyên
+--        thông số hiện tại, KHÔNG tự tăng chỉnh). Trước khi áp dụng luôn lưu Snapshot, tắt chức năng
+--        thì áp dụng lại Snapshot. Chỉ làm mới đúng control bị thay đổi (không refresh toàn bộ UI).
+-- =========================================================================
+local function Mod_GetPresetRoleUid()
+    local uid = 0
+    pcall(function()
+        uid = (_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.id)
+            or (_G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.id) or 0
+    end)
+    return tostring(uid or 0)
+end
+
+-- Đọc trạng thái bật/tắt toàn bộ skill trong mục "Tự động dùng": [sid] = { isOpen, isBuff }
+_G.Mod_CaptureAutoSkillStates = function()
+    local map = {}
+    pcall(function()
+        local skills = (_G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.skills) or
+                       (_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.skills)
+        if not (skills and _G.ClientTable and _G.QiJiHelperData) then return end
+        local E = _G.AutoSkillEnum
+        for _, v in pairs(skills) do
+            local sd = _G.ClientTable.cfg_Skill_skillManager:TryGetValue(v.sid)
+            if sd and sd.groupId and sd.autoSkillType then
+                local aType = sd.autoSkillType
+                local isBuff = (aType == (E and E.BuffSkill or 5))
+                local isOther = (aType == (E and E.SelfSelGroupSkill or 9)) or (aType == (E and E.SelfSelIndSkill or 8))
+                    or (aType == (E and E.CommonSkill or 4))
+                if isBuff or isOther then
+                    local isOpen = false
+                    if isBuff then
+                        local b = _G.QiJiHelperData.GetBuffSkill and _G.QiJiHelperData.GetBuffSkill(sd.groupId)
+                        isOpen = (b and b.isOpen) and true or false
+                    else
+                        local s = _G.QiJiHelperData.GetSelfSelSkill and _G.QiJiHelperData.GetSelfSelSkill(sd.groupId)
+                        isOpen = (s and s.isOpen) and true or false
+                    end
+                    map[v.sid] = { isOpen = isOpen, isBuff = isBuff }
+                end
+            end
+        end
+    end)
+    return map
+end
+
+_G.Mod_SerializeAutoSkillStates = function(map)
+    if not map then return "" end
+    local ids = {}
+    for sid, _ in pairs(map) do table.insert(ids, sid) end
+    table.sort(ids)
+    local parts = {}
+    for _, sid in ipairs(ids) do
+        local st = map[sid]
+        table.insert(parts, string.format("%d=%d:%s", sid, st.isOpen and 1 or 0, st.isBuff and "BUFF" or "SKILL"))
+    end
+    return table.concat(parts, ";")
+end
+
+_G.Mod_DeserializeAutoSkillStates = function(str)
+    if not str or str == "" then return nil end
+    local map, any = {}, false
+    for pair in string.gmatch(str, "[^;]+") do
+        local sid, on, kind = string.match(pair, "^(%d+)=(%d):(%a+)$")
+        if sid then
+            map[tonumber(sid)] = { isOpen = (on == "1"), isBuff = (kind == "BUFF") }
+            any = true
+        end
+    end
+    return any and map or nil
+end
+
+-- Áp dụng bộ skill: CHỈ bật/tắt những skill đang khác trạng thái; chỉ refresh bảng Thiết lập nếu có thay đổi
+_G.Mod_ApplyAutoSkillStates = function(map)
+    if not map then return false end
+    local toggled = false
+    pcall(function()
+        local ctrl = _G.QiJiHelperController
+        if not ctrl then return end
+        local cur = _G.Mod_CaptureAutoSkillStates()
+        for sid, st in pairs(map) do
+            local c = cur[sid]
+            if c ~= nil and c.isOpen ~= st.isOpen then
+                if st.isBuff and ctrl.SetMeBuffSkill then
+                    ctrl.SetMeBuffSkill(sid, st.isOpen)
+                    toggled = true
+                elseif (not st.isBuff) and ctrl.SetSelfSelSkill then
+                    ctrl.SetSelfSelSkill(sid, st.isOpen)
+                    toggled = true
+                end
+            end
+        end
+        if toggled then
+            if ctrl.Save then ctrl.Save() end
+            local ui = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("Preference_QiJiHelperUI")
+            if ui and ui.Refresh then ui:Refresh() end
+        end
+    end)
+    return toggled
+end
+
+_G.MOD_PRESET_KINDS = { PK = "PK", BOSS = "Boss", DUNGEON = "HL/QTQ" }
+_G.Mod_CombatPresetCache = _G.Mod_CombatPresetCache or {}
+
+local function Mod_CombatPresetPrefKey(kind)
+    return string.format("Mod_CombatPreset_%s_%s", Mod_GetPresetRoleUid(), kind)
+end
+
+-- Trả về { speed, rangeMult, detect, skills } hoặc nil nếu chưa ghi nhớ
+_G.Mod_GetCombatPreset = function(kind)
+    local key = Mod_CombatPresetPrefKey(kind)
+    local cached = _G.Mod_CombatPresetCache[key]
+    if cached ~= nil then return cached or nil end
+    local str = ""
+    pcall(function() str = CS.UnityEngine.PlayerPrefs.GetString(key, "") end)
+    local preset = false
+    if str and str ~= "" then
+        local sp, rm, dt, sk = string.match(str, "^([^#]*)#([^#]*)#([^#]*)#?(.*)$")
+        if sp then
+            preset = {
+                speed = tonumber(sp) or 1.0,
+                rangeMult = tonumber(rm) or 1.0,
+                detect = tonumber(dt) or 0,
+                skills = _G.Mod_DeserializeAutoSkillStates(sk)
+            }
+        end
+    end
+    _G.Mod_CombatPresetCache[key] = preset
+    return preset or nil
+end
+
+_G.Mod_CombatPresetLabel = function(kind)
+    local short = (kind == "PK" and "PK") or (kind == "BOSS" and "Boss") or "HL/QTQ"
+    return string.format("Lưu %s(%d)", short, _G.Mod_GetCombatPreset(kind) and 1 or 0)
+end
+
+_G.Mod_SaveCombatPreset = function(kind)
+    local speed = tonumber(_G.RunSpeedMultiplier) or 1.0
+    local rangeMult = tonumber(_G.Mod_CustomAttackRangeMultiplier) or 1.0
+    local detect = tonumber(_G.Mod_CustomAttackRange) or 0
+    local skillStr = _G.Mod_SerializeAutoSkillStates(_G.Mod_CaptureAutoSkillStates())
+    local key = Mod_CombatPresetPrefKey(kind)
+    pcall(function()
+        CS.UnityEngine.PlayerPrefs.SetString(key, string.format("%s#%s#%s#%s", tostring(speed), tostring(rangeMult), tostring(detect), skillStr))
+        CS.UnityEngine.PlayerPrefs.Save()
+    end)
+    _G.Mod_CombatPresetCache[key] = nil
+    if _G.Mod_CombatPresetBtnTxt and _G.Mod_CombatPresetBtnTxt[kind] then
+        pcall(function() _G.Mod_CombatPresetBtnTxt[kind].text = _G.Mod_CombatPresetLabel(kind) end)
+    end
+    if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+        _G.FloatingWordUtility.QuickMsg(string.format("Đã lưu bộ cài đặt %s: Tốc %.1f | Tầm %.1fx | Phát hiện %d | %d skill",
+            _G.MOD_PRESET_KINDS[kind] or kind, speed, rangeMult, detect, (function() local n = 0; for _ in pairs(_G.Mod_CaptureAutoSkillStates()) do n = n + 1 end; return n end)()))
+    end
+end
+
 local function Mod_SaveClientBaseSnapshotToPrefs(snap)
     pcall(function()
         if snap then
@@ -325,6 +484,7 @@ local function Mod_SaveClientBaseSnapshotToPrefs(snap)
             CS.UnityEngine.PlayerPrefs.SetFloat("Mod_Snap_RangeMult", tonumber(snap.rangeMult) or 1.0)
             CS.UnityEngine.PlayerPrefs.SetInt("Mod_Snap_Detect", tonumber(snap.detectRange) or 0)
             CS.UnityEngine.PlayerPrefs.SetInt("Mod_Snap_KillScope", tonumber(snap.killScope) or -1)
+            CS.UnityEngine.PlayerPrefs.SetString("Mod_Snap_Skills", _G.Mod_SerializeAutoSkillStates and _G.Mod_SerializeAutoSkillStates(snap.skills) or "")
         else
             CS.UnityEngine.PlayerPrefs.SetInt("Mod_Snap_Active", 0)
         end
@@ -344,7 +504,8 @@ local function Mod_LoadOrCreateClientBaseSnapshot()
                 speed = CS.UnityEngine.PlayerPrefs.GetFloat("Mod_Snap_Speed", 1.0),
                 rangeMult = CS.UnityEngine.PlayerPrefs.GetFloat("Mod_Snap_RangeMult", 1.0),
                 detectRange = CS.UnityEngine.PlayerPrefs.GetInt("Mod_Snap_Detect", 0),
-                killScope = (ks >= 0) and ks or nil
+                killScope = (ks >= 0) and ks or nil,
+                skills = _G.Mod_DeserializeAutoSkillStates and _G.Mod_DeserializeAutoSkillStates(CS.UnityEngine.PlayerPrefs.GetString("Mod_Snap_Skills", "")) or nil
             }
         end
     end)
@@ -362,7 +523,8 @@ local function Mod_LoadOrCreateClientBaseSnapshot()
         speed = tonumber(_G.RunSpeedMultiplier) or 1.0,
         rangeMult = tonumber(_G.Mod_CustomAttackRangeMultiplier) or 1.0,
         detectRange = tonumber(_G.Mod_CustomAttackRange) or 0,
-        killScope = curKillScope
+        killScope = curKillScope,
+        skills = _G.Mod_CaptureAutoSkillStates and _G.Mod_CaptureAutoSkillStates() or nil
     }
     Mod_SaveClientBaseSnapshotToPrefs(_G.Mod_UserBaseCombatSnapshot)
     return _G.Mod_UserBaseCombatSnapshot
@@ -427,11 +589,19 @@ local function Mod_RecomputeClientCombatOverrides()
         _G.Mod_UserBaseCombatSnapshot = nil
         Mod_SaveClientBaseSnapshotToPrefs(nil)
         Mod_ApplyClientCombatStatsValues(base.speed, base.rangeMult, base.detectRange, base.killScope, false)
+        if base.skills and _G.Mod_ApplyAutoSkillStates then pcall(_G.Mod_ApplyAutoSkillStates, base.skills) end
+        if _G.Mod_PresetAppliedFlag then
+            _G.Mod_PresetAppliedFlag = false
+            if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                _G.FloatingWordUtility.QuickMsg("Đã áp dụng bộ cài đặt Mặc định")
+            end
+        end
         return
     end
     local effSpeed = base.speed
     local effRangeMult = base.rangeMult
     local effDetect = base.detectRange
+    local effSkills = base.skills
     -- Áp dụng các chế độ nền trước (AUTO_BOSS, AUTO_PK, AUTO_PICK theo thứ tự bật)
     for _, src in ipairs(_G.Mod_CombatOverrideOrder) do
         if not MOD_HIGH_PRIORITY_SOURCES[src] then
@@ -440,6 +610,7 @@ local function Mod_RecomputeClientCombatOverrides()
                 if ov.speed ~= nil then effSpeed = ov.speed end
                 if ov.rangeMult ~= nil then effRangeMult = ov.rangeMult end
                 if ov.detectRange ~= nil then effDetect = ov.detectRange end
+                if ov.skills ~= nil then effSkills = ov.skills end
             end
         end
     end
@@ -450,10 +621,12 @@ local function Mod_RecomputeClientCombatOverrides()
             if ov.speed ~= nil then effSpeed = ov.speed end
             if ov.rangeMult ~= nil then effRangeMult = ov.rangeMult end
             if ov.detectRange ~= nil then effDetect = ov.detectRange end
+            if ov.skills ~= nil then effSkills = ov.skills end
         end
     end
     local isUnstickActive = (_G.Mod_CombatOverrideMap["UNSTICK_SPEED"] ~= nil)
     Mod_ApplyClientCombatStatsValues(effSpeed, effRangeMult, effDetect, base.killScope, isUnstickActive)
+    if effSkills and _G.Mod_ApplyAutoSkillStates then pcall(_G.Mod_ApplyAutoSkillStates, effSkills) end
 end
 
 _G.Mod_AcquireCombatOverride = function(sourceName, overrides)
@@ -467,10 +640,26 @@ _G.Mod_AcquireCombatOverride = function(sourceName, overrides)
     _G.Mod_CombatOverrideMap[sourceName] = {
         speed = overrides.speed,
         rangeMult = overrides.rangeMult,
-        detectRange = overrides.detectRange
+        detectRange = overrides.detectRange,
+        skills = overrides.skills
     }
     table.insert(_G.Mod_CombatOverrideOrder, sourceName)
     Mod_RecomputeClientCombatOverrides()
+end
+
+-- [MOD FEATURE]: Áp dụng BỘ CÀI ĐẶT đã ghi nhớ của chức năng (PK / BOSS / DUNGEON).
+-- Chưa ghi nhớ -> không đổi gì (giữ nguyên thông số hiện tại của Mod), trả về false.
+_G.Mod_AcquireCombatPreset = function(sourceName, kind)
+    local p = _G.Mod_GetCombatPreset and _G.Mod_GetCombatPreset(kind)
+    if not p then return false end
+    _G.Mod_AcquireCombatOverride(sourceName, {
+        speed = p.speed, rangeMult = p.rangeMult, detectRange = p.detect, skills = p.skills
+    })
+    _G.Mod_PresetAppliedFlag = true
+    if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+        _G.FloatingWordUtility.QuickMsg("Đã áp dụng bộ cài đặt " .. tostring((_G.MOD_PRESET_KINDS and _G.MOD_PRESET_KINDS[kind]) or kind))
+    end
+    return true
 end
 
 _G.Mod_ReleaseCombatOverride = function(sourceName)
@@ -511,7 +700,7 @@ _G.Mod_CheckCombatSnapshotWatchdog = function()
         end
         -- Nếu Auto Hunt hoặc cơ chế khác tự bật Auto PK ngầm -> Tự đăng ký Snapshot AUTO_PK
         if _G.Mod_AutoPK_Enabled and not _G.Mod_CombatOverrideMap["AUTO_PK"] then
-            _G.Mod_AcquireCombatOverride("AUTO_PK", { rangeMult = 1.4, detectRange = 15 })
+            _G.Mod_AcquireCombatPreset("AUTO_PK", "PK")
         elseif not _G.Mod_AutoPK_Enabled and _G.Mod_CombatOverrideMap["AUTO_PK"] then
             _G.Mod_ReleaseCombatOverride("AUTO_PK")
         end
@@ -922,6 +1111,31 @@ local function CreateModUI()
             end
         end
 
+        -- =========================================================================
+        -- [MOD FEATURE]: /multimode - CHẾ ĐỘ MODE1 | MODE2 DÙNG CHO MỌI CLASS (CLONE CỦA /summode)
+        -- Mô tả: Giống /summode (1 chạm đổi bộ Phù Văn, Thiên Phú, Thánh Hồn, Thánh Cốt, Skill HUD đã ghi nhớ)
+        --        nhưng KHÔNG yêu cầu Sum và KHÔNG ép dùng Ám Hồn Khúc / Cuồng Bạo, chỉ đơn giản switch Mode.
+        --        Nếu có cả 2 lệnh thì ưu tiên /multimode. Preset lưu theo UID nhân vật.
+        -- =========================================================================
+        if _G.Mod_MultiMode_Current == nil then
+            pcall(function()
+                _G.Mod_MultiMode_Current = CS.UnityEngine.PlayerPrefs.GetString("Mod_MultiMode_Current", "MODE1")
+            end)
+            if _G.Mod_MultiMode_Current ~= "MODE1" and _G.Mod_MultiMode_Current ~= "MODE2" then
+                _G.Mod_MultiMode_Current = "MODE1"
+            end
+        end
+
+        _G.Mod_IsMultiModeActive = function()
+            return (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/multimode")) and true or false
+        end
+
+        -- Khóa PlayerPrefs của preset: Sum dùng Mod_Sum<Kind>Preset_<uid>_<mode>, Multi dùng Mod_Multi<Kind>Preset_<uid>_<mode>
+        _G.Mod_PresetKey = function(kind, roleId, mode)
+            local prefix = _G.Mod_IsMultiModeActive() and "Mod_Multi" or "Mod_Sum"
+            return string.format("%s%sPreset_%s_%s", prefix, kind, tostring(roleId), tostring(mode))
+        end
+
         _G.Mod_IsSummonerCareer = function()
             local isSum = false
             pcall(function()
@@ -943,9 +1157,16 @@ local function CreateModUI()
 
         _G.Mod_IsSummonerModeActive = function()
             if not _G.Mod_HasSecretCommand then return false end
+            if _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive() then return false end -- /multimode được ưu tiên
             local hasCmd = _G.Mod_HasSecretCommand("/summode") or _G.Mod_HasSecretCommand("/summod")
             if not hasCmd then return false end
             return _G.Mod_IsSummonerCareer()
+        end
+
+        -- Có chế độ preset nào (Sum hoặc Multi) đang hoạt động
+        _G.Mod_IsPresetModeActive = function()
+            return (_G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive())
+                or (_G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive()) or false
         end
 
         _G.Mod_GetSummonerSkillByLevel = function(baseSkillId)
@@ -1016,7 +1237,7 @@ local function CreateModUI()
         end
 
         _G.Mod_SaveSummonerPreset = function(targetMode)
-            targetMode = targetMode or _G.Mod_SummonerMode_Current or "PVP"
+            targetMode = targetMode or ((_G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()) and _G.Mod_MultiMode_Current) or _G.Mod_SummonerMode_Current or "PVP"
             local roleId = tostring((_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.id) or (_G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.id) or 0)
             if roleId == "0" then return end
 
@@ -1029,7 +1250,7 @@ local function CreateModUI()
             end
             local skillStr = table.concat(skills, ",")
             pcall(function()
-                CS.UnityEngine.PlayerPrefs.SetString(string.format("Mod_SumSkillPreset_%s_%s", roleId, targetMode), skillStr)
+                CS.UnityEngine.PlayerPrefs.SetString(_G.Mod_PresetKey("Skill", roleId, targetMode), skillStr)
                 CS.UnityEngine.PlayerPrefs.Save()
             end)
 
@@ -1065,7 +1286,7 @@ local function CreateModUI()
             end
             local boneStr = table.concat(bones, ";")
             pcall(function()
-                CS.UnityEngine.PlayerPrefs.SetString(string.format("Mod_SumBonePreset_%s_%s", roleId, targetMode), boneStr)
+                CS.UnityEngine.PlayerPrefs.SetString(_G.Mod_PresetKey("Bone", roleId, targetMode), boneStr)
                 CS.UnityEngine.PlayerPrefs.Save()
             end)
 
@@ -1093,7 +1314,7 @@ local function CreateModUI()
             end
             local runeStr = table.concat(runes, ";")
             pcall(function()
-                CS.UnityEngine.PlayerPrefs.SetString(string.format("Mod_SumRunePreset_%s_%s", roleId, targetMode), runeStr)
+                CS.UnityEngine.PlayerPrefs.SetString(_G.Mod_PresetKey("Rune", roleId, targetMode), runeStr)
                 CS.UnityEngine.PlayerPrefs.Save()
             end)
 
@@ -1135,9 +1356,19 @@ local function CreateModUI()
             end)
             local hsStr = table.concat(holySpirits, ";")
             pcall(function()
-                CS.UnityEngine.PlayerPrefs.SetString(string.format("Mod_SumHolySpiritPreset_%s_%s", roleId, targetMode), hsStr)
+                CS.UnityEngine.PlayerPrefs.SetString(_G.Mod_PresetKey("HolySpirit", roleId, targetMode), hsStr)
                 CS.UnityEngine.PlayerPrefs.Save()
             end)
+
+            -- [MOD FEATURE]: /multimode lưu thêm Thiên Phú đang bật cho Mode này
+            if _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive() then
+                pcall(function()
+                    local mgrT = _G.QuickFind and _G.QuickFind.MasterDataMgr and _G.QuickFind.MasterDataMgr()
+                    local talentId = mgrT and tonumber(mgrT.mEnableSubType) or 0
+                    CS.UnityEngine.PlayerPrefs.SetInt(_G.Mod_PresetKey("Talent", roleId, targetMode), talentId)
+                    CS.UnityEngine.PlayerPrefs.Save()
+                end)
+            end
 
             local msg = string.format("Đã ghi nhớ Preset [%s] thành công!\n(7 Skill + %d Thánh Cốt + %d Thánh Hồn + %d Phù Văn)", targetMode, #bones, #holySpirits, #runes)
             if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
@@ -1165,8 +1396,31 @@ local function CreateModUI()
             local roleId = tostring((_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.id) or (_G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.id) or 0)
             if roleId == "0" then return end
 
+            -- [MOD FEATURE]: /multimode - nạp Thiên Phú đã ghi nhớ của Mode (chỉ đổi khi khác Thiên Phú hiện tại)
+            if _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive() then
+                pcall(function()
+                    local savedTalent = CS.UnityEngine.PlayerPrefs.GetInt(_G.Mod_PresetKey("Talent", roleId, targetMode), 0)
+                    if savedTalent and savedTalent > 0 then
+                        local mgr = _G.QuickFind and _G.QuickFind.MasterDataMgr and _G.QuickFind.MasterDataMgr()
+                        if not mgr or tonumber(mgr.mEnableSubType) ~= savedTalent then
+                            if _G.networkRequest and _G.networkRequest.ReqEnableGrandMasterTalent then
+                                _G.networkRequest.ReqEnableGrandMasterTalent(savedTalent)
+                            end
+                            if mgr then mgr.mEnableSubType = savedTalent end
+                            if _G.EventManager and _G.Event and _G.Event.NewSwitchMasterCarrerChanged then
+                                _G.EventManager.Dispatch(_G.Event.NewSwitchMasterCarrerChanged)
+                            end
+                            local mainUI = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("MasterSkill_newMainUI")
+                            if mainUI and mainUI.visible and mainUI.NewSwitchMasterCarrerChangedCallBack then
+                                mainUI:NewSwitchMasterCarrerChangedCallBack()
+                            end
+                        end
+                    end
+                end)
+            end
+
             -- 1. Nạp 7 ô skill HUD
-            local skillStr = CS.UnityEngine.PlayerPrefs.GetString(string.format("Mod_SumSkillPreset_%s_%s", roleId, targetMode), "")
+            local skillStr = CS.UnityEngine.PlayerPrefs.GetString(_G.Mod_PresetKey("Skill", roleId, targetMode), "")
             if skillStr and skillStr ~= "" and _G.SkillSettingData and _G.SkillSettingData.skill_pan_all then
                 local parts = string.split(skillStr, ",")
                 for i = 1, math.min(7, #parts) do
@@ -1184,7 +1438,7 @@ local function CreateModUI()
             end
 
             -- 2. Nạp Thánh Cốt (SacredBone / HolySkeleton: Cốt chính Hole 1 theo ItemId, Hồn phụ Hole 2..7 theo UID)
-            local boneStr = CS.UnityEngine.PlayerPrefs.GetString(string.format("Mod_SumBonePreset_%s_%s", roleId, targetMode), "")
+            local boneStr = CS.UnityEngine.PlayerPrefs.GetString(_G.Mod_PresetKey("Bone", roleId, targetMode), "")
             local boneMgr = nil
             pcall(function()
                 if _G.gameMgr and _G.gameMgr.GetAvatarManager then
@@ -1385,7 +1639,7 @@ local function CreateModUI()
             -- Mô tả: Tự động đối chiếu 14 vị trí Thánh Hồn (2200001-2200007 & 2200101-2200107).
             --        Mặc trang bị nếu preset có món, và THÁO RA nếu preset là trống.
             -- =========================================================================
-            local hsStr = CS.UnityEngine.PlayerPrefs.GetString(string.format("Mod_SumHolySpiritPreset_%s_%s", roleId, targetMode), "")
+            local hsStr = CS.UnityEngine.PlayerPrefs.GetString(_G.Mod_PresetKey("HolySpirit", roleId, targetMode), "")
             if hsStr and hsStr ~= "" then
                 pcall(function()
                     local reqPutOn = (_G.MeEquipController and _G.MeEquipController.ReqPutOnTheEquip)
@@ -1504,7 +1758,7 @@ local function CreateModUI()
             --       (Handshake) trước khi chuyển sang ô tiếp theo. Quét lại túi đồ theo
             --       thời gian thực, đảm bảo nạp đủ 7/7 ô phù văn chuẩn xác tuyệt đối.
             -- =========================================================================
-            local runeStr = CS.UnityEngine.PlayerPrefs.GetString(string.format("Mod_SumRunePreset_%s_%s", roleId, targetMode), "")
+            local runeStr = CS.UnityEngine.PlayerPrefs.GetString(_G.Mod_PresetKey("Rune", roleId, targetMode), "")
             if runeStr and runeStr ~= "" then
                 local runeMgr = nil
                 pcall(function()
@@ -1681,7 +1935,66 @@ local function CreateModUI()
             end
         end
 
+        -- [MOD FEATURE]: /multimode - Switch MODE1 <-> MODE2: chỉ nạp preset (skill HUD, thánh cốt, thánh hồn, phù văn, thiên phú),
+        -- không dùng skill Form nào, không ép Thiên Phú Sum. Giữ & khôi phục Auto Fight như /summode.
+        _G.Mod_SwitchMultiMode = function()
+            local me = _G.RoleManager and _G.RoleManager.me
+            if not me then return end
+            local curMode = _G.Mod_MultiMode_Current or "MODE1"
+            local nextMode = (curMode == "MODE1") and "MODE2" or "MODE1"
+
+            local wasAutoFight = false
+            local prevAutoKey = "None"
+            pcall(function()
+                if me.meAutoFight then prevAutoKey = me.meAutoFight.autoKey or "None" end
+                if _G.QiJiHelperData and _G.QiJiHelperData.isAutoFight then
+                    wasAutoFight = true
+                elseif prevAutoKey ~= "None" and (_G.AutoFightStrKey and prevAutoKey ~= _G.AutoFightStrKey.None) then
+                    wasAutoFight = true
+                end
+            end)
+            if wasAutoFight then
+                if me.StopMoveImmediate then me:StopMoveImmediate() end
+                if me.ClearTarget then me:ClearTarget() end
+            end
+
+            pcall(function() _G.Mod_ApplySummonerPreset(nextMode) end)
+
+            if wasAutoFight then
+                pcall(function()
+                    local resumeKey = "AutoFight"
+                    if _G.AutoFightStrKey and _G.AutoFightStrKey.AutoFight then
+                        resumeKey = (prevAutoKey ~= "None" and prevAutoKey ~= _G.AutoFightStrKey.None) and prevAutoKey or _G.AutoFightStrKey.AutoFight
+                    end
+                    if _G.QiJiHelperData then _G.QiJiHelperData.isAutoFight = true end
+                    if me.SetAutoFight then me:SetAutoFight(resumeKey) end
+                    if _G.AutoTaskManage and _G.AutoTaskManage.SetCurRoleOperate then
+                        _G.AutoTaskManage.SetCurRoleOperate(_G.AutoTaskOperateType.AutoFight)
+                    end
+                    local menuUI = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("Main_MainMenuUI")
+                    if menuUI and menuUI.RefreshAutoFight then menuUI:RefreshAutoFight() end
+                end)
+            end
+
+            _G.Mod_MultiMode_Current = nextMode
+            pcall(function()
+                CS.UnityEngine.PlayerPrefs.SetString("Mod_MultiMode_Current", nextMode)
+                CS.UnityEngine.PlayerPrefs.Save()
+            end)
+            if _G.ModUpdateFloatingSummonerBtn then _G.ModUpdateFloatingSummonerBtn() end
+
+            local notify = string.format("Đã chuyển sang [%s]!", nextMode)
+            if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                _G.FloatingWordUtility.QuickMsg(notify)
+            elseif _G.CommonTipManage and _G.CommonTipManage.ShowTips then
+                _G.CommonTipManage.ShowTips(notify)
+            end
+        end
+
         _G.Mod_SwitchSummonerMode = function()
+            if _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive() then
+                return _G.Mod_SwitchMultiMode()
+            end
             local curMode = _G.Mod_SummonerMode_Current or "PVP"
             local nextMode = (curMode == "PVP") and "PVE" or "PVP"
 
@@ -2549,14 +2862,10 @@ local function CreateModUI()
                 -- Mô tả: Lưu Snapshot gốc rồi set Tầm đánh 1.4x, Phát hiện địch 15. Khi tắt khôi phục Snapshot!
                 -- =========================================================================
                 pcall(function()
-                    if _G.Mod_AcquireCombatOverride then
-                        _G.Mod_AcquireCombatOverride("AUTO_PK", {
-                            rangeMult = 1.4,
-                            detectRange = 15
-                        })
-                    end
-                    if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                        _G.FloatingWordUtility.QuickMsg("[AUTO PK] Đã bật! Tầm đánh: 1.4x, Phát hiện địch: 15")
+                    -- [MOD FEATURE]: dùng Bộ cài đặt PK đã ghi nhớ (chưa ghi nhớ thì giữ nguyên thông số hiện tại)
+                    local appliedPk = _G.Mod_AcquireCombatPreset and _G.Mod_AcquireCombatPreset("AUTO_PK", "PK")
+                    if not appliedPk and _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                        _G.FloatingWordUtility.QuickMsg("[AUTO PK] Đã bật!")
                     end
                 end)
 
@@ -2703,9 +3012,20 @@ local function CreateModUI()
 
         _G.ModUpdateFloatingSummonerBtn = function()
             if not sumBtnGo or not sumImg or not sumTxt then return end
-            local isAct = _G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive()
+            local isAct = _G.Mod_IsPresetModeActive and _G.Mod_IsPresetModeActive()
             sumBtnGo:SetActive(isAct == true)
             if not isAct then
+                if _G.ModUpdateFloatingHUDPositions then _G.ModUpdateFloatingHUDPositions() end
+                return
+            end
+
+            -- [MOD FEATURE]: /multimode - nút MODE1 | MODE2 (không có đếm lùi hồi chiêu Form)
+            if _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive() then
+                local mm = _G.Mod_MultiMode_Current or "MODE1"
+                sumImg.color = (mm == "MODE2") and Color(0.15, 0.55, 0.85, 0.95) or Color(0.85, 0.28, 0.15, 0.95)
+                sumTxt.text = mm
+                sumTxt.fontSize = 14
+                sumTxt.color = Color.white
                 if _G.ModUpdateFloatingHUDPositions then _G.ModUpdateFloatingHUDPositions() end
                 return
             end
@@ -10007,7 +10327,7 @@ local function CreateModUI()
 
                             -- Khôi phục Tốc chạy & Phạm vi đánh qua Bộ Snapshot trung tâm
                             if _G.Mod_AutoPK_Enabled and _G.Mod_AcquireCombatOverride then
-                                _G.Mod_AcquireCombatOverride("AUTO_PK", { rangeMult = 1.4, detectRange = 15 })
+                                _G.Mod_AcquireCombatPreset("AUTO_PK", "PK")
                             end
                             if _G.Mod_ReleaseCombatOverride then
                                 _G.Mod_ReleaseCombatOverride("AUTO_PICK")
@@ -11435,16 +11755,9 @@ local function CreateModUI()
                                 _G.Mod_DungeonSettingsApplied = true
                                 _G.Mod_DungeonSpeedReduced = true
                                 local targetDetectRange = inBC and 5 or 15
-                                if _G.Mod_AcquireCombatOverride then
-                                    _G.Mod_AcquireCombatOverride("DUNGEON_HL_QTQ", {
-                                        speed = 1.8,
-                                        rangeMult = 1.4,
-                                        detectRange = targetDetectRange
-                                    })
-                                end
-                                if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                                    local dName = inBC and "HL" or "QTQ"
-                                    _G.FloatingWordUtility.QuickMsg(string.format("[AUTO %s] Đã áp dụng: Tốc chạy 1.8x, Tầm đánh 1.4x, Phát hiện %d!", dName, targetDetectRange))
+                                -- [MOD FEATURE]: dùng Bộ cài đặt HL/QTQ đã ghi nhớ (chưa ghi nhớ thì giữ nguyên thông số hiện tại)
+                                if _G.Mod_AcquireCombatPreset then
+                                    _G.Mod_AcquireCombatPreset("DUNGEON_HL_QTQ", "DUNGEON")
                                 end
                             end
                         end
@@ -15248,12 +15561,9 @@ local function CreateModUI()
                     -- =========================================================================
                     pcall(function()
                         -- Acquire AUTO_BOSS trước khi tắt AUTO_PICK để giữ nguyên Snapshot gốc ban đầu của người chơi
-                        if _G.Mod_AcquireCombatOverride then
-                            _G.Mod_AcquireCombatOverride("AUTO_BOSS", {
-                                rangeMult = 0.7,
-                                detectRange = 5,
-                                speed = (not _G.Mod_IsAdmin) and 1.0 or nil
-                            })
+                        -- [MOD FEATURE]: dùng Bộ cài đặt Boss đã ghi nhớ (chưa ghi nhớ thì giữ nguyên thông số hiện tại)
+                        if _G.Mod_AcquireCombatPreset then
+                            _G.Mod_AcquireCombatPreset("AUTO_BOSS", "BOSS")
                         end
 
                         -- Mặc định TẮT Tự động nhặt khi bật Auto Boss
@@ -18259,10 +18569,13 @@ local function CreateModUI()
                 -- =========================================================================
                 -- KHỐI 5: TRIỆU HỒI SƯ (SUM) (Chỉ hiển thị khi đang chơi Summoner)
                 -- =========================================================================
-                if _G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive() then
+                if _G.Mod_IsPresetModeActive and _G.Mod_IsPresetModeActive() then
+                    local isMultiUI = _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()
+                    local presetA = isMultiUI and "MODE1" or "PVP"
+                    local presetB = isMultiUI and "MODE2" or "PVE"
                     curY = curY - 5
                     CreateSectionSeparator()
-                    CreateSectionHeader("TRIỆU HỒI SƯ (SUM)")
+                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)")
                     curY = curY - 5
                     local halfW = math.floor((btnW - 8) / 2)
 
@@ -18284,7 +18597,7 @@ local function CreateModUI()
                     savePvpTxtRt.sizeDelta = Vector2(0, 0)
                     local savePvpTxt = savePvpTxtGo:AddComponent(typeof(Text))
                     savePvpTxt.raycastTarget = false
-                    savePvpTxt.text = "GHI NHỚ PVP"
+                    savePvpTxt.text = "GHI NHỚ " .. presetA
                     savePvpTxt.fontSize = 11
                     savePvpTxt.color = Color.white
                     savePvpTxt.alignment = TextAnchor.MiddleCenter
@@ -18293,7 +18606,7 @@ local function CreateModUI()
                     local savePvpBtn = savePvpBtnGo:AddComponent(typeof(Button))
                     savePvpBtn.onClick:AddListener(function()
                         if _G.Mod_SaveSummonerPreset then
-                            _G.Mod_SaveSummonerPreset("PVP")
+                            _G.Mod_SaveSummonerPreset(presetA)
                         end
                     end)
 
@@ -18315,7 +18628,7 @@ local function CreateModUI()
                     savePveTxtRt.sizeDelta = Vector2(0, 0)
                     local savePveTxt = savePveTxtGo:AddComponent(typeof(Text))
                     savePveTxt.raycastTarget = false
-                    savePveTxt.text = "GHI NHỚ PVE"
+                    savePveTxt.text = "GHI NHỚ " .. presetB
                     savePveTxt.fontSize = 11
                     savePveTxt.color = Color.white
                     savePveTxt.alignment = TextAnchor.MiddleCenter
@@ -18324,10 +18637,59 @@ local function CreateModUI()
                     local savePveBtn = savePveBtnGo:AddComponent(typeof(Button))
                     savePveBtn.onClick:AddListener(function()
                         if _G.Mod_SaveSummonerPreset then
-                            _G.Mod_SaveSummonerPreset("PVE")
+                            _G.Mod_SaveSummonerPreset(presetB)
                         end
                     end)
 
+                    curY = curY - 45
+                end
+
+                -- =========================================================================
+                -- [MOD FEATURE]: BỘ CÀI ĐẶT DÙNG SẴN (LƯU PK | LƯU BOSS | LƯU HL/QTQ)
+                -- Mô tả: Ghi nhớ Tốc chạy, Tầm đánh, Phát hiện địch và bộ skill tự đánh hiện tại cho từng chức năng.
+                --        Label (0) = chưa lưu, (1) = đã lưu. Lưu theo UID nhân vật.
+                -- =========================================================================
+                curY = curY - 5
+                CreateSectionSeparator()
+                CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN")
+                curY = curY - 5
+                _G.Mod_CombatPresetBtnTxt = {}
+                do
+                    local gap = 6
+                    local presetW = math.floor((btnW - gap * 2) / 3)
+                    local presetKinds = {
+                        { kind = "PK", color = Color(0.72, 0.28, 0.18, 1) },
+                        { kind = "BOSS", color = Color(0.55, 0.35, 0.15, 1) },
+                        { kind = "DUNGEON", color = Color(0.18, 0.48, 0.72, 1) },
+                    }
+                    for i, pk in ipairs(presetKinds) do
+                        local pGo = GameObject("SaveCombatPreset_" .. pk.kind)
+                        pGo.transform:SetParent(contentGo.transform, false)
+                        local pRt = pGo:AddComponent(typeof(RectTransform))
+                        pRt.anchorMin, pRt.anchorMax, pRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                        pRt.anchoredPosition = Vector2(btnX + (i - 1) * (presetW + gap), curY)
+                        pRt.sizeDelta = Vector2(presetW, 35)
+                        local pImg = pGo:AddComponent(typeof(Image))
+                        pImg.color = pk.color
+                        local pTxtGo = GameObject("Text")
+                        pTxtGo.transform:SetParent(pGo.transform, false)
+                        local pTxtRt = pTxtGo:AddComponent(typeof(RectTransform))
+                        pTxtRt.anchorMin, pTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                        pTxtRt.sizeDelta = Vector2(0, 0)
+                        local pTxt = pTxtGo:AddComponent(typeof(Text))
+                        pTxt.raycastTarget = false
+                        pTxt.text = _G.Mod_CombatPresetLabel(pk.kind)
+                        pTxt.fontSize = 12
+                        pTxt.color = Color.white
+                        pTxt.alignment = TextAnchor.MiddleCenter
+                        if defaultFont then pTxt.font = defaultFont end
+                        _G.Mod_CombatPresetBtnTxt[pk.kind] = pTxt
+                        local pBtn = pGo:AddComponent(typeof(Button))
+                        local capturedKind = pk.kind
+                        pBtn.onClick:AddListener(function()
+                            if _G.Mod_SaveCombatPreset then _G.Mod_SaveCombatPreset(capturedKind) end
+                        end)
+                    end
                     curY = curY - 45
                 end
 
