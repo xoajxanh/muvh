@@ -18,6 +18,7 @@ export interface TokenConfigParams {
   activeTabBasic: boolean;
   activeTabAdvanced: boolean;
   activeTabAutofarm: boolean;
+  activeTabMapVip?: boolean;
   characterReincarnation: number;
   characterReincarnationSecondary?: number;
   adminTelegrams: string[];
@@ -42,6 +43,7 @@ export function generateEncryptedToken(params: TokenConfigParams): { jsonConfig:
     active_tab_basic: Boolean(params.activeTabBasic),
     active_tab_advanced: Boolean(params.activeTabAdvanced),
     active_tab_autofarm: Boolean(params.activeTabAutofarm),
+    active_tab_mapvip: Boolean(params.activeTabMapVip),
     character_reincarnation: Number(params.characterReincarnation),
     character_reincarnation_primary: Number(params.characterReincarnation),
     character_reincarnation_secondary: Number(params.characterReincarnationSecondary ?? (params.characterReincarnation - 1)),

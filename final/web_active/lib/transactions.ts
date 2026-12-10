@@ -153,6 +153,7 @@ export function buildTokenString(token: any, start: Date, end: Date): string {
     activeTabBasic: token.activeTabBasic,
     activeTabAdvanced: token.activeTabAdvanced,
     activeTabAutofarm: token.activeTabAutofarm,
+    activeTabMapVip: token.activeTabMapVip,
     characterReincarnation: token.characterReincarnation,
     characterReincarnationSecondary: token.characterReincarnationSecondary,
     adminTelegrams: telegrams,

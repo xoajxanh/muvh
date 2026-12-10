@@ -32,6 +32,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         activeTabBasic: body.activeTabBasic !== undefined ? Boolean(body.activeTabBasic) : undefined,
         activeTabAdvanced: body.activeTabAdvanced !== undefined ? Boolean(body.activeTabAdvanced) : undefined,
         activeTabAutofarm: body.activeTabAutofarm !== undefined ? Boolean(body.activeTabAutofarm) : undefined,
+        activeTabMapVip: body.activeTabMapVip !== undefined ? Boolean(body.activeTabMapVip) : undefined,
         price: body.price !== undefined ? Number(body.price) : undefined,
       },
     });

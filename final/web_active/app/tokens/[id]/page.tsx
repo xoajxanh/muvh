@@ -69,6 +69,7 @@ export default function TokenDetailPage() {
   const [activeTabBasic, setActiveTabBasic] = useState(true);
   const [activeTabAdvanced, setActiveTabAdvanced] = useState(true);
   const [activeTabAutofarm, setActiveTabAutofarm] = useState(true);
+  const [activeTabMapVip, setActiveTabMapVip] = useState(false);
   const [characterReincarnation, setCharacterReincarnation] = useState(8);
   const [characterReincarnationSecondary, setCharacterReincarnationSecondary] = useState(7);
   const [selectedTelegrams, setSelectedTelegrams] = useState<string[]>([]);
@@ -220,6 +221,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
           setActiveTabBasic(tok.activeTabBasic);
           setActiveTabAdvanced(tok.activeTabAdvanced);
           setActiveTabAutofarm(tok.activeTabAutofarm);
+          setActiveTabMapVip(Boolean(tok.activeTabMapVip));
           setCharacterReincarnation(tok.characterReincarnation);
           setCharacterReincarnationSecondary(tok.characterReincarnationSecondary ?? (tok.characterReincarnation > 1 ? tok.characterReincarnation - 1 : 1));
           setPrice(tok.price);
@@ -261,6 +263,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
     setActiveTabBasic(pkg.activeTabBasic ?? true);
     setActiveTabAdvanced(pkg.activeTabAdvanced ?? true);
     setActiveTabAutofarm(pkg.activeTabAutofarm ?? true);
+    setActiveTabMapVip(pkg.activeTabMapVip ?? false);
     setIsCustom(false);
     setToast({ message: `Đã chọn gói [${pkg.name}] thành công!`, type: 'success' });
   };
@@ -343,6 +346,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
         activeTabBasic,
         activeTabAdvanced,
         activeTabAutofarm,
+        activeTabMapVip,
         characterReincarnation: Number(characterReincarnation),
         characterReincarnationSecondary: Number(characterReincarnationSecondary),
         adminTelegrams: selectedTelegrams,
@@ -1089,6 +1093,19 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                         />
                         <span className="text-slate-200">Active Tab AUTO Farm / Boss</span>
                       </label>
+
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={activeTabMapVip}
+                          onChange={(e) => {
+                            setActiveTabMapVip(e.target.checked);
+                            setIsCustom(true);
+                          }}
+                          className="rounded bg-slate-900 border-slate-800 text-cyan-500 focus:ring-cyan-500"
+                        />
+                        <span className="text-slate-200">Active Tab MAP VIP (Auto Farm VIP)</span>
+                      </label>
                     </div>
 
                     <div className="sm:col-span-2 pt-2 border-t border-slate-800">
@@ -1252,6 +1269,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
                           token.activeTabBasic && 'Cơ bản',
                           token.activeTabAdvanced && 'Nâng cao',
                           token.activeTabAutofarm && 'AutoFarm',
+                          token.activeTabMapVip && 'MAP VIP',
                         ]
                           .filter(Boolean)
                           .join(', ')}

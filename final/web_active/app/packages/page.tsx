@@ -33,6 +33,7 @@ export default function PackagesPage() {
   const [activeTabBasic, setActiveTabBasic] = useState(true);
   const [activeTabAdvanced, setActiveTabAdvanced] = useState(true);
   const [activeTabAutofarm, setActiveTabAutofarm] = useState(true);
+  const [activeTabMapVip, setActiveTabMapVip] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -87,6 +88,7 @@ export default function PackagesPage() {
       setActiveTabBasic(pkg.activeTabBasic ?? true);
       setActiveTabAdvanced(pkg.activeTabAdvanced ?? true);
       setActiveTabAutofarm(pkg.activeTabAutofarm ?? true);
+      setActiveTabMapVip(pkg.activeTabMapVip ?? false);
     } else {
       setEditingPkgId(null);
       setName('');
@@ -105,6 +107,7 @@ export default function PackagesPage() {
       setActiveTabBasic(true);
       setActiveTabAdvanced(true);
       setActiveTabAutofarm(true);
+      setActiveTabMapVip(false);
     }
     setShowModal(true);
   };
@@ -131,6 +134,7 @@ export default function PackagesPage() {
         activeTabBasic,
         activeTabAdvanced,
         activeTabAutofarm,
+        activeTabMapVip,
       };
 
       const url = editingPkgId ? `/api/packages/${editingPkgId}` : '/api/packages';
@@ -253,7 +257,7 @@ export default function PackagesPage() {
                   <div className="flex justify-between">
                     <span className="text-slate-400">Tabs Active:</span>
                     <span className="font-semibold text-indigo-300">
-                      {[pkg.activeTabBasic && 'Cơ bản', pkg.activeTabAdvanced && 'Nâng cao', pkg.activeTabAutofarm && 'AutoFarm'].filter(Boolean).join(', ')}
+                      {[pkg.activeTabBasic && 'Cơ bản', pkg.activeTabAdvanced && 'Nâng cao', pkg.activeTabAutofarm && 'AutoFarm', pkg.activeTabMapVip && 'MAP VIP'].filter(Boolean).join(', ')}
                     </span>
                   </div>
                 </div>
@@ -483,6 +487,16 @@ export default function PackagesPage() {
                         className="rounded bg-slate-900 border-slate-800 text-cyan-500 focus:ring-cyan-500"
                       />
                       <span className="text-slate-200">Active Tab AUTO Farm</span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={activeTabMapVip}
+                        onChange={(e) => setActiveTabMapVip(e.target.checked)}
+                        className="rounded bg-slate-900 border-slate-800 text-cyan-500 focus:ring-cyan-500"
+                      />
+                      <span className="text-slate-200">Active Tab MAP VIP (Auto Farm VIP)</span>
                     </label>
                   </div>
 

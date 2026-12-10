@@ -52,6 +52,7 @@ export default function TokenCreatePage() {
   const [activeTabBasic, setActiveTabBasic] = useState(true);
   const [activeTabAdvanced, setActiveTabAdvanced] = useState(true);
   const [activeTabAutofarm, setActiveTabAutofarm] = useState(true);
+  const [activeTabMapVip, setActiveTabMapVip] = useState(false);
 
   // Token-specific parameter
   const [characterReincarnation, setCharacterReincarnation] = useState(8);
@@ -161,6 +162,7 @@ export default function TokenCreatePage() {
     setActiveTabBasic(pkg.activeTabBasic ?? true);
     setActiveTabAdvanced(pkg.activeTabAdvanced ?? true);
     setActiveTabAutofarm(pkg.activeTabAutofarm ?? true);
+    setActiveTabMapVip(pkg.activeTabMapVip ?? false);
     setIsCustom(false);
   };
 
@@ -228,6 +230,7 @@ export default function TokenCreatePage() {
         activeTabBasic,
         activeTabAdvanced,
         activeTabAutofarm,
+        activeTabMapVip,
         characterReincarnation: Number(characterReincarnation),
         characterReincarnationSecondary: Number(characterReincarnationSecondary),
         adminTelegrams: selectedTelegrams,
@@ -866,6 +869,19 @@ export default function TokenCreatePage() {
                       className="rounded bg-slate-900 border-slate-800 text-cyan-500 focus:ring-cyan-500"
                     />
                     <span className="text-slate-200">Active Tab AUTO Farm</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={activeTabMapVip}
+                      onChange={(e) => {
+                        setActiveTabMapVip(e.target.checked);
+                        setIsCustom(true);
+                      }}
+                      className="rounded bg-slate-900 border-slate-800 text-cyan-500 focus:ring-cyan-500"
+                    />
+                    <span className="text-slate-200">Active Tab MAP VIP (Auto Farm VIP)</span>
                   </label>
                 </div>
               </div>

@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       activeTabBasic,
       activeTabAdvanced,
       activeTabAutofarm,
+      activeTabMapVip,
       price,
     } = body;
 
@@ -66,6 +67,7 @@ export async function POST(req: NextRequest) {
         activeTabBasic: Boolean(activeTabBasic ?? true),
         activeTabAdvanced: Boolean(activeTabAdvanced ?? true),
         activeTabAutofarm: Boolean(activeTabAutofarm ?? true),
+        activeTabMapVip: Boolean(activeTabMapVip ?? false),
         price: Number(price ?? 0),
       },
     });

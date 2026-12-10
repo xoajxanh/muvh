@@ -34,6 +34,7 @@ _G.Mod_Config_PickupDelay_Max = 500
 _G.Mod_Config_ActiveBasicTab = true
 _G.Mod_Config_ActiveAdvancedTab = true
 _G.Mod_Config_ActiveAutoFarmTab = true
+_G.Mod_Config_ActiveMapVipTab = false -- Tab MAP VIP (token cấp quyền, mặc định tắt)
 -- =========================================================================
 -- [MOD FEATURE]: CẤU HÌNH LIÊN HỆ ADMIN (TELEGRAM & ZALO)
 -- Mô tả: Đường dẫn liên hệ hỗ trợ kích hoạt bản quyền cho khách
@@ -593,6 +594,12 @@ local function Mod_ApplyConfig(config)
         _G.Mod_Config_ActiveAutoFarmTab = config.active_autofarm_tab
     elseif config.active_tab_autofarm ~= nil then
         _G.Mod_Config_ActiveAutoFarmTab = config.active_tab_autofarm
+    end
+
+    if config.active_tab_mapvip ~= nil then
+        _G.Mod_Config_ActiveMapVipTab = (config.active_tab_mapvip == true)
+    else
+        _G.Mod_Config_ActiveMapVipTab = false
     end
 
     _G.Mod_AutoFarmBoss_Config = _G.Mod_AutoFarmBoss_Config or {}
@@ -9604,6 +9611,27 @@ local function CreateModUI()
                 tierTabBtns[tag] = tBtn
             end
 
+            -- Tab MAP VIP neo mép phải hàng tab boss (chỉ hiện khi token bật Active Map VIP)
+            local vipTab = CreateTierTab("[ MAP VIP ]", "MAPVIP")
+            vipTab.go:SetActive(false)
+            vipTab.txt.alignment = TextAnchor.MiddleRight
+            do
+                local vrt = vipTab.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
+                vrt.anchoredPosition = Vector2(360, -190)
+                vrt.sizeDelta = Vector2(110, 30)
+            end
+            local vipPlaceholder = CreateTierTab("", "MAPVIP_BODY")
+            vipPlaceholder.go:SetActive(false)
+            vipPlaceholder.txt.alignment = TextAnchor.UpperCenter
+            vipPlaceholder.txt.fontSize = 16
+            do
+                local prt = vipPlaceholder.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
+                prt.anchoredPosition = Vector2(startX, -240)
+                prt.sizeDelta = Vector2(430, 60)
+            end
+            vipPlaceholder.txt.text = "<color=#FFD700>MAP VIP</color>\n<color=#AAAAAA>Đang phát triển...</color>"
+            vipPlaceholder.btn.interactable = false
+
             currentY = currentY - 30
             local gridStartY = currentY
 
@@ -9768,12 +9796,25 @@ local function CreateModUI()
                     tBtn.go:SetActive(false)
                 end
 
+                -- Tab MAP VIP: chỉ hiện khi token bật; tắt quyền thì tự thoát chế độ VIP
+                local vipAllowed = (_G.Mod_Config_ActiveMapVipTab == true)
+                if not vipAllowed then _G.ModAutoBossMapVip = false end
+                local vipOn = vipAllowed and (_G.ModAutoBossMapVip == true)
+                vipTab.go:SetActive(vipAllowed)
+                vipTab.img.color = Color(1, 1, 1, 0)
+                vipTab.txt.text = "<color=" .. (vipOn and "#00FF00" or "#FFD700") .. ">[ MAP VIP ]</color>"
+                vipTab.btn.onClick:RemoveAllListeners()
+                vipTab.btn.onClick:AddListener(function()
+                    _G.ModAutoBossMapVip = true
+                    UpdateTierTabs()
+                end)
+
                 -- Định vị và vẽ đúng 2 Tab (Chuyển phụ & Chuyển chính) động theo GetAvailableTiers()
                 for tIdx, tag in ipairs(currentTiers) do
                     local tBtn = tierTabBtns[tag]
                     if tBtn then
                         tBtn.go:SetActive(true)
-                        local isSel = (_G.ModAutoBossConfigTab == tag)
+                        local isSel = (_G.ModAutoBossConfigTab == tag) and not vipOn
                         tBtn.txt.text = "<color=" ..
                             (isSel and "#00FF00" or "#FFFFFF") .. ">[ BOSS " .. tag .. " ]</color>"
                         tBtn.img.color = Color(1, 1, 1, 0) -- Không tô màu nền, chỉ đổi màu chữ xanh/trắng
@@ -9786,6 +9827,7 @@ local function CreateModUI()
                         local clickTag = tag
                         tBtn.btn.onClick:RemoveAllListeners()
                         tBtn.btn.onClick:AddListener(function()
+                            _G.ModAutoBossMapVip = false
                             _G.ModAutoBossConfigTab = clickTag
                             pcall(function() CS.UnityEngine.PlayerPrefs.SetString("ModAutoBossConfigTab", clickTag) end)
                             UpdateTierTabs()
@@ -9797,6 +9839,15 @@ local function CreateModUI()
                 for _, btnData in ipairs(configPool) do
                     btnData.go:SetActive(false)
                     if btnData.inGo then btnData.inGo:SetActive(false) end
+                end
+
+                -- Chế độ MAP VIP: ẩn lưới boss thường, hiện khung chờ (nội dung triển khai sau)
+                vipPlaceholder.go:SetActive(vipOn)
+                if vipOn then
+                    if _G.Mod_FarmStatsUI and _G.Mod_FarmStatsUI.go and not _G.Mod_FarmStatsUI.go:Equals(nil) then
+                        _G.Mod_FarmStatsUI.go:SetActive(false)
+                    end
+                    return
                 end
 
                 -- Render current tier bosses
