@@ -6677,8 +6677,14 @@ local function CreateModUI()
                         end
                     else
                         if not _G.Mod_MapAn_ClearTime then
-                            _G.Mod_MapAn_ClearTime = nowRealtime + 5.0
-                            LogMsg("[MAP ẨN] Sạch bóng quân thù! Chờ 5s nhặt đồ rồi rời đi...")
+                            -- [MOD FEATURE]: thời gian chờ nhặt đồ sau khi dọn sạch Map Ẩn chỉnh được ở header Auto Boss
+                            local mapAnWait = tonumber(_G.Mod_AutoBoss_LootWait)
+                            if not mapAnWait then
+                                pcall(function() mapAnWait = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_LootWait", 5) end)
+                            end
+                            mapAnWait = math.max(1, tonumber(mapAnWait) or 5)
+                            _G.Mod_MapAn_ClearTime = nowRealtime + mapAnWait
+                            LogMsg("[MAP ẨN] Sạch bóng quân thù! Chờ " .. tostring(mapAnWait) .. "s nhặt đồ rồi rời đi...")
                         elseif nowRealtime >= _G.Mod_MapAn_ClearTime then
                             if _G.RoleManager.me then
                                 if _G.RoleManager.me.isAutoTaskFight and _G.RoleManager.me.isAutoTaskFight ~= "None" then
@@ -8554,12 +8560,7 @@ local function CreateModUI()
 
                         -- STATE 6: LOOT WAIT
                     elseif _G.Mod_AutoFarmBoss_State == 6 then
-                        -- [MOD FEATURE]: thời gian chờ nhặt đồ chỉnh được ở header Auto Boss (mặc định 5s, tối thiểu 1s)
-                        local lootDuration = tonumber(_G.Mod_AutoBoss_LootWait)
-                        if not lootDuration then
-                            pcall(function() lootDuration = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_LootWait", 5) end)
-                        end
-                        lootDuration = math.max(1, tonumber(lootDuration) or 5)
+                        local lootDuration = 5.0 -- 5 giây chờ nhặt đồ cho Client
                         local lootStart = _G.Mod_AutoFarmBoss_LootStartTime or nowRealtime
 
                         -- Duy trì ngắt di chuyển & chặn game tự ý bật lại Auto Fight kéo về đầu map
@@ -15821,7 +15822,7 @@ local function CreateModUI()
             lwLblRt.sizeDelta = Vector2(220, 16)
             local lwLblTxt = lootWaitLblGo:AddComponent(typeof(Text))
             lwLblTxt.raycastTarget = false
-            lwLblTxt.text = "CHỜ NHẶT ĐỒ SAU KHI DIỆT BOSS:"
+            lwLblTxt.text = "CHỜ NHẶT ĐỒ MAP ẨN SAU KHI DỌN SẠCH:"
             lwLblTxt.color = Color(1, 0.85, 0.4, 1)
             lwLblTxt.fontSize = 11
             lwLblTxt.alignment = TextAnchor.MiddleLeft
