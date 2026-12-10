@@ -418,16 +418,16 @@ export default function TokenCreatePage() {
 
                 {/* Test Token Checkbox */}
                 <div className="pt-3 border-t border-slate-800/80">
-                  <label className="flex items-center gap-2 cursor-pointer w-max">
+                  <label className="flex items-start gap-2 cursor-pointer w-full">
                     <input
                       type="checkbox"
                       checked={isTest}
                       onChange={(e) => setIsTest(e.target.checked)}
-                      className="rounded bg-slate-900 border-slate-800 text-purple-500 focus:ring-purple-500"
+                      className="mt-1 shrink-0 rounded bg-slate-900 border-slate-800 text-purple-500 focus:ring-purple-500"
                     />
-                    <span className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/40">TEST</span>
-                      Đánh dấu Token Test (Không tính vào thống kê Doanh thu & Token Dashboard)
+                    <span className="text-xs font-bold text-purple-300 flex items-start gap-1.5 min-w-0">
+                      <span className="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/40">TEST</span>
+                      <span className="min-w-0 break-words leading-snug">Đánh dấu Token Test (Không tính vào thống kê Doanh thu & Token Dashboard)</span>
                     </span>
                   </label>
                 </div>
@@ -438,7 +438,7 @@ export default function TokenCreatePage() {
                 <div className="pt-3 border-t border-slate-800/80 space-y-4">
                   {/* Option 1: Token Nhân Vật Phụ (Cùng Máy - Khác UID) */}
                   <div className="space-y-2.5">
-                    <label className="flex items-center gap-2 cursor-pointer w-max">
+                    <label className="flex items-start gap-2 cursor-pointer w-full">
                       <input
                         type="checkbox"
                         checked={subTokenType === 'CHARACTER'}
@@ -451,13 +451,13 @@ export default function TokenCreatePage() {
                             setParentCharacterUid('');
                           }
                         }}
-                        className="rounded bg-slate-900 border-slate-800 text-indigo-500 focus:ring-indigo-500"
+                        className="mt-1 shrink-0 rounded bg-slate-900 border-slate-800 text-indigo-500 focus:ring-indigo-500"
                       />
-                      <span className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
-                        <span className="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-black">
+                      <span className="text-xs font-bold text-indigo-300 flex items-start gap-1.5 min-w-0">
+                        <span className="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-black">
                           TOKEN NV PHỤ
                         </span>
-                        Gắn làm Token Nhân Vật Phụ (Cùng máy - Khác UID, kế thừa hạn dùng theo Token Cha)
+                        <span className="min-w-0 break-words leading-snug">Gắn làm Token Nhân Vật Phụ (Cùng máy - Khác UID, kế thừa hạn dùng theo Token Cha)</span>
                       </span>
                     </label>
 
@@ -499,7 +499,7 @@ export default function TokenCreatePage() {
 
                   {/* Option 2: Token Máy Phụ (Khác Máy - Chung UID Nhân Vật) */}
                   <div className="space-y-2.5 pt-2 border-t border-slate-800/60">
-                    <label className="flex items-center gap-2 cursor-pointer w-max">
+                    <label className="flex items-start gap-2 cursor-pointer w-full">
                       <input
                         type="checkbox"
                         checked={subTokenType === 'DEVICE'}
@@ -512,13 +512,13 @@ export default function TokenCreatePage() {
                             setParentDeviceSnMd5('');
                           }
                         }}
-                        className="rounded bg-slate-900 border-slate-800 text-sky-500 focus:ring-sky-500"
+                        className="mt-1 shrink-0 rounded bg-slate-900 border-slate-800 text-sky-500 focus:ring-sky-500"
                       />
-                      <span className="text-xs font-bold text-sky-300 flex items-center gap-1.5">
-                        <span className="px-1.5 py-0.5 rounded text-[10px] bg-sky-500/20 text-sky-300 border border-sky-500/40 font-black">
+                      <span className="text-xs font-bold text-sky-300 flex items-start gap-1.5 min-w-0">
+                        <span className="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] bg-sky-500/20 text-sky-300 border border-sky-500/40 font-black">
                           TOKEN MÁY PHỤ
                         </span>
-                        Gắn làm Token Máy Phụ (Khác máy - Chung UID nhân vật, kế thừa hạn dùng theo Token Máy Chính)
+                        <span className="min-w-0 break-words leading-snug">Gắn làm Token Máy Phụ (Khác máy - Chung UID nhân vật, kế thừa hạn dùng theo Token Máy Chính)</span>
                       </span>
                     </label>
 
