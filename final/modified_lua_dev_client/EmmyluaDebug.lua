@@ -2564,7 +2564,7 @@ local function CreateModUI()
                     if _G.RoleManager and _G.RoleManager.me and _G.NetManager and _G.RoleMessage then
                         local curMode = _G.RoleManager.me.PKMode
                         if curMode == 0 or curMode == nil then
-                            _G.NetManager.Send(_G.RoleMessage.ReqSetPKMode, { param = 2 })
+                            _G.NetManager.Send(_G.RoleMessage.ReqSetPKMode, { param = (_G.Mod_ChooseAutoPKMode and _G.Mod_ChooseAutoPKMode()) or 2 })
                         end
                     end
                 end)
@@ -2992,6 +2992,44 @@ local function CreateModUI()
             return tiers
         end
         _G.GetKundunTiers = GetKundunTiers
+
+        -- =========================================================================
+        -- [MOD FEATURE]: MỖI LẦN VÀO GAME ƯU TIÊN ACTIVE TAB CỦA CHUYỂN CHÍNH
+        -- Mô tả: Trước đây tab Kundun luôn bật "C8" và tab Auto Boss giữ giá trị cũ, trong khi
+        --        chuyển chính có thể là C11. Nay mặc định chọn tab chuyển chính (phần tử cuối của danh sách).
+        --        Chỉ làm mới đúng 2 tab này (không refresh toàn bộ UI).
+        -- =========================================================================
+        -- =========================================================================
+        -- [MOD FEATURE]: CHỌN CHẾ ĐỘ PK KHI BẬT AUTO PK THEO TÌNH TRẠNG NHÂN VẬT
+        -- Mô tả: Đang trong tổ đội -> PK Đội (1); không có tổ đội nhưng có Guild -> PK Guild (2);
+        --        không có cả hai -> PK All (3). (0 Hòa bình, 1 Đội, 2 Guild, 3 Tất cả)
+        -- =========================================================================
+        _G.Mod_ChooseAutoPKMode = function()
+            local mode = 3
+            pcall(function()
+                local td = _G.TeamData
+                if td and td.isInTeam and td.membersList and #td.membersList > 1 then
+                    mode = 1
+                elseif _G.ViewData and _G.ViewData.meData and (tonumber(_G.ViewData.meData.unionId) or 0) ~= 0 then
+                    mode = 2
+                end
+            end)
+            return mode
+        end
+
+        _G.Mod_SelectPrimaryTierTabs = function()
+            pcall(function()
+                local kt = GetKundunTiers()
+                if kt and #kt > 0 then _G.ModKundunBossTab = kt[#kt] end
+                local at = GetAvailableTiers()
+                if at and #at > 0 then
+                    _G.ModAutoBossConfigTab = at[#at]
+                    CS.UnityEngine.PlayerPrefs.SetString("ModAutoBossConfigTab", at[#at])
+                end
+                if _G.ModMainTab == "NANG_CAO" and _G.ModUpdateKundunUI then pcall(_G.ModUpdateKundunUI) end
+                if _G.ModMainTab == "AUTO_BOSS" and _G.ModRefreshAutoBossConfigUI then pcall(_G.ModRefreshAutoBossConfigUI) end
+            end)
+        end
 
         -- =========================================================================
         -- [MOD FEATURE]: CẤU HÌNH BẢN ĐỒ & THEO DÕI BOSS CÁC TẦNG C1-C15 (BOSS WATCHER & CONFIG)
@@ -10886,7 +10924,7 @@ local function CreateModUI()
                                     if (me.PKMode == 0 or me.PKMode == nil) and _G.NetManager and _G.RoleMessage then
                                         if (nowTime - (_G.Mod_LastAutoPKSentTime or 0)) >= 1.5 then
                                             _G.Mod_LastAutoPKSentTime = nowTime
-                                            _G.NetManager.Send(_G.RoleMessage.ReqSetPKMode, { param = 2 })
+                                            _G.NetManager.Send(_G.RoleMessage.ReqSetPKMode, { param = (_G.Mod_ChooseAutoPKMode and _G.Mod_ChooseAutoPKMode()) or 2 })
                                         end
                                     end
 
@@ -22952,6 +22990,7 @@ if not _G.Mod_LicenseMonitor_Started then
             -- 1. Phát hiện sự kiện vừa đăng nhập vào nhân vật
             if isCharInGame and not _lastCharInGameState then
                 _lastCharInGameState = true
+                if _G.Mod_SelectPrimaryTierTabs then pcall(_G.Mod_SelectPrimaryTierTabs) end
                 if _G.Mod_IsAdmin then
                     if _G.Mod_UpdateTabHeaderVisibility then pcall(_G.Mod_UpdateTabHeaderVisibility) end
                     if _G.RefreshMainTabs then pcall(_G.RefreshMainTabs) end
@@ -22963,6 +23002,7 @@ if not _G.Mod_LicenseMonitor_Started then
                                 _G.Mod_IsOnlineVerified = true
                                 _G.ModAuthValid = true
                                 _G.Mod_LicenseFailCount = 0 -- [MOD FEATURE]: reset bộ đếm lỗi check ngầm khi login xác thực OK
+                                if _G.Mod_SelectPrimaryTierTabs then pcall(_G.Mod_SelectPrimaryTierTabs) end -- chuyển chính vừa nhận từ token
                                 if _G.authPanelGo and _G.authPanelGo.activeSelf then
                                     _G.authPanelGo:SetActive(false)
                                 end
