@@ -158,7 +158,25 @@ _G.Mod_StartTrackedTimer = function(name, interval, count, callback)
     return timerObj
 end
 
+-- [MOD FEATURE]: Phân tích tọa độ train, hỗ trợ nhiều điểm: "79#14;34#45" hoặc "mapId;79#14;34#45".
+-- Trả về mapId (hoặc nil) và danh sách điểm {x, y}. Điểm đầu tiên là điểm chính.
+_G.Mod_ParseTrainSpots = function(str)
+    local mapId, spots = nil, {}
+    if type(str) ~= "string" then return nil, spots end
+    for seg in string.gmatch(str, "[^;]+") do
+        seg = (string.gsub(seg, "%s+", ""))
+        local x, y = string.match(seg, "^(%d+)#(%d+)$")
+        if x then
+            spots[#spots + 1] = { x = tonumber(x), y = tonumber(y) }
+        elseif #spots == 0 and string.match(seg, "^%d+$") then
+            mapId = tonumber(seg)
+        end
+    end
+    return mapId, spots
+end
+
 _G.Mod_RestartAllBackgroundLoops = function()
+    if _G.Mod_StartTrainRotateLoop then pcall(_G.Mod_StartTrainRotateLoop) end
     if _G.Mod_StartSmoothCameraLoop then pcall(_G.Mod_StartSmoothCameraLoop) end
     if _G.Mod_StartSpeedAnimLockLoop then pcall(_G.Mod_StartSpeedAnimLockLoop) end
     if _G.Mod_StartMainUpdateLoop then pcall(_G.Mod_StartMainUpdateLoop) end
@@ -602,16 +620,14 @@ local function Mod_RecomputeClientCombatOverrides()
     local effRangeMult = base.rangeMult
     local effDetect = base.detectRange
     local effSkills = base.skills
-    -- Áp dụng các chế độ nền trước (AUTO_BOSS, AUTO_PK, AUTO_PICK theo thứ tự bật)
-    for _, src in ipairs(_G.Mod_CombatOverrideOrder) do
-        if not MOD_HIGH_PRIORITY_SOURCES[src] then
-            local ov = _G.Mod_CombatOverrideMap[src]
-            if ov then
-                if ov.speed ~= nil then effSpeed = ov.speed end
-                if ov.rangeMult ~= nil then effRangeMult = ov.rangeMult end
-                if ov.detectRange ~= nil then effDetect = ov.detectRange end
-                if ov.skills ~= nil then effSkills = ov.skills end
-            end
+    -- Thứ tự ưu tiên cố định (sau đè trước): BOSS < PK < HL/QTQ. Chỉ 1 chức năng bật -> áp dụng bộ của chức năng đó.
+    for _, src in ipairs({ "AUTO_BOSS", "AUTO_PICK", "AUTO_PK" }) do
+        local ov = _G.Mod_CombatOverrideMap[src]
+        if ov then
+            if ov.speed ~= nil then effSpeed = ov.speed end
+            if ov.rangeMult ~= nil then effRangeMult = ov.rangeMult end
+            if ov.detectRange ~= nil then effDetect = ov.detectRange end
+            if ov.skills ~= nil then effSkills = ov.skills end
         end
     end
     -- Áp dụng các chế độ ưu tiên tạm thời lên trên (DUNGEON_HL_QTQ -> KUNDUN_WEAK -> UNSTICK_SPEED)
@@ -6199,12 +6215,9 @@ local function CreateModUI()
                     Mod_PerformSmeltItems()
 
                     local coordStr = _G.Mod_TrainCoord or ""
-                    local sx, sy = string.match(coordStr, "^(%d+)#(%d+)$")
-                    local tMap = nil
-                    if not sx then
-                        tMap, sx, sy = string.match(coordStr, "^(%d+);(%d+)#(%d+)$")
-                    end
-                    local tx, ty = tonumber(sx), tonumber(sy)
+                    local tMap, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
+                    local tx = trainSpots[1] and trainSpots[1].x
+                    local ty = trainSpots[1] and trainSpots[1].y
 
                     if tx and ty then
                         local wildMapId = tonumber(tMap)
@@ -6228,9 +6241,12 @@ local function CreateModUI()
                             end
                         end
 
-                        local dx = meX - tx
-                        local dy = meY - ty
-                        local dist = math.sqrt(dx * dx + dy * dy)
+                        -- Khoảng cách tới điểm train GẦN NHẤT (nhiều điểm: đứng ở điểm nào cũng tính là đã tới bãi train)
+                        local dist = 1e9
+                        for _, sp in ipairs(trainSpots) do
+                            local d = math.sqrt((meX - sp.x) ^ 2 + (meY - sp.y) ^ 2)
+                            if d < dist then dist = d end
+                        end
 
                         -- Kiểm tra xem đã đến bãi train chưa (cùng map và cách <= 1.5 ô)
                         if curMap == wildMapId and dist <= 1.5 then
@@ -6279,17 +6295,12 @@ local function CreateModUI()
             --        với khoảng cách chuẩn <= 1.5m.
             --        Dùng để phân biệt khi nào được đánh quái (ở bãi train) và khi nào chỉ đánh người (đi săn).
             -- =========================================================================
-            local function Mod_IsAtTrainSpot()
+            local function Mod_IsAtTrainSpot(tol)
                 if not _G.Mod_TrainCoord or _G.Mod_TrainCoord == "" then return false end
 
                 local coordStr = _G.Mod_TrainCoord
-                local sx, sy = string.match(coordStr, "^(%d+)#(%d+)$")
-                local tMap = nil
-                if not sx then
-                    tMap, sx, sy = string.match(coordStr, "^(%d+);(%d+)#(%d+)$")
-                end
-                if sx and sy then
-                    local tx, ty = tonumber(sx), tonumber(sy)
+                local tMap, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
+                if #trainSpots > 0 then
                     local curMap = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or (_G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.mapId) or 0
                     local expectedMap = tonumber(tMap)
                     if not expectedMap then
@@ -6304,17 +6315,90 @@ local function CreateModUI()
                         local pMe = _G.RoleManager and _G.RoleManager.me
                         local meX = (pMe and pMe.serverCoord and pMe.serverCoord.x) or (pMe and pMe.cellPos and pMe.cellPos.x) or 0
                         local meY = (pMe and pMe.serverCoord and pMe.serverCoord.y) or (pMe and pMe.cellPos and pMe.cellPos.y) or 0
-                        local dist = math.sqrt((meX - tx)^2 + (meY - ty)^2)
-                        if dist <= 1.5 then
-                            _G.Mod_TrainArrivedAtPos = true
-                            return true
+                        -- Trả về (true, chỉ số điểm train, khoảng cách) nếu đang đứng ở BẤT KỲ điểm train nào
+                        local bestIdx, bestDist = nil, 1e9
+                        for i, sp in ipairs(trainSpots) do
+                            local d = math.sqrt((meX - sp.x)^2 + (meY - sp.y)^2)
+                            if d < bestDist then bestIdx, bestDist = i, d end
+                        end
+                        if bestDist <= (tol or 1.5) then
+                            if not tol then _G.Mod_TrainArrivedAtPos = true end
+                            return true, bestIdx, bestDist
                         end
                     end
                 end
-                _G.Mod_TrainArrivedAtPos = false
+                if not tol then _G.Mod_TrainArrivedAtPos = false end
                 return false
             end
             _G.Mod_IsAtTrainSpot = Mod_IsAtTrainSpot
+
+            -- =========================================================================
+            -- [MOD FEATURE]: XOAY VÒNG NHIỀU ĐIỂM TRAIN (TRAIN SPOT ROTATION)
+            -- Mô tả: Khi nhập nhiều tọa độ train (79#14;34#45): đứng cách một điểm train < 2 ô mà KHÔNG còn quái
+            --        xung quanh -> tele (ReqCallFlag) sang điểm kế tiếp, lặp vòng. Quét mỗi 0.1s.
+            --        Điểm đầu tiên vẫn là điểm chính khi quay về bãi train.
+            -- =========================================================================
+            local function Mod_HasMonsterAroundMe(range)
+                local me = _G.RoleManager and _G.RoleManager.me
+                if not me or not (_G.RoleManager and _G.RoleManager.GetRolesByType) then return true end
+                local meX = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
+                local meY = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
+                local roles = _G.RoleManager.GetRolesByType(2)
+                if not roles then return false end
+                for _, role in pairs(roles) do
+                    if role and not role.isDead and role.hp and role.hp > 0 then
+                        local ownerId = role.ownerId or (role.data and role.data.ownerId) or role.masterId or 0
+                        local isSummon = role.isSummon or (role.data and role.data.isSummon)
+                        if (ownerId == 0 or ownerId == nil) and not isSummon then
+                            local rX = role.serverCoord and role.serverCoord.x or (role.cellPos and role.cellPos.x) or 0
+                            local rY = role.serverCoord and role.serverCoord.y or (role.cellPos and role.cellPos.y) or 0
+                            if rX > 0 and rY > 0 and math.max(math.abs(meX - rX), math.abs(meY - rY)) <= range then
+                                return true
+                            end
+                        end
+                    end
+                end
+                return false
+            end
+
+            _G.Mod_StartTrainRotateLoop = function()
+                _G.Mod_StartTrackedTimer("TrainSpotRotate", 0.1, -1, function()
+                    pcall(function()
+                        if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
+                        local coordStr = _G.Mod_TrainCoord
+                        if not coordStr or coordStr == "" or not string.find(coordStr, ";", 1, true) then return end
+                        local isHunt = _G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive()
+                        if not (_G.Mod_AutoFarmBoss_Enabled or isHunt) then return end
+                        -- Chỉ xoay khi đang nhàn rỗi ở bãi train (không đang đi/đánh/nhặt Boss)
+                        local st = _G.Mod_AutoFarmBoss_State or 0
+                        if st >= 3 and not isHunt then return end
+                        if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon then return end
+                        local me = _G.RoleManager and _G.RoleManager.me
+                        if not me or me.isDead then return end
+
+                        local _, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
+                        if #trainSpots < 2 then return end
+                        local atSpot, idx = _G.Mod_IsAtTrainSpot(2.0)
+                        if not atSpot then return end
+
+                        if Mod_HasMonsterAroundMe(12) then return end
+
+                        local now = CS.UnityEngine.Time.realtimeSinceStartup
+                        if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
+                        _G.Mod_LastTrainRotateTime = now
+
+                        local nxt = trainSpots[(idx % #trainSpots) + 1]
+                        local curMap = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
+                        local curLine = _G.SceneData and (_G.SceneData.line or _G.SceneData.cline or _G.SceneData.lineIndex) or 1
+                        if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag and curMap ~= 0 then
+                            _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
+                                mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
+                            })
+                        end
+                    end)
+                end)
+            end
+            _G.Mod_StartTrainRotateLoop()
 
             -- =========================================================================
             -- [MOD FEATURE]: MÁY TRẠNG THÁI AUTO SĂN BOSS TOÀN DIỆN (AUTO FARM BOSS FSM)
@@ -6840,6 +6924,14 @@ local function CreateModUI()
 
                         if ExitDungeon() then
                             LogMsg("Đang thoát phó bản...")
+                            _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 3.0
+                            return
+                        end
+
+                        -- [MOD FEATURE]: Về Lorencia bằng ReqCallFlag (không tốn Bùa Về Thành, không cần mua bùa)
+                        if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag then
+                            LogMsg("Về Lorencia bằng ReqCallFlag...")
+                            _G.NetManager.Send(_G.MapMessage.ReqCallFlag, { mapId = 1001, line = 1, x = 54, y = 63 })
                             _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 3.0
                             return
                         end
@@ -13917,12 +14009,7 @@ local function CreateModUI()
                         -- =========================================================================
                         -- [MOD FEATURE]: SNAPSHOT & SET TỐC CHẠY 3.0, PHÁT HIỆN ĐỊCH 15 KHI BẬT TỰ ĐỘNG NHẶT (CLIENT NON-ADMIN)
                         -- =========================================================================
-                        if not _G.Mod_IsAdmin and _G.Mod_AcquireCombatOverride then
-                            _G.Mod_AcquireCombatOverride("AUTO_PICK", {
-                                speed = 3.0,
-                                detectRange = 15
-                            })
-                        end
+                        -- (Đã bỏ: không ghi đè tốc chạy / phát hiện địch khi bật nhặt để khỏi xung đột với các bộ cài đặt)
                     else
                         if _G.Mod_ReleaseCombatOverride then
                             _G.Mod_ReleaseCombatOverride("AUTO_PICK")
@@ -15573,33 +15660,9 @@ local function CreateModUI()
                             _G.Mod_AcquireCombatPreset("AUTO_BOSS", "BOSS")
                         end
 
-                        -- Mặc định TẮT Tự động nhặt khi bật Auto Boss
-                        _G.AutoPick_Enabled = false
-                        CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoPick_Enabled", 0)
-                        CS.UnityEngine.PlayerPrefs.SetInt("AutoPick_Enabled", 0)
-                        if _G.Mod_ReleaseCombatOverride then
-                            _G.Mod_ReleaseCombatOverride("AUTO_PICK")
-                        end
-
-                        -- Xóa hàng đợi bão nhặt đồ tồn đọng để không cản trở di chuyển săn boss
-                        _G.Mod_ActiveSpamItems = nil
-                        _G.Mod_AdminBurstDropItems = nil
-
-                        CS.UnityEngine.PlayerPrefs.Save()
-
-                        -- Refresh UI nút Tự động nhặt
-                        if _G.Mod_UpdateToggleUI then
-                            pcall(_G.Mod_UpdateToggleUI, "AutoPick_Enabled")
-                        elseif _G.ModUpdateCountText then
-                            pcall(_G.ModUpdateCountText)
-                        end
-
+                        -- (Không tắt Tự động nhặt: nhặt Kun tự tắt khi rời map Kundun)
                         if _G.Mod_ApplyDisableVisualsState then
                             pcall(_G.Mod_ApplyDisableVisualsState)
-                        end
-
-                        if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                            _G.FloatingWordUtility.QuickMsg("[AUTO BOSS] Đã bật! Tầm đánh: 0.7x, Phát hiện: 5, ĐÃ TẮT NHẶT ĐỒ!")
                         end
                     end)
                 else
