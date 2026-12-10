@@ -12125,6 +12125,39 @@ local function CreateModUI()
             end)
         end
 
+        -- =========================================================================
+        -- [MOD FEATURE]: CẢNH BÁO TOKEN SẮP HẾT HẠN (CÒN <= 1 NGÀY)
+        -- Mô tả: Chữ vàng nhấp nháy (lặp mỗi 6s, đổi sắc vàng) giống thông báo admin / Kundun:
+        --        "Token sắp hết hạn, liên hệ admin để gia hạn". Chỉ hiện khi Mod đang Active.
+        -- =========================================================================
+        _G.Mod_ExpireWarn = _G.Mod_ExpireWarn or {}
+        _G.Mod_ExpireWarn.Tick = function()
+            pcall(function()
+                local exp = tonumber(_G.Mod_Config_ExpireTime)
+                if not exp then return end
+                local active = false
+                if type(_G.Mod_IsActive) == "function" then active = (_G.Mod_IsActive() == true) else active = (_G.Mod_IsActive == true) end
+                if not active then return end
+                local now = (_G.Time and _G.Time.GetServerSecondTime and _G.Time.GetServerSecondTime()) or os.time()
+                local remain = exp - now
+                if remain <= 0 or remain > 86400 then return end
+                _G.Mod_ExpireWarn.Flip = not _G.Mod_ExpireWarn.Flip
+                local color = _G.Mod_ExpireWarn.Flip and "#FFFF00" or "#FFC800"
+                local alertText = "<size=22><b><color=" .. color .. ">⚠️ Token sắp hết hạn, liên hệ admin để gia hạn ⚠️</color></b></size>"
+                if _G.FloatingTipUtility and _G.FloatingTipUtility.QuickMsg then
+                    _G.FloatingTipUtility.QuickMsg(alertText)
+                elseif _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                    _G.FloatingWordUtility.QuickMsg(alertText)
+                end
+            end)
+        end
+        _G.Mod_ExpireWarn.Ensure = function()
+            if _G.Mod_ExpireWarn.Timer then return end
+            if _G.Timer and _G.Timer.StartLoop then
+                _G.Mod_ExpireWarn.Timer = _G.Timer.StartLoop(6.0, -1, _G.Mod_ExpireWarn.Tick)
+            end
+        end
+
 
         -- =========================================================================
         -- [MOD FEATURE]: HÀM BĂM MD5 & GIẢI MÃ BASE64 TOKEN BẢN QUYỀN
@@ -12260,6 +12293,8 @@ local function CreateModUI()
             CS.UnityEngine.PlayerPrefs.SetInt("Mod_PrimaryTier", _G.Mod_Config_Reincarnation_Primary)
             CS.UnityEngine.PlayerPrefs.SetInt("Mod_SecondaryTier", _G.Mod_Config_Reincarnation_Secondary)
             CS.UnityEngine.PlayerPrefs.Save()
+            _G.Mod_Config_ExpireTime = expireTime
+            if _G.Mod_ExpireWarn and _G.Mod_ExpireWarn.Ensure then _G.Mod_ExpireWarn.Ensure() end
             _G.ModAuthValid = true
             return true, "Xác thực token thành công!"
         end

@@ -559,6 +559,8 @@ local function Mod_ApplyConfig(config)
     _G.Mod_ActiveConfig = config
     _G.Mod_IsActive = true
     _G.Mod_LastVerifiedUID = Mod_GetCharacterUID()
+    _G.Mod_Config_ExpireTime = tonumber(config.expire_time)
+    if _G.Mod_ExpireWarn and _G.Mod_ExpireWarn.Ensure then _G.Mod_ExpireWarn.Ensure() end
     if config.fov_min then _G.Mod_Config_FOV_Min = tonumber(config.fov_min) end
     if config.fov_max then _G.Mod_Config_FOV_Max = tonumber(config.fov_max) end
     if config.boss_refresh_min then _G.Mod_Config_BossRefresh_Min = tonumber(config.boss_refresh_min) end
@@ -750,6 +752,39 @@ _G.Mod_ShowServerNotification = function(payload)
         end
         if _G.WriteLog then _G.WriteLog("[Notification] " .. text) end
     end)
+end
+
+-- =========================================================================
+-- [MOD FEATURE]: CẢNH BÁO TOKEN SẮP HẾT HẠN (CÒN <= 1 NGÀY)
+-- Mô tả: Chữ vàng nhấp nháy (lặp mỗi 6s, đổi sắc vàng) giống thông báo admin / Kundun:
+--        "Token sắp hết hạn, liên hệ admin để gia hạn". Chỉ hiện khi Mod đang Active.
+-- =========================================================================
+_G.Mod_ExpireWarn = _G.Mod_ExpireWarn or {}
+_G.Mod_ExpireWarn.Tick = function()
+    pcall(function()
+        local exp = tonumber(_G.Mod_Config_ExpireTime)
+        if not exp then return end
+        local active = false
+        if type(_G.Mod_IsActive) == "function" then active = (_G.Mod_IsActive() == true) else active = (_G.Mod_IsActive == true) end
+        if not active then return end
+        local now = (_G.Time and _G.Time.GetServerSecondTime and _G.Time.GetServerSecondTime()) or os.time()
+        local remain = exp - now
+        if remain <= 0 or remain > 86400 then return end
+        _G.Mod_ExpireWarn.Flip = not _G.Mod_ExpireWarn.Flip
+        local color = _G.Mod_ExpireWarn.Flip and "#FFFF00" or "#FFC800"
+        local alertText = "<size=22><b><color=" .. color .. ">⚠️ Token sắp hết hạn, liên hệ admin để gia hạn ⚠️</color></b></size>"
+        if _G.FloatingTipUtility and _G.FloatingTipUtility.QuickMsg then
+            _G.FloatingTipUtility.QuickMsg(alertText)
+        elseif _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+            _G.FloatingWordUtility.QuickMsg(alertText)
+        end
+    end)
+end
+_G.Mod_ExpireWarn.Ensure = function()
+    if _G.Mod_ExpireWarn.Timer then return end
+    if _G.Timer and _G.Timer.StartLoop then
+        _G.Mod_ExpireWarn.Timer = _G.Timer.StartLoop(6.0, -1, _G.Mod_ExpireWarn.Tick)
+    end
 end
 
 local function Mod_FetchRemotePayloadFromAPI(isInitialLogin, callback)
