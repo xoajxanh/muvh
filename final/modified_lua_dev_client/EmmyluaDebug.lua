@@ -177,8 +177,25 @@ end
 
 -- [MOD FEATURE]: Sau khi tele (ReqCallFlag) tới bãi train, nhích 1 ô để đồng bộ vị trí với server
 -- (tránh lag dịch chuyển làm nhân vật tự chạy về đầu map).
+-- Đồng thời dời "vị trí treo" của game (QiJiHelperData.meCellPos, mỏ neo của chức năng Về Vị Trí Treo) sang bãi mới
+-- và dừng đường đi đang chạy, để game không tự chạy bộ về bãi cũ.
+_G.Mod_SetHookAnchor = function(x, y)
+    pcall(function()
+        local me = _G.RoleManager and _G.RoleManager.me
+        if me and me.StopMove then me:StopMove() end
+        local qd = _G.QiJiHelperData
+        if qd and _G.Vector2Int then
+            qd.meCellPos = _G.Vector2Int(x, y)
+            if _G.Time and _G.Time.GetServerSecondTime and qd.SettingData and qd.SettingData.ReturnHome then
+                qd.nextReturnHomeTime = _G.Time.GetServerSecondTime() + (tonumber(qd.SettingData.ReturnHome.ReturnTime) or 0)
+            end
+        end
+    end)
+end
+
 _G.Mod_JiggleAfterTele = function(x, y)
     if not x or not y then return end
+    _G.Mod_SetHookAnchor(x, y)
     _G.Mod_StartTrackedTimer("TrainJiggle", 0.5, 1, function()
         pcall(function()
             local me = _G.RoleManager and _G.RoleManager.me
@@ -187,6 +204,9 @@ _G.Mod_JiggleAfterTele = function(x, y)
             local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
             if math.max(math.abs(mx - x), math.abs(my - y)) > 3 then return end -- chưa tới nơi / đã bị kéo đi chỗ khác
             me:MoveTo({ x = x + 1, y = y }, 0)
+            if _G.QiJiHelperData and _G.Vector2Int then
+                _G.QiJiHelperData.meCellPos = _G.Vector2Int(x + 1, y)
+            end
         end)
     end)
 end
