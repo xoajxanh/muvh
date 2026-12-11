@@ -17409,10 +17409,10 @@ local function CreateModUI()
                 -- Mô tả: Phân nhóm trực quan thành 5 khối: PHONG MA THÁP, KUNDUN, HỖ TRỢ PVP,
                 --        HỖ TRỢ CHUNG và TRIỆU HỒI SƯ (SUM) kèm đường kẻ phân cách mờ.
                 -- =========================================================================
-                local function CreateSectionHeader(titleText)
+                local function CreateSectionHeader(titleText, forceCol)
                     if curCol > 0 then colY[curCol] = curY end
                     groupCount = groupCount + 1
-                    curCol = ((groupCount - 1) % 3) + 1
+                    curCol = forceCol or (((groupCount - 1) % 3) + 1)
                     btnX = colX[curCol]
                     curY = colY[curCol]
                     local hGo = GameObject("SectionHeader_" .. tostring(titleText))
@@ -17454,7 +17454,7 @@ local function CreateModUI()
                 -- KHỐI 1: PHONG MA THÁP (Chỉ hiển thị khi có lệnh bí mật /autothap)
                 -- =========================================================================
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autothap") then
-                    CreateSectionHeader("PHONG MA THÁP")
+                    CreateSectionHeader("PHONG MA THÁP", 2)
 
                     CreateToggle("AUTO THÁP", "Mod_AutoChallengeTower_Enabled", btnX, curY, btnW, nil, contentGo, 35)
                     curY = curY - 45
@@ -17636,12 +17636,11 @@ local function CreateModUI()
                 -- =========================================================================
                 -- KHỐI 2: KUNDUN
                 -- =========================================================================
-                CreateSectionHeader("KUNDUN")
+                CreateSectionHeader("KUNDUN", 1)
 
-                CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, btnW, nil, contentGo, 35)
-                curY = curY - 45
-
-                CreateToggle("HIỆN MÁU KUNDUN", "Mod_ShowKundunHP", btnX, curY, btnW, nil, contentGo, 35)
+                local kunHalfW = math.floor((btnW - 6) / 2)
+                CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, kunHalfW, nil, contentGo, 35, 11)
+                CreateToggle("HIỆN MÁU KUNDUN", "Mod_ShowKundunHP", btnX + kunHalfW + 6, curY, kunHalfW, nil, contentGo, 35, 11)
                 curY = curY - 45
 
                 -- =========================================================================
@@ -17662,24 +17661,7 @@ local function CreateModUI()
                 -- =========================================================================
                 -- HỖ TRỢ SUM: AUTO CỔNG TRẬN ĐỊA (nhân vật là Sum)
                 -- =========================================================================
-                local isSumChar = _G.Mod_IsSummonerCareer and _G.Mod_IsSummonerCareer()
-                if isSumChar then
-                    CreateSectionHeader("HỖ TRỢ SUM")
-                    if _G.Mod_AutoCongTranDia == nil then
-                        _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
-                    end
-                    if _G.Mod_AutoRemoveBitMat == nil then
-                        _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
-                    end
-                    local halfW = math.floor((btnW - 6) / 2)
-                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 35, 11)
-                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 35, 11)
-                    curY = curY - 45
-                    curY = curY - 5
-                    CreateSectionSeparator()
-                end
-
-                CreateSectionHeader("HỖ TRỢ PVP")
+                CreateSectionHeader("HỖ TRỢ PVP", 3)
 
                 -- Nút AUTO AOE (Chỉ hiển thị khi có lệnh bí mật /autoaoe)
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autoaoe") then
@@ -18317,19 +18299,18 @@ local function CreateModUI()
                 -- =========================================================================
                 -- [MOD FEATURE]: AUTO PHÓ BẢN (HUYẾT LÂU & QUẢNG TRƯỜNG QUỶ) - GIAO DIỆN
                 -- =========================================================================
-                CreateSectionHeader("AUTO PHÓ BẢN")
+                CreateSectionHeader("AUTO PHÓ BẢN", 1)
 
                 -- 1. NÚT AUTO HUYẾT LÂU
-                CreateToggle("AUTO HUYẾT LÂU", "Mod_AutoBloodCastle_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                curY = curY - 40
+                CreateToggle("AUTO HL", "Mod_AutoBloodCastle_Enabled", btnX, curY, 70, nil, contentGo, 30, 12)
 
                 -- 2. HÀNG LẤY VỊ TRÍ & TỌA ĐỘ FARM HUYẾT LÂU
                 local getBcPosBtnGo = GameObject("GetBCPosBtn")
                 getBcPosBtnGo.transform:SetParent(contentGo.transform, false)
                 local getBcPosBtnRt = getBcPosBtnGo:AddComponent(typeof(RectTransform))
                 getBcPosBtnRt.anchorMin, getBcPosBtnRt.anchorMax, getBcPosBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                getBcPosBtnRt.anchoredPosition = Vector2(btnX, curY)
-                getBcPosBtnRt.sizeDelta = Vector2(120, 30)
+                getBcPosBtnRt.anchoredPosition = Vector2(btnX + 74, curY)
+                getBcPosBtnRt.sizeDelta = Vector2(80, 30)
 
                 local getBcPosBg = GameObject("Bg")
                 getBcPosBg.transform:SetParent(getBcPosBtnGo.transform, false)
@@ -18348,7 +18329,7 @@ local function CreateModUI()
                 getBcPosTxt.raycastTarget = false
                 getBcPosTxt.text = "LẤY VỊ TRÍ"
                 getBcPosTxt.color = Color.white
-                getBcPosTxt.fontSize = 13
+                getBcPosTxt.fontSize = 12
                 getBcPosTxt.alignment = TextAnchor.MiddleCenter
                 if defaultFont then getBcPosTxt.font = defaultFont end
 
@@ -18357,8 +18338,8 @@ local function CreateModUI()
                 bcTgtGo.transform:SetParent(contentGo.transform, false)
                 local bcRt = bcTgtGo:AddComponent(typeof(RectTransform))
                 bcRt.anchorMin, bcRt.anchorMax, bcRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                bcRt.anchoredPosition = Vector2(btnX + 125, curY)
-                bcRt.sizeDelta = Vector2(135, 30)
+                bcRt.anchoredPosition = Vector2(btnX + 158, curY)
+                bcRt.sizeDelta = Vector2(102, 30)
 
                 local bcBg = GameObject("Bg")
                 bcBg.transform:SetParent(bcTgtGo.transform, false)
@@ -18439,16 +18420,15 @@ local function CreateModUI()
                 curY = curY - 38
 
                 -- 3. NÚT AUTO QUẢNG TRƯỜNG QUỶ
-                CreateToggle("AUTO QUẢNG TRƯỜNG QUỶ", "Mod_AutoDemonPlaza_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                curY = curY - 40
+                CreateToggle("AUTO QTQ", "Mod_AutoDemonPlaza_Enabled", btnX, curY, 70, nil, contentGo, 30, 12)
 
                 -- 4. HÀNG LẤY VỊ TRÍ & TỌA ĐỘ FARM QUẢNG TRƯỜNG QUỶ
                 local getDsPosBtnGo = GameObject("GetDSPosBtn")
                 getDsPosBtnGo.transform:SetParent(contentGo.transform, false)
                 local getDsPosBtnRt = getDsPosBtnGo:AddComponent(typeof(RectTransform))
                 getDsPosBtnRt.anchorMin, getDsPosBtnRt.anchorMax, getDsPosBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                getDsPosBtnRt.anchoredPosition = Vector2(btnX, curY)
-                getDsPosBtnRt.sizeDelta = Vector2(120, 30)
+                getDsPosBtnRt.anchoredPosition = Vector2(btnX + 74, curY)
+                getDsPosBtnRt.sizeDelta = Vector2(80, 30)
 
                 local getDsPosBg = GameObject("Bg")
                 getDsPosBg.transform:SetParent(getDsPosBtnGo.transform, false)
@@ -18467,7 +18447,7 @@ local function CreateModUI()
                 getDsPosTxt.raycastTarget = false
                 getDsPosTxt.text = "LẤY VỊ TRÍ"
                 getDsPosTxt.color = Color.white
-                getDsPosTxt.fontSize = 13
+                getDsPosTxt.fontSize = 12
                 getDsPosTxt.alignment = TextAnchor.MiddleCenter
                 if defaultFont then getDsPosTxt.font = defaultFont end
 
@@ -18476,8 +18456,8 @@ local function CreateModUI()
                 dsTgtGo.transform:SetParent(contentGo.transform, false)
                 local dsRt = dsTgtGo:AddComponent(typeof(RectTransform))
                 dsRt.anchorMin, dsRt.anchorMax, dsRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                dsRt.anchoredPosition = Vector2(btnX + 125, curY)
-                dsRt.sizeDelta = Vector2(135, 30)
+                dsRt.anchoredPosition = Vector2(btnX + 158, curY)
+                dsRt.sizeDelta = Vector2(102, 30)
 
                 local dsBg = GameObject("Bg")
                 dsBg.transform:SetParent(dsTgtGo.transform, false)
@@ -18561,10 +18541,28 @@ local function CreateModUI()
                 curY = curY - 5
                 CreateSectionSeparator()
 
+                -- HỖ TRỢ SUM: nằm dưới AUTO PHÓ BẢN (nhân vật là Sum)
+                local isSumChar = _G.Mod_IsSummonerCareer and _G.Mod_IsSummonerCareer()
+                if isSumChar then
+                    CreateSectionHeader("HỖ TRỢ SUM", 1)
+                    if _G.Mod_AutoCongTranDia == nil then
+                        _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
+                    end
+                    if _G.Mod_AutoRemoveBitMat == nil then
+                        _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
+                    end
+                    local halfW = math.floor((btnW - 6) / 2)
+                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 35, 11)
+                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 35, 11)
+                    curY = curY - 45
+                    curY = curY - 5
+                    CreateSectionSeparator()
+                end
+
                 -- =========================================================================
                 -- KHỐI: HỖ TRỢ CHUNG
                 -- =========================================================================
-                CreateSectionHeader("HỖ TRỢ CHUNG")
+                CreateSectionHeader("HỖ TRỢ CHUNG", 2)
 
 
                 CreateToggle("MỞ RƯƠNG VÀNG", "Mod_AutoOpenGoldenChest_Enabled", btnX, curY, btnW, nil, contentGo, 35)
@@ -18696,7 +18694,7 @@ local function CreateModUI()
                     local presetB = isMultiUI and "MODE2" or "PVE"
                     curY = curY - 5
                     CreateSectionSeparator()
-                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)")
+                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", 2)
                     curY = curY - 5
                     local halfW = math.floor((btnW - 8) / 2)
 
@@ -18772,7 +18770,7 @@ local function CreateModUI()
                 -- =========================================================================
                 curY = curY - 5
                 CreateSectionSeparator()
-                CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN")
+                CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN", 3)
                 curY = curY - 5
                 _G.Mod_CombatPresetBtnTxt = {}
                 _G.Mod_CombatPresetBtnImg = _G.Mod_CombatPresetBtnImg or {}
