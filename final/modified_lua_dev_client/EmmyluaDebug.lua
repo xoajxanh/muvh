@@ -6480,41 +6480,26 @@ local function CreateModUI()
                         if not me or me.isDead then return end
                         -- Đang đánh (có mục tiêu quái/boss còn sống) -> tuyệt đối không xoay bãi
                         local curTarget = me.TargetAvatar
-                        if curTarget and not curTarget.isDead then _G.Mod_TrainEmptyScans = 0; _G.Mod_TrainSweepPhase = nil return end
+                        if curTarget and not curTarget.isDead then _G.Mod_TrainEmptyScans = 0 return end
 
                         local _, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
                         if #trainSpots < 2 then return end
                         local atSpot, idx = _G.Mod_IsAtTrainSpot(2.0)
-                        if not atSpot then _G.Mod_TrainSweepPhase = nil return end
+                        if not atSpot then return end
 
-                        -- Quét 8 ô; phải liên tục KHÔNG thấy quái 3 lần quét (0.3s) mới bắt đầu hút đồ, tránh bỏ đi khi quái chỉ vừa khuất tầm
-                        if Mod_HasMonsterAroundMe(8) then _G.Mod_TrainEmptyScans = 0; _G.Mod_TrainSweepPhase = nil return end
+                        -- Quét 8 ô. Mỗi lần quét thấy KHÔNG còn quái: hút đồ dưới đất ngay (không chờ).
+                        -- Đủ 3 lần quét liên tiếp (0.3s) -> thu hồi đồ rác trong túi (như mở rương vàng) rồi tele sang bãi kế.
+                        if Mod_HasMonsterAroundMe(8) then _G.Mod_TrainEmptyScans = 0 return end
                         _G.Mod_TrainEmptyScans = (_G.Mod_TrainEmptyScans or 0) + 1
+                        if _G.Mod_SweepGroundItems then
+                            pcall(_G.Mod_SweepGroundItems, { allowMove = false })
+                        end
                         if _G.Mod_TrainEmptyScans < 3 then return end
 
                         local now = CS.UnityEngine.Time.realtimeSinceStartup
-
-                        -- Phase hút đồ: sweep 1 lần, chờ 1s cho server xử lý pickup, rồi mới tele
-                        if not _G.Mod_TrainSweepPhase then
-                            local res0 = _G.Mod_SweepGroundItems and _G.Mod_SweepGroundItems({ allowMove = false })
-                            -- Không có đồ trên đất -> tele ngay, không chờ 1s vô ích
-                            if res0 and not res0.isClean then
-                                _G.Mod_TrainSweepPhase = "SWEEP"
-                                _G.Mod_TrainSweepTime = now
-                                return
-                            end
-                        end
-                        if _G.Mod_TrainSweepPhase == "SWEEP" then
-                            if now - (_G.Mod_TrainSweepTime or 0) < 1.0 then return end
-                            if _G.Mod_SweepGroundItems then
-                                local res = _G.Mod_SweepGroundItems({ allowMove = false })
-                                if res and not res.isClean and now - (_G.Mod_TrainSweepTime or 0) < 3.0 then return end
-                            end
-                            _G.Mod_TrainSweepPhase = nil
-                        end
-
                         if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
                         _G.Mod_LastTrainRotateTime = now
+                        if _G.Mod_PerformBagRecycle then pcall(_G.Mod_PerformBagRecycle) end
                         _G.Mod_TrainEmptyScans = 0
 
                         local nxt = trainSpots[(idx % #trainSpots) + 1]
