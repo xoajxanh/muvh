@@ -160,7 +160,7 @@ end
 
 -- [MOD FEATURE]: Phân tích tọa độ train, hỗ trợ nhiều điểm: "79#14;34#45" hoặc "mapId;79#14;34#45".
 -- Trả về mapId (hoặc nil) và danh sách điểm {x, y}. Điểm đầu tiên là điểm chính.
-_G.MOD_TRAIN_TOL = 3.5 -- Đứng cách điểm train <= 3.5 ô vẫn coi là đang ở bãi (không kéo về khi đang đuổi quái)
+_G.MOD_TRAIN_TOL = 5 -- Đứng cách điểm train <= 5 ô vẫn coi là đang ở bãi (không kéo về khi đang đuổi quái)
 _G.Mod_ParseTrainSpots = function(str)
     local mapId, spots = nil, {}
     if type(str) ~= "string" then return nil, spots end
@@ -14756,13 +14756,13 @@ local function CreateModUI()
             local titleRt = titleGo:AddComponent(typeof(RectTransform))
             titleRt.anchorMin, titleRt.anchorMax, titleRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             titleRt.anchoredPosition = Vector2(10, -65)
-            titleRt.sizeDelta = Vector2(700, 25)
+            titleRt.sizeDelta = Vector2(400, 25)
             local titleTxt = titleGo:AddComponent(typeof(Text))
             titleTxt.raycastTarget = false
             titleTxt.text = "[ CHỨC NĂNG KUNDUN ]"
             titleTxt.color = Color(1, 0.8, 0, 1)
             titleTxt.fontSize = 17
-            titleTxt.alignment = TextAnchor.MiddleCenter
+            titleTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then titleTxt.font = defaultFont end
 
             local titleLineGo = GameObject("AutoLootTitleLine")
@@ -15420,6 +15420,9 @@ local function CreateModUI()
                     if _G.Mod_StopKundunNotifyLoop then pcall(_G.Mod_StopKundunNotifyLoop) end
                 end
             end)
+
+            -- HIỆN MÁU KUNDUN: nút dài, đứng dưới THÔNG BÁO XUẤT HIỆN (cột trái)
+            CreateToggle("HIỆN MÁU KUNDUN", "Mod_ShowKundunHP", 10, -178, 340, nil, nil, 30)
 
             -- Helper tạo nút chọn Tier Kundun Notify
             local function CreateKundunTierToggle(label, varName, xPos, yPos, w, h)
@@ -17373,7 +17376,7 @@ local function CreateModUI()
             table.insert(_G.NangCaoUIList, vLineGo)
             local vLineRt = vLineGo:AddComponent(typeof(RectTransform))
             vLineRt.anchorMin, vLineRt.anchorMax, vLineRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            vLineRt.anchoredPosition = Vector2(10, -190)
+            vLineRt.anchoredPosition = Vector2(10, -218)
             vLineRt.sizeDelta = Vector2(700, 2)
             local vLineImg = vLineGo:AddComponent(typeof(Image))
             vLineImg.color = Color(0.4, 0.4, 0.4, 0.6)
@@ -17384,14 +17387,14 @@ local function CreateModUI()
             table.insert(_G.NangCaoUIList, ChucNangTitle)
             local titleRt = ChucNangTitle:AddComponent(typeof(RectTransform))
             titleRt.anchorMin, titleRt.anchorMax, titleRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            titleRt.anchoredPosition = Vector2(10, -197)
-            titleRt.sizeDelta = Vector2(700, 25)
+            titleRt.anchoredPosition = Vector2(10, -225)
+            titleRt.sizeDelta = Vector2(400, 25)
             local ChucNangTitleTxt = ChucNangTitle:AddComponent(typeof(Text))
             ChucNangTitleTxt.raycastTarget = false
             ChucNangTitleTxt.text = "[ CHỨC NĂNG HỖ TRỢ ]"
             ChucNangTitleTxt.color = Color(1, 0.8, 0, 1)
             ChucNangTitleTxt.fontSize = 17
-            ChucNangTitleTxt.alignment = TextAnchor.MiddleCenter
+            ChucNangTitleTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then ChucNangTitleTxt.font = defaultFont end
 
             -- 3. KHUNG CUỘN SCROLLVIEW CHO CHỨC NĂNG HỖ TRỢ (X = 430, Width = 285, Height = 465, Y = -95)
@@ -17401,8 +17404,8 @@ local function CreateModUI()
 
             local scrollRt = scrollGo:AddComponent(typeof(RectTransform))
             scrollRt.anchorMin, scrollRt.anchorMax, scrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            scrollRt.anchoredPosition = Vector2(10, -228)
-            scrollRt.sizeDelta = Vector2(700, 305)
+            scrollRt.anchoredPosition = Vector2(10, -256)
+            scrollRt.sizeDelta = Vector2(700, 318)
 
             local scrollImg = scrollGo:AddComponent(typeof(Image))
             scrollImg.color = Color(0, 0, 0, 0.01)
@@ -17689,11 +17692,6 @@ local function CreateModUI()
                 -- KHỐI 2: KUNDUN
                 -- =========================================================================
                 CreateSectionHeader("KUNDUN", 1)
-
-                local kunHalfW = math.floor((btnW - 6) / 2)
-                CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, kunHalfW, nil, contentGo, 35, 11)
-                CreateToggle("HIỆN MÁU KUNDUN", "Mod_ShowKundunHP", btnX + kunHalfW + 6, curY, kunHalfW, nil, contentGo, 35, 11)
-                curY = curY - 45
 
                 -- =========================================================================
                 -- [MOD FEATURE]: ẨN NÚT AUTO HUNT THEO SECRET COMMAND (/autohunt)
@@ -18614,16 +18612,15 @@ local function CreateModUI()
                 -- =========================================================================
                 -- KHỐI: HỖ TRỢ CHUNG
                 -- =========================================================================
-                CreateSectionHeader("HỖ TRỢ CHUNG", 2)
+                CreateSectionHeader("HỖ TRỢ CƠ BẢN", 2)
 
-
-                CreateToggle("MỞ RƯƠNG VÀNG", "Mod_AutoOpenGoldenChest_Enabled", btnX, curY, btnW, nil, contentGo, 35)
+                local basicHalfW = math.floor((btnW - 6) / 2)
+                CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, basicHalfW, nil, contentGo, 35, 11)
+                CreateToggle("MỞ RƯƠNG VÀNG", "Mod_AutoOpenGoldenChest_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, 35, 11)
                 curY = curY - 45
 
-                CreateToggle("TÌM HỎA LONG", "Mod_FindHoaLong_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                curY = curY - 45
-
-                CreateToggle("AUTO KIM PHIẾU", "Mod_AutoKimPhieu_Enabled", btnX, curY, btnW, nil, contentGo, 35)
+                CreateToggle("TÌM HỎA LONG", "Mod_FindHoaLong_Enabled", btnX, curY, basicHalfW, nil, contentGo, 35, 11)
+                CreateToggle("AUTO KIM PHIẾU", "Mod_AutoKimPhieu_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, 35, 11)
                 curY = curY - 45
 
                 -- =========================================================================
@@ -18922,7 +18919,7 @@ local function CreateModUI()
 
             local secretInputRt = secretInputGo:AddComponent(typeof(RectTransform))
             secretInputRt.anchorMin, secretInputRt.anchorMax, secretInputRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            secretInputRt.anchoredPosition = Vector2(430, -543)
+            secretInputRt.anchoredPosition = Vector2(430, -62)
             secretInputRt.sizeDelta = Vector2(210, 32)
 
             local sBg = GameObject("Bg")
@@ -18972,7 +18969,7 @@ local function CreateModUI()
 
             local loadBtnRt = loadBtnGo:AddComponent(typeof(RectTransform))
             loadBtnRt.anchorMin, loadBtnRt.anchorMax, loadBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            loadBtnRt.anchoredPosition = Vector2(645, -543)
+            loadBtnRt.anchoredPosition = Vector2(645, -62)
             loadBtnRt.sizeDelta = Vector2(70, 32)
 
             local loadBtnImg = loadBtnGo:AddComponent(typeof(Image))
