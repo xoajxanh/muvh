@@ -193,8 +193,12 @@ _G.Mod_SetHookAnchor = function(x, y)
     end)
 end
 
-_G.Mod_JiggleAfterTele = function(x, y)
+_G.Mod_JiggleAfterTele = function(x, y, force)
     if not x or not y then return end
+    -- Chốt chặn: ngoài lần xoay bãi (force), không nhích quá 1 lần / 6s dù hàm quay về bãi bị gọi lặp
+    local nowJ = CS.UnityEngine.Time.realtimeSinceStartup
+    if not force and (nowJ - (_G.Mod_LastJiggleTime or -100)) < 6.0 then return end
+    _G.Mod_LastJiggleTime = nowJ
     _G.Mod_SetHookAnchor(x, y)
     _G.Mod_StartTrackedTimer("TrainJiggle", 0.5, 1, function()
         pcall(function()
@@ -6512,7 +6516,7 @@ local function CreateModUI()
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
                                 mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
-                            _G.Mod_JiggleAfterTele(nxt.x, nxt.y)
+                            _G.Mod_JiggleAfterTele(nxt.x, nxt.y, true)
                         end
                     end)
                 end)
