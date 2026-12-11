@@ -6580,10 +6580,6 @@ local function CreateModUI()
 
                 if currentMapId ~= 240001 then
                     _G.Mod_MapAn_Recorded = false
-                    _G.Mod_MapAn_SkillsApplied = false
-                    if _G.Mod_RestoreMapAnSkills then
-                        _G.Mod_RestoreMapAnSkills()
-                    end
                 end
 
                 -- PRIORITY 0: BOSS ẨN
@@ -6704,13 +6700,6 @@ local function CreateModUI()
                                     _G.BagInfoController.UseItemReq(1, cardItem.id, nil, cardItem.itemId)
                                 end
                             end)
-                        end
-                    end
-
-                    if not _G.Mod_MapAn_SkillsApplied then
-                        _G.Mod_MapAn_SkillsApplied = true
-                        if _G.Mod_ApplyMapAnSkills then
-                            _G.Mod_ApplyMapAnSkills()
                         end
                     end
 
@@ -16036,49 +16025,11 @@ local function CreateModUI()
             lootMinusBtn.onClick:AddListener(function() SetLootWait((_G.Mod_AutoBoss_LootWait or 5) - 1) end)
             lootPlusBtn.onClick:AddListener(function() SetLootWait((_G.Mod_AutoBoss_LootWait or 5) + 1) end)
 
-            -- CỘT TRÁI - HÀNG 5: NÚT NHỚ SKILL MAP ẨN (y = -138)
-            local saveSkillBtnGo = GameObject("SaveMapAnSkillBtn")
-            saveSkillBtnGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.AutoBossUIList, saveSkillBtnGo)
-            local ssRt = saveSkillBtnGo:AddComponent(typeof(RectTransform))
-            ssRt.anchorMin, ssRt.anchorMax, ssRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            saveSkillBtnGo.transform:SetParent(headerContentGo.transform, false)
-            ssRt.anchoredPosition = Vector2(0, -138)
-            ssRt.sizeDelta = Vector2(200, 30)
-
-            local ssBg = GameObject("Bg")
-            ssBg.transform:SetParent(saveSkillBtnGo.transform, false)
-            local ssBgRt = ssBg:AddComponent(typeof(RectTransform))
-            ssBgRt.anchorMin, ssBgRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
-            ssBgRt.sizeDelta = Vector2(0, 0)
-            local ssBgImg = ssBg:AddComponent(typeof(Image))
-            ssBgImg.color = Color(0.18, 0.48, 0.42, 1)
-
-            local ssTxtGo = GameObject("Text")
-            ssTxtGo.transform:SetParent(saveSkillBtnGo.transform, false)
-            local ssTxtRt = ssTxtGo:AddComponent(typeof(RectTransform))
-            ssTxtRt.anchorMin, ssTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
-            ssTxtRt.sizeDelta = Vector2(0, 0)
-            local ssTxt = ssTxtGo:AddComponent(typeof(Text))
-            ssTxt.raycastTarget = false
-            ssTxt.text = "NHỚ SKILL MAP ẨN"
-            ssTxt.color = Color.white
-            ssTxt.fontSize = 14
-            ssTxt.alignment = TextAnchor.MiddleCenter
-            if defaultFont then ssTxt.font = defaultFont end
-
-            local ssBtn = saveSkillBtnGo:AddComponent(typeof(Button))
-            ssBtn.onClick:AddListener(function()
-                if _G.Mod_SaveMapAnSkills then _G.Mod_SaveMapAnSkills() end
-                if _G.Mod_SaveCombatPreset then _G.Mod_SaveCombatPreset("MAP_AN") end
-            end)
-
             -- =========================================================================
-            -- [MOD FEATURE]: NÚT "DÙNG THẺ EXP KHI VÀO ẨN" (CỘT TRÁI - HÀNG 6, y = -172)
+            -- [MOD FEATURE]: NÚT "DÙNG THẺ EXP KHI VÀO ẨN" (CỘT TRÁI - HÀNG 5, y = -138)
             -- Mô tả: Mặc định TẮT, lưu PlayerPrefs "Mod_MapAn_UseExpCard".
-            --        Content header nới chiều cao 172 -> 206 (ScrollView tự cuộn).
             -- =========================================================================
-            hcRt.sizeDelta = Vector2(0, 206)
+            hcRt.sizeDelta = Vector2(0, 172)
 
             local mapAnExpGo = GameObject("MapAnUseExpCardToggle")
             mapAnExpGo.transform:SetParent(panelGo.transform, false)
@@ -16086,7 +16037,7 @@ local function CreateModUI()
             local meRt = mapAnExpGo:AddComponent(typeof(RectTransform))
             meRt.anchorMin, meRt.anchorMax, meRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             mapAnExpGo.transform:SetParent(headerContentGo.transform, false)
-            meRt.anchoredPosition = Vector2(0, -172)
+            meRt.anchoredPosition = Vector2(0, -138)
             meRt.sizeDelta = Vector2(200, 30)
 
             local meBg = GameObject("Bg")
