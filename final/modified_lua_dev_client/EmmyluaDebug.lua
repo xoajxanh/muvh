@@ -574,6 +574,14 @@ _G.Mod_SaveCombatPreset = function(kind)
     end)
     _G.Mod_CombatPresetCache[key] = nil
     _G.Mod_RefreshCombatPresetBtn(kind)
+    pcall(function()
+        local srcByKind = { MAP_AN = "MAP_AN_SOURCE", DUNGEON = "DUNGEON_HL_QTQ", PK = "AUTO_PK", BOSS = "DEFAULT_BOSS" }
+        local src = srcByKind[kind]
+        if src and _G.Mod_CombatOverrideMap and _G.Mod_CombatOverrideMap[src] then
+            _G.Mod_AcquireCombatPreset(src, kind, true)
+        end
+        if kind == "BOSS" and _G.Mod_ResolveContextPreset then _G.Mod_ResolveContextPreset() end
+    end)
     if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
         local mode = Mod_GetCurrentCombatMode()
         _G.FloatingWordUtility.QuickMsg(string.format("Đã lưu bộ cài đặt %s [%s]: Tốc %.1f | Tầm %.1fx | Phát hiện %d | %d skill",
@@ -753,14 +761,14 @@ end
 
 -- [MOD FEATURE]: Áp dụng BỘ CÀI ĐẶT đã ghi nhớ của chức năng (PK / BOSS / DUNGEON).
 -- Chưa ghi nhớ -> không đổi gì (giữ nguyên thông số hiện tại của Mod), trả về false.
-_G.Mod_AcquireCombatPreset = function(sourceName, kind)
+_G.Mod_AcquireCombatPreset = function(sourceName, kind, silent)
     local p = _G.Mod_GetCombatPreset and _G.Mod_GetCombatPreset(kind)
     if not p then return false end
     _G.Mod_AcquireCombatOverride(sourceName, {
         speed = p.speed, rangeMult = p.rangeMult, detectRange = p.detect, skills = p.skills
     })
     _G.Mod_PresetAppliedFlag = true
-    if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+    if not silent and _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
         local mode = Mod_GetCurrentCombatMode()
         _G.FloatingWordUtility.QuickMsg(string.format("Đã áp dụng bộ cài đặt %s [%s]", tostring((_G.MOD_PRESET_KINDS and _G.MOD_PRESET_KINDS[kind]) or kind), mode))
     end
@@ -1307,22 +1315,42 @@ local function CreateModUI()
         _G.Mod_StartAutoCongTranDiaLoop()
 
         -- [MOD FEATURE]: TU DONG AP DUNG PRESET THEO NGU CANH (MAP AN > HL/QTQ > PK > BOSS)
+        -- Quyết định bộ preset theo ngữ cảnh. Các nguồn xếp tầng (sau đè trước) trong Mod_RecomputeClientCombatOverrides:
+        --   DEFAULT_BOSS (nền) < AUTO_PK < DUNGEON_HL_QTQ < MAP_AN_SOURCE
+        -- nên gỡ một tầng thì tự rơi về tầng thấp hơn: rời Map Ẩn -> HL/QTQ (nếu đang trong) -> PK (nếu on) -> Boss.
+        _G.Mod_ResolveContextPreset = function()
+            if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
+            local m = _G.Mod_CombatOverrideMap or {}
+            -- Đồng bộ PK / HL-QTQ theo trạng thái thật (cùng logic watchdog)
+            if _G.Mod_CheckCombatSnapshotWatchdog then _G.Mod_CheckCombatSnapshotWatchdog() end
+            -- Map Ẩn
+            local mapId = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
+            local inMapAn = (mapId == 240001)
+            if inMapAn and not m["MAP_AN_SOURCE"] then
+                _G.Mod_AcquireCombatPreset("MAP_AN_SOURCE", "MAP_AN")
+            elseif not inMapAn and m["MAP_AN_SOURCE"] then
+                _G.Mod_ReleaseCombatOverride("MAP_AN_SOURCE")
+            end
+            -- Nền mặc định: preset Boss (chưa lưu thì không đổi gì)
+            if not m["DEFAULT_BOSS"] then
+                _G.Mod_AcquireCombatPreset("DEFAULT_BOSS", "BOSS", true)
+            end
+        end
+
         _G.Mod_StartContextPresetLoop = function()
-            _G.Mod_StartTrackedTimer("ContextPreset", 2.0, -1, function()
+            _G.Mod_LastContextSig = nil
+            _G.Mod_StartTrackedTimer("ContextPreset", 1.0, -1, function()
                 pcall(function()
-                    if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
+                    if not (_G.Mod_IsActive and _G.Mod_IsActive()) then
+                        _G.Mod_LastContextSig = nil
+                        return
+                    end
                     local mapId = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
-                    local inMapAn = (mapId == 240001)
-                    local hasMapAnSrc = _G.Mod_CombatOverrideMap and _G.Mod_CombatOverrideMap["MAP_AN_SOURCE"] ~= nil
-                    if inMapAn and not hasMapAnSrc then
-                        if _G.Mod_AcquireCombatPreset then _G.Mod_AcquireCombatPreset("MAP_AN_SOURCE", "MAP_AN") end
-                    elseif not inMapAn and hasMapAnSrc then
-                        if _G.Mod_ReleaseCombatOverride then _G.Mod_ReleaseCombatOverride("MAP_AN_SOURCE") end
-                        -- Release đã tự khôi phục HL/QTQ hoặc PK (nếu đang bật). Không có gì -> mặc định Boss.
-                        local m = _G.Mod_CombatOverrideMap or {}
-                        if not (m["DUNGEON_HL_QTQ"] or m["AUTO_PK"] or m["AUTO_BOSS"] or m["DEFAULT_BOSS"]) then
-                            if _G.Mod_AcquireCombatPreset then _G.Mod_AcquireCombatPreset("DEFAULT_BOSS", "BOSS") end
-                        end
+                    local sig = tostring(mapId) .. "|" .. tostring(_G.Mod_AutoPK_Enabled) .. "|" .. tostring(_G.Mod_DungeonSettingsApplied)
+                        .. "|" .. tostring(_G.Mod_MultiMode_Current)
+                    if sig ~= _G.Mod_LastContextSig then
+                        _G.Mod_LastContextSig = sig
+                        _G.Mod_ResolveContextPreset()
                     end
                 end)
             end)
@@ -18844,6 +18872,7 @@ local function CreateModUI()
                                 _G.Mod_CombatPresetCache[key] = nil
                             end
                             CS.UnityEngine.PlayerPrefs.Save()
+                            if _G.Mod_ReleaseCombatOverride then _G.Mod_ReleaseCombatOverride("DEFAULT_BOSS") end
                             if _G.Mod_RefreshAllCombatPresetBtns then _G.Mod_RefreshAllCombatPresetBtns() end
                             if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
                                 _G.FloatingWordUtility.QuickMsg("Đã xóa tất cả preset của " .. mode)
