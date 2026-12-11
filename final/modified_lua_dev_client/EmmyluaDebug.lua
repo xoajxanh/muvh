@@ -486,7 +486,7 @@ _G.Mod_ApplyAutoSkillStates = function(map)
     return toggled
 end
 
-_G.MOD_PRESET_KINDS = { PK = "PK", BOSS = "Boss", DUNGEON = "HL/QTQ", MAP_AN = "Map An" }
+_G.MOD_PRESET_KINDS = { PK = "PK", BOSS = "Boss", DUNGEON = "HL/QTQ", MAP_AN = "Map Ẩn" }
 _G.Mod_CombatPresetCache = _G.Mod_CombatPresetCache or {}
 
 local function Mod_GetCurrentCombatMode()
@@ -532,10 +532,7 @@ _G.Mod_GetCombatPreset = function(kind)
 end
 
 _G.Mod_CombatPresetLabel = function(kind)
-    local short = (kind == "PK" and "PK") or (kind == "BOSS" and "Boss") or "HL/QTQ"
-    local mode = Mod_GetCurrentCombatMode()
-    local mTag = (mode == "MODE2") and "M2" or "M1"
-    return short
+    return _G.MOD_PRESET_KINDS[kind] or kind
 end
 
 _G.Mod_CombatPresetBtnImg = {}
@@ -560,7 +557,7 @@ _G.Mod_RefreshCombatPresetBtn = function(kind)
 end
 
 _G.Mod_RefreshAllCombatPresetBtns = function()
-    for _, k in ipairs({"PK", "BOSS", "DUNGEON"}) do
+    for _, k in ipairs({"MAP_AN", "DUNGEON", "PK", "BOSS"}) do
         _G.Mod_RefreshCombatPresetBtn(k)
     end
 end
@@ -711,8 +708,8 @@ local function Mod_RecomputeClientCombatOverrides()
     local effRangeMult = base.rangeMult
     local effDetect = base.detectRange
     local effSkills = base.skills
-    -- Thứ tự ưu tiên cố định (sau đè trước): BOSS < PK < HL/QTQ. Chỉ 1 chức năng bật -> áp dụng bộ của chức năng đó.
-    for _, src in ipairs({ "AUTO_BOSS", "AUTO_PICK", "AUTO_PK" }) do
+    -- Ưu tiên (sau đè trước): BOSS < PK < HL/QTQ < Map Ẩn. Chỉ 1 chức năng bật -> áp dụng bộ của chức năng đó.
+    for _, src in ipairs({ "DEFAULT_BOSS", "AUTO_BOSS", "AUTO_PICK", "AUTO_PK" }) do
         local ov = _G.Mod_CombatOverrideMap[src]
         if ov then
             if ov.speed ~= nil then effSpeed = ov.speed end
@@ -1321,13 +1318,10 @@ local function CreateModUI()
                         if _G.Mod_AcquireCombatPreset then _G.Mod_AcquireCombatPreset("MAP_AN_SOURCE", "MAP_AN") end
                     elseif not inMapAn and hasMapAnSrc then
                         if _G.Mod_ReleaseCombatOverride then _G.Mod_ReleaseCombatOverride("MAP_AN_SOURCE") end
-                        local inDungeon = _G.Mod_CombatOverrideMap and _G.Mod_CombatOverrideMap["DUNGEON_HL_QTQ"]
-                        if not inDungeon then
-                            if _G.Mod_AutoPK_Enabled then
-                                if _G.Mod_AcquireCombatPreset then _G.Mod_AcquireCombatPreset("AUTO_PK", "PK") end
-                            else
-                                if _G.Mod_AcquireCombatPreset then _G.Mod_AcquireCombatPreset("AUTO_BOSS", "BOSS") end
-                            end
+                        -- Release đã tự khôi phục HL/QTQ hoặc PK (nếu đang bật). Không có gì -> mặc định Boss.
+                        local m = _G.Mod_CombatOverrideMap or {}
+                        if not (m["DUNGEON_HL_QTQ"] or m["AUTO_PK"] or m["AUTO_BOSS"] or m["DEFAULT_BOSS"]) then
+                            if _G.Mod_AcquireCombatPreset then _G.Mod_AcquireCombatPreset("DEFAULT_BOSS", "BOSS") end
                         end
                     end
                 end)
@@ -2117,7 +2111,7 @@ local function CreateModUI()
             end)
             pcall(function()
                 if _G.Mod_CombatOverrideMap then
-                    local kindMap = { AUTO_PK = "PK", AUTO_BOSS = "BOSS", DUNGEON_HL_QTQ = "DUNGEON" }
+                    local kindMap = { AUTO_PK = "PK", AUTO_BOSS = "BOSS", DEFAULT_BOSS = "BOSS", DUNGEON_HL_QTQ = "DUNGEON", MAP_AN_SOURCE = "MAP_AN" }
                     local srcs = {}
                     for src, _ in pairs(_G.Mod_CombatOverrideMap) do
                         if kindMap[src] then srcs[#srcs + 1] = src end
@@ -18704,7 +18698,7 @@ local function CreateModUI()
                 do
                     local gap = 6
                     local presetW = math.floor((btnW - gap * 3) / 4)
-                    local presetKinds = { "PK", "BOSS", "DUNGEON", "MAP_AN" }
+                    local presetKinds = { "MAP_AN", "DUNGEON", "PK", "BOSS" }
                     local grayColor = Color(0.35, 0.35, 0.35, 1)
                     for i, kind in ipairs(presetKinds) do
                         local pGo = GameObject("SaveCombatPreset_" .. kind)
@@ -18762,7 +18756,7 @@ local function CreateModUI()
                     delBtn.onClick:AddListener(function()
                         pcall(function()
                             local mode = Mod_GetCurrentCombatMode()
-                            for _, k in ipairs({"PK", "BOSS", "DUNGEON"}) do
+                            for _, k in ipairs({"MAP_AN", "DUNGEON", "PK", "BOSS"}) do
                                 local key = Mod_CombatPresetPrefKey(k)
                                 CS.UnityEngine.PlayerPrefs.DeleteKey(key)
                                 _G.Mod_CombatPresetCache[key] = nil
