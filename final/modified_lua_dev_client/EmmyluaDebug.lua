@@ -211,6 +211,11 @@ _G.Mod_JiggleAfterTele = function(x, y, force, mapId)
             local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
             if math.max(math.abs(mx - x), math.abs(my - y)) > 2 then return end -- chưa đặt chân tới điểm farm
             st.done = true
+            -- Giả lập người chơi click đi 1 ô: hủy dữ liệu auto tìm đường + đường đang chạy, rồi ra lệnh đi tay
+            if _G.PathFinderManager and _G.PathFinderManager.ResetData then
+                pcall(_G.PathFinderManager.ResetData)
+            end
+            if me.StopMove then me:StopMove() end
             me:MoveTo({ x = x + 1, y = y }, 0)
         end)
     end)
