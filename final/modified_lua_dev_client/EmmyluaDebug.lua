@@ -6302,7 +6302,11 @@ local function CreateModUI()
                 end)
             end
 
-            local function Mod_PerformSmeltItems()
+            local function Mod_PerformSmeltItems(force)
+                -- Quét cả túi đồ + phân tích dòng Trác Việt rất nặng: tối đa 1 lần / 15s (nút bấm tay truyền force=true)
+                local nowS = CS.UnityEngine.Time.realtimeSinceStartup
+                if not force and (nowS - (_G.Mod_LastSmeltRunTime or -100)) < 15.0 then return end
+                _G.Mod_LastSmeltRunTime = nowS
                 pcall(function()
                     if _G.Mod_ExecuteAutoSmelt then
                         _G.Mod_ExecuteAutoSmelt()
@@ -6546,7 +6550,10 @@ local function CreateModUI()
                         local now = CS.UnityEngine.Time.realtimeSinceStartup
                         if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
                         _G.Mod_LastTrainRotateTime = now
-                        if _G.Mod_PerformBagRecycle then pcall(_G.Mod_PerformBagRecycle) end
+                        if _G.Mod_PerformBagRecycle and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
+                            _G.Mod_LastRotateRecycleTime = now
+                            pcall(_G.Mod_PerformBagRecycle)
+                        end
                         _G.Mod_TrainEmptyScans = 0
 
                         local nxt = trainSpots[(idx % #trainSpots) + 1]
@@ -16736,7 +16743,7 @@ local function CreateModUI()
             manualSmeltBtn.onClick:AddListener(function()
                 pcall(function()
                     if _G.Mod_PerformSmeltItems then
-                        _G.Mod_PerformSmeltItems()
+                        _G.Mod_PerformSmeltItems(true)
                     else
                         if _G.Mod_ExecuteAutoSmelt then _G.Mod_ExecuteAutoSmelt() end
                         if _G.Mod_PerformBagRecycle then _G.Mod_PerformBagRecycle() end
