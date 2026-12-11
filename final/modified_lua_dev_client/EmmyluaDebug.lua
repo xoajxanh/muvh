@@ -1015,10 +1015,6 @@ local function CreateModUI()
             _G.Mod_AutoRevive_KTD = CS.UnityEngine.PlayerPrefs.GetInt(
                 "Mod_AutoRevive_KTD", 0) == 1
         end
-        -- [MOD FEATURE]: BỎ TỰ ĐỘNG NHẶT KHI RỜI MAP KUNDUN (mặc định TẮT)
-        if _G.Mod_AutoPickOffOutsideKun == nil then
-            pcall(function() _G.Mod_AutoPickOffOutsideKun = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoPickOffOutsideKun", 0) == 1 end)
-        end
         if _G.Mod_ShowKundunHP == nil then
             pcall(function() _G.Mod_ShowKundunHP = CS.UnityEngine.PlayerPrefs.GetInt("Mod_ShowKundunHP", 0) == 1 end)
         end
@@ -10441,39 +10437,8 @@ local function CreateModUI()
                     --        hiển thị thông báo máu kèm LV (ví dụ: "Thánh cốt Kundun - LV3000 HP: 95.50%"),
                     --        lưu giữ thông tin Kundun gần nhất vào _G.Mod_NearestKundun.
                     -- =========================================================================
-                    -- =========================================================================
-                    -- [MOD FEATURE]: TỰ TẮT TỰ ĐỘNG NHẶT KHI RỜI MAP KUNDUN
-                    -- Mô tả: Map Kundun: 250001/250002 (Khu Xương Cốt), 270001/270002 (Hành Lang Pháp Trận),
-                    --        270003 (Vết Nứt Ma Uyên - Kundun Phụ Ma). Ra ngoài các map này (ổn định >= 1s)
-                    --        mà nút đang bật thì tắt TỰ ĐỘNG NHẶT để khỏi bị kẹt "không nhặt đồ".
-                    -- =========================================================================
-                    pcall(function()
-                        if not (_G.Mod_AutoPickOffOutsideKun and _G.AutoPick_Enabled) then
-                            _G.Mod_KunPickLastMap = nil
-                            return
-                        end
-                        local nowK = CS.UnityEngine.Time.realtimeSinceStartup or os.time()
-                        if nowK < (_G.Mod_KunPickNextCheck or 0) then return end
-                        _G.Mod_KunPickNextCheck = nowK + 1.0
-                        local mid = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
-                        if mid == 0 then _G.Mod_KunPickLastMap = nil return end
-                        local inKun = (mid == 250001 or mid == 250002 or mid == 270001 or mid == 270002 or mid == 270003)
-                        if not inKun and _G.Mod_KunPickLastMap == mid then
-                            _G.AutoPick_Enabled = false
-                            CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoPick_Enabled", 0)
-                            CS.UnityEngine.PlayerPrefs.SetInt("AutoPick_Enabled", 0)
-                            CS.UnityEngine.PlayerPrefs.Save()
-                            if _G.Mod_ReleaseCombatOverride then _G.Mod_ReleaseCombatOverride("AUTO_PICK") end
-                            if _G.Mod_UpdateToggleUI then pcall(_G.Mod_UpdateToggleUI, "AutoPick_Enabled") end
-                            if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                                _G.FloatingWordUtility.QuickMsg("Đã rời map Kundun: TỰ ĐỘNG NHẶT đã TẮT")
-                            end
-                        end
-                        _G.Mod_KunPickLastMap = mid
-                    end)
-
                     local currentMapId = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
-                    local isKundunMap = (currentMapId == 250001 or currentMapId == 270001 or currentMapId == 270002 or currentMapId == 270003 or string.match(tostring(currentMapId), "^270"))
+                    local isKundunMap = (currentMapId == 250001 or currentMapId == 250002 or currentMapId == 270001 or currentMapId == 270002 or currentMapId == 270003 or string.match(tostring(currentMapId), "^270"))
                     local currentSec = _G.Time.GetServerSecondTime and _G.Time.GetServerSecondTime() or os.time()
                     if isKundunMap and currentSec > (_G.Mod_LastKundunHPTime or 0) then
                         _G.Mod_LastKundunHPTime = currentSec + 0.5
@@ -10620,8 +10585,8 @@ local function CreateModUI()
                         end
                     end
 
-                    -- BATCH LOOT: Quét sạch đồ mặt đất định kỳ 0.05s/lần
-                    if _G.AutoPick_Enabled then
+                    -- BATCH LOOT: Quét sạch đồ mặt đất định kỳ 0.05s/lần (chỉ trong map Kun)
+                    if _G.AutoPick_Enabled and isKundunMap then
                         if (tonumber(_G.AutoPick_Count) or 0) < (tonumber(_G.AutoPick_Limit) or 23) then
                             local nowRealtime = CS.UnityEngine.Time.realtimeSinceStartup
                             if (nowRealtime - (_G.Mod_LastGroundScanTime or 0)) >= 0.05 then
@@ -17569,10 +17534,6 @@ local function CreateModUI()
                 curY = curY - 45
 
                 CreateToggle("HIỆN MÁU KUNDUN", "Mod_ShowKundunHP", btnX, curY, btnW, nil, contentGo, 35)
-                curY = curY - 45
-
-                -- [MOD FEATURE]: Bật nút này, khi ra khỏi map Kundun thì tự tắt TỰ ĐỘNG NHẶT (chống quên tắt)
-                CreateToggle("BỎ NHẶT KUN KHI RỜI MAP", "Mod_AutoPickOffOutsideKun", btnX, curY, btnW, nil, contentGo, 35, 13)
                 curY = curY - 45
 
                 -- =========================================================================
