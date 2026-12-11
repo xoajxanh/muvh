@@ -212,13 +212,30 @@ _G.Mod_JiggleAfterTele = function(x, y, force, mapId)
             local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
             if math.max(math.abs(mx - x), math.abs(my - y)) > 2 then return end -- chưa đặt chân tới điểm farm
             st.done = true
-            _G.Mod_FileLog(string.format("JIGGLE dat chan (%d,%d) -> nhich (%d,%d) me=(%s,%s)", x, y, x + 1, y, tostring(mx), tostring(my)))
+            -- Chọn 1 ô sát vị trí ĐANG ĐỨNG mà đi được (không phải ô chặn). Bãi địa hình gồ ghề: ô (x+1,y) có thể là ô chặn
+            -- -> game tìm đường vòng rất xa -> nhân vật chạy ngược đi chỗ khác. Không có ô nào đi được thì bỏ nhích.
+            local jx, jy = nil, nil
+            local offs = { {1,0}, {-1,0}, {0,1}, {0,-1}, {1,1}, {-1,-1}, {1,-1}, {-1,1} }
+            for _, o in ipairs(offs) do
+                local cx, cy = mx + o[1], my + o[2]
+                local blocked = false
+                if _G.Scene and _G.Scene.IsBlock then
+                    local okB, resB = pcall(_G.Scene.IsBlock, { x = cx, y = cy })
+                    blocked = okB and resB and true or false
+                end
+                if not blocked then jx, jy = cx, cy break end
+            end
+            if not jx then
+                _G.Mod_FileLog(string.format("JIGGLE bo qua: quanh (%s,%s) toan o chan", tostring(mx), tostring(my)), true)
+                return
+            end
+            _G.Mod_FileLog(string.format("JIGGLE dat chan (%d,%d) -> nhich (%d,%d) me=(%s,%s)", x, y, jx, jy, tostring(mx), tostring(my)), true)
             -- Giả lập người chơi click đi 1 ô: hủy dữ liệu auto tìm đường + đường đang chạy, rồi ra lệnh đi tay
             if _G.PathFinderManager and _G.PathFinderManager.ResetData then
                 pcall(_G.PathFinderManager.ResetData)
             end
             if me.StopMove then me:StopMove() end
-            me:MoveTo({ x = x + 1, y = y }, 0)
+            me:MoveTo({ x = jx, y = jy }, 0)
         end)
     end)
 end
