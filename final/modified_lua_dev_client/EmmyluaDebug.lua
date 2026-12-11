@@ -160,6 +160,7 @@ end
 
 -- [MOD FEATURE]: Phân tích tọa độ train, hỗ trợ nhiều điểm: "79#14;34#45" hoặc "mapId;79#14;34#45".
 -- Trả về mapId (hoặc nil) và danh sách điểm {x, y}. Điểm đầu tiên là điểm chính.
+_G.MOD_TRAIN_TOL = 3.5 -- Đứng cách điểm train <= 3.5 ô vẫn coi là đang ở bãi (không kéo về khi đang đuổi quái)
 _G.Mod_ParseTrainSpots = function(str)
     local mapId, spots = nil, {}
     if type(str) ~= "string" then return nil, spots end
@@ -221,6 +222,7 @@ end
 
 _G.Mod_RestartAllBackgroundLoops = function()
     if _G.Mod_StartTrainRotateLoop then pcall(_G.Mod_StartTrainRotateLoop) end
+    if _G.Mod_StartAutoCongTranDiaLoop then pcall(_G.Mod_StartAutoCongTranDiaLoop) end
     if _G.Mod_StartSmoothCameraLoop then pcall(_G.Mod_StartSmoothCameraLoop) end
     if _G.Mod_StartSpeedAnimLockLoop then pcall(_G.Mod_StartSpeedAnimLockLoop) end
     if _G.Mod_StartMainUpdateLoop then pcall(_G.Mod_StartMainUpdateLoop) end
@@ -1327,6 +1329,41 @@ local function CreateModUI()
                 end
             end)
         end
+
+        -- =========================================================================
+        -- [MOD FEATURE]: AUTO CỔNG TRẬN ĐỊA (SUM) - skill active nhóm 26060100 (hồi 180s), không có trong Thiết lập tự đánh
+        -- Mô tả: Khi nút bật, nhân vật là Sum, còn sống, ngoài thành, skill đã học và hết hồi chiêu -> tự ra chiêu.
+        -- =========================================================================
+        _G.Mod_StartAutoCongTranDiaLoop = function()
+            _G.Mod_StartTrackedTimer("AutoCongTranDia", 1.0, -1, function()
+                pcall(function()
+                    if _G.Mod_AutoCongTranDia == nil then
+                        _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
+                    end
+                    if not _G.Mod_AutoCongTranDia then return end
+                    if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
+                    if not (_G.Mod_IsSummonerCareer and _G.Mod_IsSummonerCareer()) then return end
+                    local me = _G.RoleManager and _G.RoleManager.me
+                    if not me or me.isDead or (me.hp and me.hp <= 0) then return end
+                    local mapId = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
+                    if mapId == 0 or mapId == 1001 then return end
+                    local GROUP = 26060100
+                    local meSkills = me.skills or (_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.skills)
+                    if meSkills and next(meSkills) ~= nil and not meSkills[GROUP] then return end -- chưa học
+                    if _G.Mod_GetFormSkillRemainCD and _G.Mod_GetFormSkillRemainCD(GROUP) > 0 then return end
+                    local now = CS.UnityEngine.Time.realtimeSinceStartup
+                    if now - (_G.Mod_LastCongTranDiaTime or -100) < 5.0 then return end
+                    _G.Mod_LastCongTranDiaTime = now
+                    if _G.Mod_CastSkillByGroup then
+                        _G.Mod_CastSkillByGroup(GROUP, 26060101, nil, true)
+                        if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                            _G.FloatingWordUtility.QuickMsg("[SUM] Auto Cổng Trận Địa")
+                        end
+                    end
+                end)
+            end)
+        end
+        _G.Mod_StartAutoCongTranDiaLoop()
 
         _G.Mod_GetFormSkillRemainCD = function(groupId)
             local me = _G.RoleManager and _G.RoleManager.me
@@ -6356,7 +6393,7 @@ local function CreateModUI()
                         end
 
                         -- Kiểm tra xem đã đến bãi train chưa (cùng map và cách <= 1.5 ô)
-                        if curMap == wildMapId and dist <= 1.5 then
+                        if curMap == wildMapId and dist <= (_G.MOD_TRAIN_TOL or 3.5) then
                             -- Đã tới bãi train an toàn -> bật auto kỹ năng liên tục (dùng AutoFight chuẩn, không ngắt StopMove lặp lại)
                             if not _G.Mod_TrainArrivedAtPos then
                                 if pMe and pMe.StopMove then pMe:StopMove() end
@@ -6433,7 +6470,7 @@ local function CreateModUI()
                             local d = math.sqrt((meX - sp.x)^2 + (meY - sp.y)^2)
                             if d < bestDist then bestIdx, bestDist = i, d end
                         end
-                        if bestDist <= (tol or 1.5) then
+                        if bestDist <= (tol or _G.MOD_TRAIN_TOL or 3.5) then
                             if not tol then _G.Mod_TrainArrivedAtPos = true end
                             return true, bestIdx, bestDist
                         end
@@ -6498,7 +6535,7 @@ local function CreateModUI()
 
                         local _, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
                         if #trainSpots < 2 then return end
-                        local atSpot, idx = _G.Mod_IsAtTrainSpot(2.0)
+                        local atSpot, idx = _G.Mod_IsAtTrainSpot(_G.MOD_TRAIN_TOL or 3.5)
                         if not atSpot then return end
 
                         -- Quét 8 ô. Mỗi lần quét thấy KHÔNG còn quái: hút đồ dưới đất ngay (không chờ).
@@ -8705,7 +8742,9 @@ local function CreateModUI()
                                             local bx = role.serverCoord and role.serverCoord.x or (role.cellPos and role.cellPos.x) or (role.data and role.data.x)
                                             local by = role.serverCoord and role.serverCoord.y or (role.cellPos and role.cellPos.y) or (role.data and role.data.y)
                                             local bDist = (px and py and bx and by) and math.sqrt((px - bx) * (px - bx) + (py - by) * (py - by)) or 0
-                                            if bDist > 1.5 and me then
+                                            -- Chỉ bay/chạy lại gần Boss khi thật sự xa (mặc định > 5 ô); trong tầm đó để AutoFight tự áp sát,
+                                            -- không ép về đúng ô của Boss (gây giật / nhích liên tục khi vừa đánh vừa tiến lại).
+                                            if bDist > (_G.MOD_BOSS_APPROACH_DIST or 5.0) and me then
                                                 if me.SetAutoFight then me:SetAutoFight("None") end
                                                 if me.StopAutoFight then me:StopAutoFight() end
                                                 if _G.EventManager and _G.EventManager.Dispatch and _G.Event and _G.Event.Role_StopAutoFight then
@@ -17755,16 +17794,32 @@ local function CreateModUI()
                 -- =========================================================================
                 -- KHỐI 3: HỖ TRỢ PVP
                 -- =========================================================================
-                CreateSectionHeader("HỖ TRỢ PVP")
-
-                -- Nút TỰ ĐỘNG BỎ BỊT MẮT (Chỉ hiển thị khi /summode đang hoạt động)
-                if _G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive() then
-                    if _G.Mod_AutoRemoveBitMat == nil then
-                        _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
+                -- =========================================================================
+                -- HỖ TRỢ SUM: TỰ ĐỘNG BỎ BỊT MẮT (khi /summode) + AUTO CỔNG TRẬN ĐỊA (nhân vật là Sum)
+                -- =========================================================================
+                local isSumChar = _G.Mod_IsSummonerCareer and _G.Mod_IsSummonerCareer()
+                local isSumMode = _G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive()
+                if isSumChar or isSumMode then
+                    CreateSectionHeader("HỖ TRỢ SUM")
+                    if _G.Mod_AutoCongTranDia == nil then
+                        _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
                     end
-                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, btnW, nil, contentGo, 35)
+                    if isSumMode then
+                        if _G.Mod_AutoRemoveBitMat == nil then
+                            _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
+                        end
+                        local halfW = math.floor((btnW - 6) / 2)
+                        CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 35, 11)
+                        CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 35, 11)
+                    else
+                        CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX, curY, btnW, nil, contentGo, 35)
+                    end
                     curY = curY - 45
+                    curY = curY - 5
+                    CreateSectionSeparator()
                 end
+
+                CreateSectionHeader("HỖ TRỢ PVP")
 
                 -- Nút AUTO AOE (Chỉ hiển thị khi có lệnh bí mật /autoaoe)
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autoaoe") then
