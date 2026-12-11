@@ -3114,6 +3114,7 @@ local function CreateModUI()
             for _, go in ipairs(_G.NangCaoUIList) do
                 if go and not go:Equals(nil) then go:SetActive(isCharInGame and _G.ModMainTab == "NANG_CAO") end
             end
+            if _G.ModMainTab ~= "NANG_CAO" and _G.Mod_ClosePopups then _G.Mod_ClosePopups() end
             for _, go in ipairs(_G.AutoBossUIList) do
                 if go and not go:Equals(nil) then go:SetActive(isCharInGame and _G.ModMainTab == "AUTO_BOSS") end
             end
@@ -14535,6 +14536,137 @@ local function CreateModUI()
         -- [MOD FEATURE]: GIAO DIỆN TAB NHẶT ĐỒ SIÊU TỐC (AUTO LOOT UI & SCROLLVIEW)
         -- Mô tả: Giao diện cuộn riêng cho khối Nhặt Đồ Siêu Tốc (Thánh Cốt, Phù Văn, Kết Tinh Phụ Ma, Số Lượng Nhặt).
         -- =========================================================================
+        -- Popup giữa panel: overlay mờ (bấm ra ngoài để đóng) + khung có tiêu đề, nút X và ScrollView nội dung.
+        _G.Mod_Popups = {}
+        _G.Mod_ClosePopups = function()
+            for _, p in ipairs(_G.Mod_Popups) do
+                if p.overlay and not p.overlay:Equals(nil) then p.overlay:SetActive(false) end
+            end
+        end
+        _G.Mod_CreateModPopup = function(name, title, w, h)
+            local ovGo = GameObject(name .. "_Overlay")
+            ovGo.transform:SetParent(panelGo.transform, false)
+            local ovRt = ovGo:AddComponent(typeof(RectTransform))
+            ovRt.anchorMin, ovRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            ovRt.offsetMin, ovRt.offsetMax = Vector2(0, 0), Vector2(0, 0)
+            local ovImg = ovGo:AddComponent(typeof(Image))
+            ovImg.color = Color(0, 0, 0, 0.6)
+            local ovBtn = ovGo:AddComponent(typeof(Button))
+            ovBtn.targetGraphic = ovImg
+
+            local frameGo = GameObject("Frame")
+            frameGo.transform:SetParent(ovGo.transform, false)
+            local frRt = frameGo:AddComponent(typeof(RectTransform))
+            frRt.anchorMin, frRt.anchorMax, frRt.pivot = Vector2(0.5, 0.5), Vector2(0.5, 0.5), Vector2(0.5, 0.5)
+            frRt.anchoredPosition = Vector2(0, 0)
+            frRt.sizeDelta = Vector2(w, h)
+            local frImg = frameGo:AddComponent(typeof(Image))
+            frImg.color = Color(0.08, 0.08, 0.1, 0.98)
+            frameGo:AddComponent(typeof(Button)) -- chặn click xuyên xuống overlay
+
+            local tGo = GameObject("Title")
+            tGo.transform:SetParent(frameGo.transform, false)
+            local tRt = tGo:AddComponent(typeof(RectTransform))
+            tRt.anchorMin, tRt.anchorMax, tRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            tRt.anchoredPosition = Vector2(40, -8)
+            tRt.sizeDelta = Vector2(w - 80, 28)
+            local tTxt = tGo:AddComponent(typeof(Text))
+            tTxt.raycastTarget = false
+            tTxt.text = title
+            tTxt.color = Color(1, 0.8, 0, 1)
+            tTxt.fontSize = 17
+            tTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then tTxt.font = defaultFont end
+
+            local xGo = GameObject("CloseBtn")
+            xGo.transform:SetParent(frameGo.transform, false)
+            local xRt = xGo:AddComponent(typeof(RectTransform))
+            xRt.anchorMin, xRt.anchorMax, xRt.pivot = Vector2(1, 1), Vector2(1, 1), Vector2(1, 1)
+            xRt.anchoredPosition = Vector2(-6, -6)
+            xRt.sizeDelta = Vector2(30, 30)
+            local xImg = xGo:AddComponent(typeof(Image))
+            xImg.color = Color(0.6, 0.15, 0.15, 1)
+            local xTxtGo = GameObject("Text")
+            xTxtGo.transform:SetParent(xGo.transform, false)
+            local xTxtRt = xTxtGo:AddComponent(typeof(RectTransform))
+            xTxtRt.anchorMin, xTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            xTxtRt.sizeDelta = Vector2(0, 0)
+            local xTxt = xTxtGo:AddComponent(typeof(Text))
+            xTxt.raycastTarget = false
+            xTxt.text = "X"
+            xTxt.color = Color.white
+            xTxt.fontSize = 16
+            xTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then xTxt.font = defaultFont end
+            local xBtn = xGo:AddComponent(typeof(Button))
+
+            local scGo = GameObject("Scroll")
+            scGo.transform:SetParent(frameGo.transform, false)
+            local scRt = scGo:AddComponent(typeof(RectTransform))
+            scRt.anchorMin, scRt.anchorMax, scRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            scRt.anchoredPosition = Vector2(10, -42)
+            scRt.sizeDelta = Vector2(w - 20, h - 52)
+            local scImg = scGo:AddComponent(typeof(Image))
+            scImg.color = Color(0, 0, 0, 0.01)
+            local scRect = scGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
+            scRect.horizontal = false
+            scRect.vertical = true
+            scRect.movementType = CS.UnityEngine.UI.ScrollRect.MovementType.Clamped
+            scRect.scrollSensitivity = 25
+            local vpGo = GameObject("Viewport")
+            vpGo.transform:SetParent(scGo.transform, false)
+            local vpRt = vpGo:AddComponent(typeof(RectTransform))
+            vpRt.anchorMin, vpRt.anchorMax, vpRt.pivot = Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
+            vpRt.sizeDelta = Vector2(0, 0)
+            vpGo:AddComponent(typeof(CS.UnityEngine.UI.RectMask2D))
+            local cGo = GameObject("Content")
+            cGo.transform:SetParent(vpGo.transform, false)
+            local cRt = cGo:AddComponent(typeof(RectTransform))
+            cRt.anchorMin, cRt.anchorMax, cRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
+            cRt.anchoredPosition = Vector2(0, 0)
+            scRect.viewport = vpRt
+            scRect.content = cRt
+
+            ovGo:SetActive(false)
+            local popup = { overlay = ovGo, contentGo = cGo, contentRt = cRt }
+            popup.Open = function()
+                _G.Mod_ClosePopups()
+                ovGo:SetActive(true)
+                ovGo.transform:SetAsLastSibling()
+            end
+            popup.Close = function() ovGo:SetActive(false) end
+            ovBtn.onClick:AddListener(popup.Close)
+            xBtn.onClick:AddListener(popup.Close)
+            table.insert(_G.Mod_Popups, popup)
+            return popup
+        end
+
+        _G.Mod_CreateSettingsBtn = function(xPos, yPos, popup, width)
+            local bGo = GameObject("SettingsBtn")
+            bGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.NangCaoUIList, bGo)
+            local bRt = bGo:AddComponent(typeof(RectTransform))
+            bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            bRt.anchoredPosition = Vector2(xPos, yPos)
+            bRt.sizeDelta = Vector2(width or 110, 30)
+            local bImg = bGo:AddComponent(typeof(Image))
+            bImg.color = Color(0.18, 0.32, 0.5, 1)
+            local bTxtGo = GameObject("Text")
+            bTxtGo.transform:SetParent(bGo.transform, false)
+            local bTxtRt = bTxtGo:AddComponent(typeof(RectTransform))
+            bTxtRt.anchorMin, bTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            bTxtRt.sizeDelta = Vector2(0, 0)
+            local bTxt = bTxtGo:AddComponent(typeof(Text))
+            bTxt.raycastTarget = false
+            bTxt.text = "CÀI ĐẶT"
+            bTxt.color = Color.white
+            bTxt.fontSize = 14
+            bTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then bTxt.font = defaultFont end
+            local bBtn = bGo:AddComponent(typeof(Button))
+            bBtn.onClick:AddListener(function() popup.Open() end)
+        end
+
         local function CreateAutoLootUI()
             -- 1. TIÊU ĐỀ CỐ ĐỊNH PHÍA TRÊN (Fixed Title)
             local titleGo = GameObject("AutoLootTitle")
@@ -14546,46 +14678,15 @@ local function CreateModUI()
             titleRt.sizeDelta = Vector2(400, 25)
             local titleTxt = titleGo:AddComponent(typeof(Text))
             titleTxt.raycastTarget = false
-            titleTxt.text = "[ NHẶT ĐỒ SIÊU TỐC ]"
+            titleTxt.text = "[ CHỨC NĂNG KUNDUN ]"
             titleTxt.color = Color(1, 0.8, 0, 1)
             titleTxt.fontSize = 17
             titleTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then titleTxt.font = defaultFont end
 
             -- 2. TẠO KHUNG CUỘN SCROLLVIEW CHO KHỐI NHẶT ĐỒ (Top: Y = -95 -> -430, Height = 335px)
-            local scrollGo = GameObject("AutoLootScrollView")
-            scrollGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.NangCaoUIList, scrollGo)
-
-            local scrollRt = scrollGo:AddComponent(typeof(RectTransform))
-            scrollRt.anchorMin, scrollRt.anchorMax, scrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            scrollRt.anchoredPosition = Vector2(10, -95)
-            scrollRt.sizeDelta = Vector2(400, 210)
-
-            local scrollImg = scrollGo:AddComponent(typeof(Image))
-            scrollImg.color = Color(0, 0, 0, 0.01)
-
-            local scrollRect = scrollGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
-            scrollRect.horizontal = false
-            scrollRect.vertical = true
-            scrollRect.movementType = CS.UnityEngine.UI.ScrollRect.MovementType.Clamped
-            scrollRect.scrollSensitivity = 25
-
-            local viewportGo = GameObject("Viewport")
-            viewportGo.transform:SetParent(scrollGo.transform, false)
-            local vpRt = viewportGo:AddComponent(typeof(RectTransform))
-            vpRt.anchorMin, vpRt.anchorMax, vpRt.pivot = Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
-            vpRt.sizeDelta = Vector2(0, 0)
-            viewportGo:AddComponent(typeof(CS.UnityEngine.UI.RectMask2D))
-
-            local contentGo = GameObject("Content")
-            contentGo.transform:SetParent(viewportGo.transform, false)
-            local contentRt = contentGo:AddComponent(typeof(RectTransform))
-            contentRt.anchorMin, contentRt.anchorMax, contentRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
-            contentRt.anchoredPosition = Vector2(0, 0)
-
-            scrollRect.viewport = vpRt
-            scrollRect.content = contentRt
+            local lootPopup = _G.Mod_CreateModPopup("AutoLootPopup", "[ CÀI ĐẶT NHẶT ĐỒ ]", 420, 450)
+            local contentGo, contentRt = lootPopup.contentGo, lootPopup.contentRt
 
             -- Helper: Tạo Toggle nhỏ trong Content
             local function CreateSmallToggle(label, varName, xPos, yPos, width)
@@ -14782,7 +14883,8 @@ local function CreateModUI()
             local curY = -5
 
             -- TỰ ĐỘNG NHẶT (Trái, Height = 30) & 2 nút PA NHẶT (Phải, Height = 30, Font = 12)
-            CreateToggle("TỰ ĐỘNG NHẶT", "AutoPick_Enabled", 10, curY, 180, nil, contentGo, 30)
+            CreateToggle("TỰ ĐỘNG NHẶT", "AutoPick_Enabled", 10, -95, 270, nil, nil, 30)
+            _G.Mod_CreateSettingsBtn(290, -95, lootPopup, 120)
 
             if _G.AutoPick_Mode == nil then
                 _G.AutoPick_Mode = CS.UnityEngine.PlayerPrefs.GetInt("AutoPick_Mode", 1)
@@ -14795,8 +14897,8 @@ local function CreateModUI()
             btnPa1Go.transform:SetParent(contentGo.transform, false)
             local rtPa1 = btnPa1Go:AddComponent(typeof(RectTransform))
             rtPa1.anchorMin, rtPa1.anchorMax, rtPa1.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            rtPa1.anchoredPosition = Vector2(200, curY)
-            rtPa1.sizeDelta = Vector2(90, 30)
+            rtPa1.anchoredPosition = Vector2(10, curY)
+            rtPa1.sizeDelta = Vector2(185, 30)
 
             local bgPa1 = GameObject("Bg")
             bgPa1.transform:SetParent(btnPa1Go.transform, false)
@@ -14823,8 +14925,8 @@ local function CreateModUI()
             btnPa2Go.transform:SetParent(contentGo.transform, false)
             local rtPa2 = btnPa2Go:AddComponent(typeof(RectTransform))
             rtPa2.anchorMin, rtPa2.anchorMax, rtPa2.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            rtPa2.anchoredPosition = Vector2(300, curY)
-            rtPa2.sizeDelta = Vector2(90, 30)
+            rtPa2.anchoredPosition = Vector2(205, curY)
+            rtPa2.sizeDelta = Vector2(185, 30)
 
             local bgPa2 = GameObject("Bg")
             bgPa2.transform:SetParent(btnPa2Go.transform, false)
@@ -15062,8 +15164,8 @@ local function CreateModUI()
 
             local kScrollRt = kScrollGo:AddComponent(typeof(RectTransform))
             kScrollRt.anchorMin, kScrollRt.anchorMax, kScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            kScrollRt.anchoredPosition = Vector2(10, -315)
-            kScrollRt.sizeDelta = Vector2(400, 265)
+            kScrollRt.anchoredPosition = Vector2(10, -175)
+            kScrollRt.sizeDelta = Vector2(400, 140)
 
             local kScrollImg = kScrollGo:AddComponent(typeof(Image))
             kScrollImg.color = Color(0, 0, 0, 0.01)
@@ -15086,7 +15188,7 @@ local function CreateModUI()
             local kContentRt = kContentGo:AddComponent(typeof(RectTransform))
             kContentRt.anchorMin, kContentRt.anchorMax, kContentRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
             kContentRt.anchoredPosition = Vector2(0, 0)
-            kContentRt.sizeDelta = Vector2(0, 395)
+            kContentRt.sizeDelta = Vector2(0, 135)
 
             kScrollRect.viewport = kVpRt
             kScrollRect.content = kContentRt
@@ -15186,41 +15288,19 @@ local function CreateModUI()
             end
 
             -- --- PHẦN 2: [ THÔNG BÁO KUNDUN BOSS ] ---
-            local sepNotifyGo = GameObject("KundunNotifySep")
-            sepNotifyGo.transform:SetParent(kContentGo.transform, false)
-            local sepNotifyRt = sepNotifyGo:AddComponent(typeof(RectTransform))
-            sepNotifyRt.anchorMin, sepNotifyRt.anchorMax, sepNotifyRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            sepNotifyRt.anchoredPosition = Vector2(0, -128)
-            sepNotifyRt.sizeDelta = Vector2(400, 14)
-            local sepNotifyTxt = sepNotifyGo:AddComponent(typeof(Text))
-            sepNotifyTxt.raycastTarget = false
-            sepNotifyTxt.color = Color(0.4, 0.4, 0.4, 1)
-            sepNotifyTxt.fontSize = 12
-            sepNotifyTxt.alignment = TextAnchor.MiddleCenter
-            if defaultFont then sepNotifyTxt.font = defaultFont end
-            sepNotifyTxt.text = "------------------------------------------------------------------------------------------------------------------------"
+            local notifPopup = _G.Mod_CreateModPopup("KundunNotifyPopup", "[ CÀI ĐẶT THÔNG BÁO KUNDUN ]", 420, 260)
+            notifPopup.contentRt.sizeDelta = Vector2(0, 170)
+            local notifContentGo = notifPopup.contentGo
 
-            local titleNotifyGo = GameObject("KundunNotifyTitle")
-            titleNotifyGo.transform:SetParent(kContentGo.transform, false)
-            local titleNotifyRt = titleNotifyGo:AddComponent(typeof(RectTransform))
-            titleNotifyRt.anchorMin, titleNotifyRt.anchorMax, titleNotifyRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            titleNotifyRt.anchoredPosition = Vector2(0, -146)
-            titleNotifyRt.sizeDelta = Vector2(400, 20)
-            local titleNotifyTxt = titleNotifyGo:AddComponent(typeof(Text))
-            titleNotifyTxt.raycastTarget = false
-            titleNotifyTxt.text = "[ THÔNG BÁO KUNDUN BOSS ]"
-            titleNotifyTxt.color = Color(1, 0.8, 0, 1)
-            titleNotifyTxt.fontSize = 16
-            titleNotifyTxt.alignment = TextAnchor.MiddleCenter
-            if defaultFont then titleNotifyTxt.font = defaultFont end
-
-            -- Master Toggle: THÔNG BÁO XUẤT HIỆN (Full Width 380px, Height 30px)
+            -- Master Toggle: THÔNG BÁO XUẤT HIỆN + nút CÀI ĐẶT (cột trái, dưới Tự động nhặt)
             local notifToggleGo = GameObject("AutoPick_KundunNotify_Enabled_Toggle")
-            notifToggleGo.transform:SetParent(kContentGo.transform, false)
+            notifToggleGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.NangCaoUIList, notifToggleGo)
             local notifTRt = notifToggleGo:AddComponent(typeof(RectTransform))
             notifTRt.anchorMin, notifTRt.anchorMax, notifTRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            notifTRt.anchoredPosition = Vector2(10, -172)
-            notifTRt.sizeDelta = Vector2(380, 30)
+            notifTRt.anchoredPosition = Vector2(10, -130)
+            notifTRt.sizeDelta = Vector2(270, 30)
+            _G.Mod_CreateSettingsBtn(290, -130, notifPopup, 120)
 
             local notifBgImg = notifToggleGo:AddComponent(typeof(Image))
             notifBgImg.raycastTarget = true
@@ -15268,7 +15348,7 @@ local function CreateModUI()
             -- Helper tạo nút chọn Tier Kundun Notify
             local function CreateKundunTierToggle(label, varName, xPos, yPos, w, h)
                 local tGo = GameObject(varName .. "_Toggle")
-                tGo.transform:SetParent(kContentGo.transform, false)
+                tGo.transform:SetParent(notifContentGo.transform, false)
                 local rt = tGo:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 rt.anchoredPosition = Vector2(xPos, yPos)
@@ -15314,10 +15394,10 @@ local function CreateModUI()
 
             -- Nhãn & Toggles THÁNH CỐT (C3..C12)
             local tcLblGo = GameObject("KundunNotify_TCLbl")
-            tcLblGo.transform:SetParent(kContentGo.transform, false)
+            tcLblGo.transform:SetParent(notifContentGo.transform, false)
             local tcLblRt = tcLblGo:AddComponent(typeof(RectTransform))
             tcLblRt.anchorMin, tcLblRt.anchorMax, tcLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            tcLblRt.anchoredPosition = Vector2(10, -208)
+            tcLblRt.anchoredPosition = Vector2(10, -5)
             tcLblRt.sizeDelta = Vector2(200, 18)
             local tcLblTxt = tcLblGo:AddComponent(typeof(Text))
             tcLblTxt.raycastTarget = false
@@ -15332,20 +15412,20 @@ local function CreateModUI()
             local btnGap_k = 5
             for i, t in ipairs({ 4, 5, 6, 7, 8, 9 }) do
                 local x = 10 + (i - 1) * (btnW_k + btnGap_k)
-                CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_TC_C" .. t, x, -228, btnW_k, 24)
+                CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_TC_C" .. t, x, -25, btnW_k, 24)
             end
             -- Hàng 2 Thánh Cốt (C10..C15)
             for i, t in ipairs({ 10, 11, 12, 13, 14, 15 }) do
                 local x = 10 + (i - 1) * (btnW_k + btnGap_k)
-                CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_TC_C" .. t, x, -256, btnW_k, 24)
+                CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_TC_C" .. t, x, -53, btnW_k, 24)
             end
 
             -- Nhãn & Toggles PHÙ VĂN (C6..C15)
             local pvLblGo = GameObject("KundunNotify_PVLbl")
-            pvLblGo.transform:SetParent(kContentGo.transform, false)
+            pvLblGo.transform:SetParent(notifContentGo.transform, false)
             local pvLblRt = pvLblGo:AddComponent(typeof(RectTransform))
             pvLblRt.anchorMin, pvLblRt.anchorMax, pvLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            pvLblRt.anchoredPosition = Vector2(10, -286)
+            pvLblRt.anchoredPosition = Vector2(10, -83)
             pvLblRt.sizeDelta = Vector2(200, 18)
             local pvLblTxt = pvLblGo:AddComponent(typeof(Text))
             pvLblTxt.raycastTarget = false
@@ -15359,12 +15439,12 @@ local function CreateModUI()
             for i, t in ipairs({ 6, 7, 8, 9 }) do
                 local col = i + 2
                 local x = 10 + (col - 1) * (btnW_k + btnGap_k)
-                CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_PV_C" .. t, x, -306, btnW_k, 24)
+                CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_PV_C" .. t, x, -103, btnW_k, 24)
             end
             -- Hàng 2 Phù Văn (C10..C15): Thẳng hàng với C10..C15 của Thánh Cốt
             for i, t in ipairs({ 10, 11, 12, 13, 14, 15 }) do
                 local x = 10 + (i - 1) * (btnW_k + btnGap_k)
-                CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_PV_C" .. t, x, -334, btnW_k, 24)
+                CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_PV_C" .. t, x, -131, btnW_k, 24)
             end
 
             _G.Mod_TeleNotify_Enabled = false
