@@ -18737,17 +18737,18 @@ local function CreateModUI()
                 end)
 
                 curY = curY - 45
+                -- Vạch ngăn cuối HỖ TRỢ CƠ BẢN (cột 2), ngay trên BỘ CÀI ĐẶT DÙNG SẴN
+                curY = curY - 5
+                CreateSectionSeparator()
 
                 -- =========================================================================
-                -- KHỐI 5: TRIỆU HỒI SƯ (SUM) (Chỉ hiển thị khi đang chơi Summoner)
+                -- KHỐI 5: CHẾ ĐỘ MULTI - nằm ở cột 1, dưới HỖ TRỢ SUM (hoặc dưới AUTO PHÓ BẢN nếu không phải Sum)
                 -- =========================================================================
                 if _G.Mod_IsPresetModeActive and _G.Mod_IsPresetModeActive() then
                     local isMultiUI = _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()
                     local presetA = isMultiUI and "MODE1" or "PVP"
                     local presetB = isMultiUI and "MODE2" or "PVE"
-                    curY = curY - 5
-                    CreateSectionSeparator()
-                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", 2)
+                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", 1)
                     curY = curY - 5
                     local halfW = math.floor((btnW - 8) / 2)
 
@@ -18821,8 +18822,6 @@ local function CreateModUI()
                 -- Mô tả: Ghi nhớ Tốc chạy, Tầm đánh, Phát hiện địch và bộ skill tự đánh hiện tại cho từng chức năng.
                 --        Label (0) = chưa lưu, (1) = đã lưu. Lưu theo UID nhân vật.
                 -- =========================================================================
-                curY = curY - 5
-                CreateSectionSeparator()
                 CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN", 2)
                 curY = curY - 5
                 _G.Mod_CombatPresetBtnTxt = {}
