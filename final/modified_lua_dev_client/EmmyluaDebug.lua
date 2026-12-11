@@ -6454,10 +6454,20 @@ local function CreateModUI()
                         local curTarget = me.TargetAvatar
                         if curTarget and not curTarget.isDead then _G.Mod_TrainEmptyScans = 0 return end
 
-                        local _, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
+                        local trainMapId, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
                         if #trainSpots < 2 then return end
-                        local atSpot, idx = _G.Mod_IsAtTrainSpot(_G.MOD_TRAIN_TOL or 3.5)
-                        if not atSpot then return end
+                        -- Không cần đứng sát điểm: bãi hiện tại = điểm train gần nhất. Chỉ cần đang ở đúng map train.
+                        local sceneMap = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
+                        if trainMapId and sceneMap ~= trainMapId then return end
+                        local mx = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
+                        local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
+                        local idx, bestD = nil, 1e9
+                        for i, sp in ipairs(trainSpots) do
+                            local d = math.max(math.abs(mx - sp.x), math.abs(my - sp.y))
+                            if d < bestD then bestD = d; idx = i end
+                        end
+                        if not idx then return end
+                        if not trainMapId and bestD > 60 then return end
 
                         -- Quét 8 ô. Mỗi lần quét thấy KHÔNG còn quái: hút đồ dưới đất ngay (không chờ).
                         -- Đủ 3 lần quét liên tiếp (0.3s) -> thu hồi đồ rác trong túi (như mở rương vàng) rồi tele sang bãi kế.
