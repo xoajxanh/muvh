@@ -6555,19 +6555,14 @@ local function CreateModUI()
                             end
                         end
 
-                        -- Quét 8 ô: KHÔNG còn quái -> tele sang bãi kế ngay. Hút đồ dưới đất tối đa 1 lần / 3s
-                        -- (đồ sót thì vòng sau quay lại bãi này sẽ hút tiếp).
+                        -- Quét 8 ô 1 lần: KHÔNG còn quái -> hút đồ dưới đất -> tele sang bãi kế ngay (không nhích/jiggle).
+                        -- Thu hồi đồ rác trong túi để sau khi tới bãi mới (chạy trong lúc đánh), tối đa 1 lần / 10s.
                         if Mod_HasMonsterAroundMe(8) then return end
                         local now = CS.UnityEngine.Time.realtimeSinceStartup
                         if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
                         _G.Mod_LastTrainRotateTime = now
-                        if _G.Mod_SweepGroundItems and (now - (_G.Mod_LastRotateSweepTime or -100)) >= 3.0 then
-                            _G.Mod_LastRotateSweepTime = now
+                        if _G.Mod_SweepGroundItems then
                             pcall(_G.Mod_SweepGroundItems, { allowMove = false })
-                        end
-                        if _G.Mod_PerformBagRecycle and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
-                            _G.Mod_LastRotateRecycleTime = now
-                            pcall(_G.Mod_PerformBagRecycle)
                         end
 
                         local nxt = trainSpots[(idx % #trainSpots) + 1]
@@ -6578,9 +6573,14 @@ local function CreateModUI()
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
                                 mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
-                            _G.Mod_FileLog(string.format("ROTATE het quai: bai %d -> %d (%d,%d)", idx, (idx % #trainSpots) + 1, nxt.x, nxt.y))
+                            _G.Mod_FileLog(string.format("ROTATE het quai: bai %d -> %d (%d,%d)", idx, (idx % #trainSpots) + 1, nxt.x, nxt.y), true)
                             _G.Mod_TrainRotateTarget = { x = nxt.x, y = nxt.y, t = now }
-                            _G.Mod_JiggleAfterTele(nxt.x, nxt.y, true, curMap)
+                            if _G.Mod_PerformBagRecycle and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
+                                _G.Mod_LastRotateRecycleTime = now
+                                _G.Mod_StartTrackedTimer("TrainRecycleAfterTele", 1.5, 1, function()
+                                    pcall(_G.Mod_PerformBagRecycle)
+                                end)
+                            end
                         end
                     end)
                 end)
