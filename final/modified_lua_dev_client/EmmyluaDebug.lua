@@ -487,6 +487,8 @@ _G.MOD_PRESET_KINDS = { PK = "PK", BOSS = "Boss", DUNGEON = "HL/QTQ" }
 _G.Mod_CombatPresetCache = _G.Mod_CombatPresetCache or {}
 
 local function Mod_GetCurrentCombatMode()
+    -- Không bật /multimode -> luôn hiểu là MODE1 (dù lần trước đã để MODE2)
+    if not (_G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()) then return "MODE1" end
     local mode = (_G.Mod_MultiMode_Current or "MODE1")
     if mode ~= "MODE1" and mode ~= "MODE2" then mode = "MODE1" end
     return mode
@@ -504,6 +506,12 @@ _G.Mod_GetCombatPreset = function(kind)
     if cached ~= nil then return cached or nil end
     local str = ""
     pcall(function() str = CS.UnityEngine.PlayerPrefs.GetString(key, "") end)
+    -- Tương thích bản cũ (chưa chia Mode): bộ đã lưu trước đây được hiểu là MODE1
+    if (not str or str == "") and Mod_GetCurrentCombatMode() == "MODE1" then
+        pcall(function()
+            str = CS.UnityEngine.PlayerPrefs.GetString(string.format("Mod_CombatPreset_%s_%s", Mod_GetPresetRoleUid(), kind), "")
+        end)
+    end
     local preset = false
     if str and str ~= "" then
         local sp, rm, dt, sk = string.match(str, "^([^#]*)#([^#]*)#([^#]*)#?(.*)$")
@@ -2079,10 +2087,16 @@ local function CreateModUI()
             end)
             pcall(function()
                 if _G.Mod_CombatOverrideMap then
-                    local kindMap = { AUTO_PK = "PK", AUTO_BOSS = "BOSS", AUTO_DUNGEON = "DUNGEON" }
+                    local kindMap = { AUTO_PK = "PK", AUTO_BOSS = "BOSS", DUNGEON_HL_QTQ = "DUNGEON" }
+                    local srcs = {}
                     for src, _ in pairs(_G.Mod_CombatOverrideMap) do
-                        local kind = kindMap[src]
-                        if kind then _G.Mod_AcquireCombatPreset(src, kind) end
+                        if kindMap[src] then srcs[#srcs + 1] = src end
+                    end
+                    for _, src in ipairs(srcs) do
+                        -- Mode mới chưa có bộ cho chức năng này -> bỏ bộ của Mode cũ (dùng thông số hiện tại)
+                        if not _G.Mod_AcquireCombatPreset(src, kindMap[src]) then
+                            _G.Mod_ReleaseCombatOverride(src)
+                        end
                     end
                 end
             end)
