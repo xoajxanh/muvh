@@ -1373,6 +1373,42 @@ local function CreateModUI()
         end
         _G.Mod_StartContextPresetLoop()
 
+        -- [DEBUG] Ghi vết lệnh di chuyển của nhân vật khi đang auto đánh (tìm nguyên nhân nhích/giật).
+        -- File: <persistentDataPath>/MyModMoveTrace.txt, xóa trắng mỗi phiên, tối đa 400 dòng.
+        _G.Mod_InstallMoveTrace = function()
+            if _G.Mod_MoveTraceInstalled or not (_G.Me and _G.Me.MoveTo) then return end
+            _G.Mod_MoveTraceInstalled = true
+            local path = CS.UnityEngine.Application.persistentDataPath .. "/MyModMoveTrace.txt"
+            pcall(function() CS.System.IO.File.WriteAllText(path, "") end)
+            local logged = 0
+            local orig = _G.Me.MoveTo
+            _G.Me.MoveTo = function(self, cell, stopRange, onEndMove)
+                pcall(function()
+                    if logged >= 400 then return end
+                    if not (_G.QiJiHelperData and _G.QiJiHelperData.isAutoFight) then return end
+                    local tInfo = "no-target"
+                    local t = self.TargetAvatar
+                    if t and t.serverCoord and self.serverCoord then
+                        local d = math.max(math.abs(t.serverCoord.x - self.serverCoord.x), math.abs(t.serverCoord.y - self.serverCoord.y))
+                        tInfo = string.format("target=%s dist=%d dead=%s", tostring(t.id), d, tostring(t.isDead))
+                    end
+                    local short = {}
+                    for ln in string.gmatch(debug.traceback("", 2), "[^\n]+") do
+                        short[#short + 1] = ln
+                        if #short >= 7 then break end
+                    end
+                    logged = logged + 1
+                    CS.System.IO.File.AppendAllText(path, string.format("[%.2f] MoveTo me=(%s,%s) to=(%s,%s) stop=%s usingSkill=%s %s\n%s\n",
+                        CS.UnityEngine.Time.realtimeSinceStartup, tostring(self.serverCoord.x), tostring(self.serverCoord.y),
+                        tostring(cell.x), tostring(cell.y), tostring(stopRange), tostring(self.usingSkillId), tInfo, table.concat(short, "\n")))
+                end)
+                return orig(self, cell, stopRange, onEndMove)
+            end
+        end
+        _G.Mod_StartTrackedTimer("MoveTraceInstall", 3.0, -1, function()
+            pcall(_G.Mod_InstallMoveTrace)
+        end)
+
         _G.Mod_RemoveBitMatIfNeeded = function()
             if _G.Mod_AutoRemoveBitMat == nil then
                 _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
