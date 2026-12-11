@@ -478,8 +478,15 @@ end
 _G.MOD_PRESET_KINDS = { PK = "PK", BOSS = "Boss", DUNGEON = "HL/QTQ" }
 _G.Mod_CombatPresetCache = _G.Mod_CombatPresetCache or {}
 
+local function Mod_GetCurrentCombatMode()
+    local mode = (_G.Mod_MultiMode_Current or "MODE1")
+    if mode ~= "MODE1" and mode ~= "MODE2" then mode = "MODE1" end
+    return mode
+end
+
 local function Mod_CombatPresetPrefKey(kind)
-    return string.format("Mod_CombatPreset_%s_%s", Mod_GetPresetRoleUid(), kind)
+    local mode = Mod_GetCurrentCombatMode()
+    return string.format("Mod_CombatPreset_%s_%s_%s", Mod_GetPresetRoleUid(), kind, mode)
 end
 
 -- Trả về { speed, rangeMult, detect, skills } hoặc nil nếu chưa ghi nhớ
@@ -507,7 +514,35 @@ end
 
 _G.Mod_CombatPresetLabel = function(kind)
     local short = (kind == "PK" and "PK") or (kind == "BOSS" and "Boss") or "HL/QTQ"
-    return string.format("Lưu %s(%d)", short, _G.Mod_GetCombatPreset(kind) and 1 or 0)
+    local mode = Mod_GetCurrentCombatMode()
+    local mTag = (mode == "MODE2") and "M2" or "M1"
+    return string.format("Lưu %s-%s", short, mTag)
+end
+
+_G.Mod_CombatPresetBtnImg = {}
+_G.Mod_CombatPresetColors = {
+    PK       = Color(0.72, 0.28, 0.18, 1),
+    BOSS     = Color(0.55, 0.35, 0.15, 1),
+    DUNGEON  = Color(0.18, 0.48, 0.72, 1),
+}
+local PRESET_GRAY = Color(0.35, 0.35, 0.35, 1)
+
+_G.Mod_RefreshCombatPresetBtn = function(kind)
+    if _G.Mod_CombatPresetBtnTxt and _G.Mod_CombatPresetBtnTxt[kind] then
+        pcall(function() _G.Mod_CombatPresetBtnTxt[kind].text = _G.Mod_CombatPresetLabel(kind) end)
+    end
+    if _G.Mod_CombatPresetBtnImg and _G.Mod_CombatPresetBtnImg[kind] then
+        pcall(function()
+            local hasPreset = _G.Mod_GetCombatPreset(kind) ~= nil
+            _G.Mod_CombatPresetBtnImg[kind].color = hasPreset and _G.Mod_CombatPresetColors[kind] or PRESET_GRAY
+        end)
+    end
+end
+
+_G.Mod_RefreshAllCombatPresetBtns = function()
+    for _, k in ipairs({"PK", "BOSS", "DUNGEON"}) do
+        _G.Mod_RefreshCombatPresetBtn(k)
+    end
 end
 
 _G.Mod_SaveCombatPreset = function(kind)
@@ -521,12 +556,11 @@ _G.Mod_SaveCombatPreset = function(kind)
         CS.UnityEngine.PlayerPrefs.Save()
     end)
     _G.Mod_CombatPresetCache[key] = nil
-    if _G.Mod_CombatPresetBtnTxt and _G.Mod_CombatPresetBtnTxt[kind] then
-        pcall(function() _G.Mod_CombatPresetBtnTxt[kind].text = _G.Mod_CombatPresetLabel(kind) end)
-    end
+    _G.Mod_RefreshCombatPresetBtn(kind)
     if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-        _G.FloatingWordUtility.QuickMsg(string.format("Đã lưu bộ cài đặt %s: Tốc %.1f | Tầm %.1fx | Phát hiện %d | %d skill",
-            _G.MOD_PRESET_KINDS[kind] or kind, speed, rangeMult, detect, (function() local n = 0; for _ in pairs(_G.Mod_CaptureAutoSkillStates()) do n = n + 1 end; return n end)()))
+        local mode = Mod_GetCurrentCombatMode()
+        _G.FloatingWordUtility.QuickMsg(string.format("Đã lưu bộ cài đặt %s [%s]: Tốc %.1f | Tầm %.1fx | Phát hiện %d | %d skill",
+            _G.MOD_PRESET_KINDS[kind] or kind, mode, speed, rangeMult, detect, (function() local n = 0; for _ in pairs(_G.Mod_CaptureAutoSkillStates()) do n = n + 1 end; return n end)()))
     end
 end
 
@@ -709,7 +743,8 @@ _G.Mod_AcquireCombatPreset = function(sourceName, kind)
     })
     _G.Mod_PresetAppliedFlag = true
     if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-        _G.FloatingWordUtility.QuickMsg("Đã áp dụng bộ cài đặt " .. tostring((_G.MOD_PRESET_KINDS and _G.MOD_PRESET_KINDS[kind]) or kind))
+        local mode = Mod_GetCurrentCombatMode()
+        _G.FloatingWordUtility.QuickMsg(string.format("Đã áp dụng bộ cài đặt %s [%s]", tostring((_G.MOD_PRESET_KINDS and _G.MOD_PRESET_KINDS[kind]) or kind), mode))
     end
     return true
 end
@@ -2029,11 +2064,25 @@ local function CreateModUI()
             end
 
             _G.Mod_MultiMode_Current = nextMode
+            _G.Mod_CombatPresetCache = {}
             pcall(function()
                 CS.UnityEngine.PlayerPrefs.SetString("Mod_MultiMode_Current", nextMode)
                 CS.UnityEngine.PlayerPrefs.Save()
             end)
+            pcall(function()
+                if _G.Mod_CombatOverrideMap then
+                    local kindMap = { AUTO_PK = "PK", AUTO_BOSS = "BOSS", AUTO_DUNGEON = "DUNGEON" }
+                    for src, _ in pairs(_G.Mod_CombatOverrideMap) do
+                        local kind = kindMap[src]
+                        if kind then _G.Mod_AcquireCombatPreset(src, kind) end
+                    end
+                end
+            end)
             if _G.ModUpdateFloatingSummonerBtn then _G.ModUpdateFloatingSummonerBtn() end
+
+            pcall(function()
+                if _G.Mod_RefreshAllCombatPresetBtns then _G.Mod_RefreshAllCombatPresetBtns() end
+            end)
 
             local notify = string.format("Đã chuyển sang [%s]!", nextMode)
             if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
@@ -6314,7 +6363,11 @@ local function CreateModUI()
                                         x = tx,
                                         y = ty
                                     })
-                                    _G.Mod_JiggleAfterTele(tx, ty)
+                                    -- Chỉ nhích khi thật sự bay từ xa về (khác map / cách > 4 ô). Lệch nhỏ do đang đuổi quái
+                                    -- thì KHÔNG nhích + đổi mỏ neo, tránh giật liên tục khi đang đánh.
+                                    if curMap ~= wildMapId or dist > 4 then
+                                        _G.Mod_JiggleAfterTele(tx, ty)
+                                    end
                                 end
                             end
                             isStillReturning = true
@@ -6423,12 +6476,31 @@ local function CreateModUI()
                         local atSpot, idx = _G.Mod_IsAtTrainSpot(2.0)
                         if not atSpot then return end
 
-                        -- Quét 8 ô; phải liên tục KHÔNG thấy quái 3 lần quét (0.3s) mới tele, tránh bỏ đi khi quái chỉ vừa khuất tầm
-                        if Mod_HasMonsterAroundMe(8) then _G.Mod_TrainEmptyScans = 0 return end
+                        -- Quét 8 ô; phải liên tục KHÔNG thấy quái 3 lần quét (0.3s) mới bắt đầu hút đồ, tránh bỏ đi khi quái chỉ vừa khuất tầm
+                        if Mod_HasMonsterAroundMe(8) then _G.Mod_TrainEmptyScans = 0; _G.Mod_TrainSweepPhase = nil return end
                         _G.Mod_TrainEmptyScans = (_G.Mod_TrainEmptyScans or 0) + 1
                         if _G.Mod_TrainEmptyScans < 3 then return end
 
                         local now = CS.UnityEngine.Time.realtimeSinceStartup
+
+                        -- Phase hút đồ: sweep 1 lần, chờ 1s cho server xử lý pickup, rồi mới tele
+                        if not _G.Mod_TrainSweepPhase then
+                            _G.Mod_TrainSweepPhase = "SWEEP"
+                            _G.Mod_TrainSweepTime = now
+                            if _G.Mod_SweepGroundItems then
+                                _G.Mod_SweepGroundItems({ allowMove = false })
+                            end
+                            return
+                        end
+                        if _G.Mod_TrainSweepPhase == "SWEEP" then
+                            if now - (_G.Mod_TrainSweepTime or 0) < 1.0 then return end
+                            if _G.Mod_SweepGroundItems then
+                                local res = _G.Mod_SweepGroundItems({ allowMove = false })
+                                if res and not res.isClean and now - (_G.Mod_TrainSweepTime or 0) < 3.0 then return end
+                            end
+                            _G.Mod_TrainSweepPhase = nil
+                        end
+
                         if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
                         _G.Mod_LastTrainRotateTime = now
                         _G.Mod_TrainEmptyScans = 0
@@ -8720,6 +8792,11 @@ local function CreateModUI()
                             if _G.Mod_StopBossDeathRushAndJiggle then
                                 _G.Mod_StopBossDeathRushAndJiggle("State 6 Loot Move")
                             end
+                        end
+
+                        -- Sweep đồ liên tục trong thời gian loot
+                        if _G.Mod_SweepGroundItems then
+                            pcall(function() _G.Mod_SweepGroundItems({ allowMove = false }) end)
                         end
 
                         if nowRealtime < lootStart + lootDuration then
@@ -18771,23 +18848,23 @@ local function CreateModUI()
                 CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN")
                 curY = curY - 5
                 _G.Mod_CombatPresetBtnTxt = {}
+                _G.Mod_CombatPresetBtnImg = _G.Mod_CombatPresetBtnImg or {}
                 do
                     local gap = 6
                     local presetW = math.floor((btnW - gap * 2) / 3)
-                    local presetKinds = {
-                        { kind = "PK", color = Color(0.72, 0.28, 0.18, 1) },
-                        { kind = "BOSS", color = Color(0.55, 0.35, 0.15, 1) },
-                        { kind = "DUNGEON", color = Color(0.18, 0.48, 0.72, 1) },
-                    }
-                    for i, pk in ipairs(presetKinds) do
-                        local pGo = GameObject("SaveCombatPreset_" .. pk.kind)
+                    local presetKinds = { "PK", "BOSS", "DUNGEON" }
+                    local grayColor = Color(0.35, 0.35, 0.35, 1)
+                    for i, kind in ipairs(presetKinds) do
+                        local pGo = GameObject("SaveCombatPreset_" .. kind)
                         pGo.transform:SetParent(contentGo.transform, false)
                         local pRt = pGo:AddComponent(typeof(RectTransform))
                         pRt.anchorMin, pRt.anchorMax, pRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                         pRt.anchoredPosition = Vector2(btnX + (i - 1) * (presetW + gap), curY)
                         pRt.sizeDelta = Vector2(presetW, 35)
                         local pImg = pGo:AddComponent(typeof(Image))
-                        pImg.color = pk.color
+                        local hasPreset = _G.Mod_GetCombatPreset and _G.Mod_GetCombatPreset(kind) ~= nil
+                        pImg.color = hasPreset and (_G.Mod_CombatPresetColors[kind] or grayColor) or grayColor
+                        _G.Mod_CombatPresetBtnImg[kind] = pImg
                         local pTxtGo = GameObject("Text")
                         pTxtGo.transform:SetParent(pGo.transform, false)
                         local pTxtRt = pTxtGo:AddComponent(typeof(RectTransform))
@@ -18795,19 +18872,57 @@ local function CreateModUI()
                         pTxtRt.sizeDelta = Vector2(0, 0)
                         local pTxt = pTxtGo:AddComponent(typeof(Text))
                         pTxt.raycastTarget = false
-                        pTxt.text = _G.Mod_CombatPresetLabel(pk.kind)
+                        pTxt.text = _G.Mod_CombatPresetLabel(kind)
                         pTxt.fontSize = 12
                         pTxt.color = Color.white
                         pTxt.alignment = TextAnchor.MiddleCenter
                         if defaultFont then pTxt.font = defaultFont end
-                        _G.Mod_CombatPresetBtnTxt[pk.kind] = pTxt
+                        _G.Mod_CombatPresetBtnTxt[kind] = pTxt
                         local pBtn = pGo:AddComponent(typeof(Button))
-                        local capturedKind = pk.kind
+                        local capturedKind = kind
                         pBtn.onClick:AddListener(function()
                             if _G.Mod_SaveCombatPreset then _G.Mod_SaveCombatPreset(capturedKind) end
                         end)
                     end
-                    curY = curY - 45
+                    curY = curY - 40
+
+                    local delGo = GameObject("ClearCombatPresets")
+                    delGo.transform:SetParent(contentGo.transform, false)
+                    local delRt = delGo:AddComponent(typeof(RectTransform))
+                    delRt.anchorMin, delRt.anchorMax, delRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                    delRt.anchoredPosition = Vector2(btnX, curY)
+                    delRt.sizeDelta = Vector2(btnW, 30)
+                    local delImg = delGo:AddComponent(typeof(Image))
+                    delImg.color = Color(0.5, 0.18, 0.18, 1)
+                    local delTxtGo = GameObject("Text")
+                    delTxtGo.transform:SetParent(delGo.transform, false)
+                    local delTxtRt = delTxtGo:AddComponent(typeof(RectTransform))
+                    delTxtRt.anchorMin, delTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                    delTxtRt.sizeDelta = Vector2(0, 0)
+                    local delTxt = delTxtGo:AddComponent(typeof(Text))
+                    delTxt.raycastTarget = false
+                    delTxt.text = "Xóa Preset"
+                    delTxt.fontSize = 12
+                    delTxt.color = Color.white
+                    delTxt.alignment = TextAnchor.MiddleCenter
+                    if defaultFont then delTxt.font = defaultFont end
+                    local delBtn = delGo:AddComponent(typeof(Button))
+                    delBtn.onClick:AddListener(function()
+                        pcall(function()
+                            local mode = Mod_GetCurrentCombatMode()
+                            for _, k in ipairs({"PK", "BOSS", "DUNGEON"}) do
+                                local key = Mod_CombatPresetPrefKey(k)
+                                CS.UnityEngine.PlayerPrefs.DeleteKey(key)
+                                _G.Mod_CombatPresetCache[key] = nil
+                            end
+                            CS.UnityEngine.PlayerPrefs.Save()
+                            if _G.Mod_RefreshAllCombatPresetBtns then _G.Mod_RefreshAllCombatPresetBtns() end
+                            if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                                _G.FloatingWordUtility.QuickMsg("Đã xóa tất cả preset của " .. mode)
+                            end
+                        end)
+                    end)
+                    curY = curY - 40
                 end
 
                 -- Tự động tính toán tổng chiều cao content để cuộn mượt mà
