@@ -199,6 +199,7 @@ _G.Mod_JiggleAfterTele = function(x, y, force, mapId)
     _G.Mod_JigglePending = st
     -- Dừng đường đi cũ ngay khi gửi lệnh tele
     _G.Mod_SetHookAnchor(x, y)
+    if _G.Mod_FileLog then _G.Mod_FileLog(string.format("JIGGLE cho dat chan (%d,%d) force=%s", x, y, tostring(force)), true) end
     if _G.WriteLog then _G.WriteLog(string.format("[TrainJiggle] cho dat chan tai (%d,%d) force=%s", x, y, tostring(force))) end
     -- Thăm dò 0.2s/lần (tối đa 12s): ngay khi nhân vật đã đứng ở điểm farm (đúng map) thì nhích 1 ô rồi quay lại đúng điểm
     _G.Mod_StartTrackedTimer("TrainJiggle", 0.2, 60, function()
@@ -211,6 +212,7 @@ _G.Mod_JiggleAfterTele = function(x, y, force, mapId)
             local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
             if math.max(math.abs(mx - x), math.abs(my - y)) > 2 then return end -- chưa đặt chân tới điểm farm
             st.done = true
+            _G.Mod_FileLog(string.format("JIGGLE dat chan (%d,%d) -> nhich (%d,%d) me=(%s,%s)", x, y, x + 1, y, tostring(mx), tostring(my)))
             -- Giả lập người chơi click đi 1 ô: hủy dữ liệu auto tìm đường + đường đang chạy, rồi ra lệnh đi tay
             if _G.PathFinderManager and _G.PathFinderManager.ResetData then
                 pcall(_G.PathFinderManager.ResetData)
@@ -1373,6 +1375,49 @@ local function CreateModUI()
             end)
         end
         _G.Mod_StartContextPresetLoop()
+
+        -- [DEBUG] Log bãi train: vừa hiện QuickMsg vừa ghi <persistentDataPath>/MyModLog.txt (xóa trắng mỗi phiên)
+        _G.Mod_FileLog = function(msg, quiet)
+            pcall(function()
+                local t = CS.UnityEngine.Time.realtimeSinceStartup
+                local path = CS.UnityEngine.Application.persistentDataPath .. "/MyModLog.txt"
+                CS.System.IO.File.AppendAllText(path, string.format("[%.2f] %s\n", t, tostring(msg)))
+                if not quiet and _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                    _G.FloatingWordUtility.QuickMsg(tostring(msg))
+                end
+            end)
+        end
+        pcall(function()
+            CS.System.IO.File.WriteAllText(CS.UnityEngine.Application.persistentDataPath .. "/MyModLog.txt", "== MyModLog start ==\n")
+        end)
+        -- Bọc NetManager.Send: mọi lệnh ReqCallFlag (tele) đều ghi lại kèm nơi gọi (dòng trong EmmyluaDebug.lua)
+        _G.Mod_InstallTeleLog = function()
+            local NM = _G.NetManager
+            if _G.Mod_TeleLogInstalled or not (NM and NM.Send and _G.MapMessage and _G.MapMessage.ReqCallFlag) then return end
+            _G.Mod_TeleLogInstalled = true
+            local origSend = NM.Send
+            NM.Send = function(id, data, ...)
+                if id == _G.MapMessage.ReqCallFlag and type(data) == "table" then
+                    pcall(function()
+                        local me = _G.RoleManager and _G.RoleManager.me
+                        local mx = me and me.serverCoord and me.serverCoord.x
+                        local my = me and me.serverCoord and me.serverCoord.y
+                        local callers = {}
+                        for ln in string.gmatch((debug and debug.traceback and debug.traceback("", 2)) or "", "[^\n]+") do
+                            local l = string.match(ln, ":(%d+):")
+                            if l then callers[#callers + 1] = l end
+                            if #callers >= 4 then break end
+                        end
+                        _G.Mod_FileLog(string.format("TELE -> map %s (%s,%s) | me=(%s,%s) | lines %s",
+                            tostring(data.mapId), tostring(data.x), tostring(data.y), tostring(mx), tostring(my), table.concat(callers, ",")))
+                    end)
+                end
+                return origSend(id, data, ...)
+            end
+        end
+        _G.Mod_StartTrackedTimer("TeleLogInstall", 3.0, -1, function()
+            pcall(_G.Mod_InstallTeleLog)
+        end)
 
         -- [DEBUG] Ghi vết lệnh di chuyển của nhân vật khi đang auto đánh (tìm nguyên nhân nhích/giật).
         -- File: <persistentDataPath>/MyModMoveTrace.txt, xóa trắng mỗi phiên, tối đa 400 dòng.
@@ -6336,6 +6381,7 @@ local function CreateModUI()
                             if nowRealtime - (_G.Mod_LastTrainTeleportTime or 0) >= 1.0 then
                                 _G.Mod_LastTrainTeleportTime = nowRealtime
                                 if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag and wildMapId then
+                                    _G.Mod_FileLog(string.format("RETURN-TRAIN keo ve bai 1 (%s,%s): curMap=%s wild=%s dist=%.1f cell=(%s,%s)", tostring(tx), tostring(ty), tostring(curMap), tostring(wildMapId), dist, tostring(meX), tostring(meY)))
                                     -- Gửi lệnh triệu hồi đến map hoang dã bãi train tại tọa độ (tx, ty)
                                     _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
                                         mapId = wildMapId,
@@ -6511,6 +6557,7 @@ local function CreateModUI()
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
                                 mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
+                            _G.Mod_FileLog(string.format("ROTATE het quai: bai %d -> %d (%d,%d) scans ok", idx, (idx % #trainSpots) + 1, nxt.x, nxt.y))
                             _G.Mod_TrainRotateTarget = { x = nxt.x, y = nxt.y, t = now }
                             _G.Mod_JiggleAfterTele(nxt.x, nxt.y, true, curMap)
                         end
