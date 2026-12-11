@@ -6538,23 +6538,18 @@ local function CreateModUI()
                             end
                         end
 
-                        -- Quét 8 ô. Mỗi lần quét thấy KHÔNG còn quái: hút đồ dưới đất ngay (không chờ).
-                        -- Đủ 3 lần quét liên tiếp (0.3s) -> thu hồi đồ rác trong túi (như mở rương vàng) rồi tele sang bãi kế.
-                        if Mod_HasMonsterAroundMe(8) then _G.Mod_TrainEmptyScans = 0 return end
-                        _G.Mod_TrainEmptyScans = (_G.Mod_TrainEmptyScans or 0) + 1
-                        if _G.Mod_SweepGroundItems then
-                            pcall(_G.Mod_SweepGroundItems, { allowMove = false })
-                        end
-                        if _G.Mod_TrainEmptyScans < 3 then return end
-
+                        -- Quét 8 ô: KHÔNG còn quái -> hút đồ dưới đất 1 lần rồi tele sang bãi kế ngay (không chờ quét lặp)
+                        if Mod_HasMonsterAroundMe(8) then return end
                         local now = CS.UnityEngine.Time.realtimeSinceStartup
                         if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
                         _G.Mod_LastTrainRotateTime = now
+                        if _G.Mod_SweepGroundItems then
+                            pcall(_G.Mod_SweepGroundItems, { allowMove = false })
+                        end
                         if _G.Mod_PerformBagRecycle and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
                             _G.Mod_LastRotateRecycleTime = now
                             pcall(_G.Mod_PerformBagRecycle)
                         end
-                        _G.Mod_TrainEmptyScans = 0
 
                         local nxt = trainSpots[(idx % #trainSpots) + 1]
                         if _G.WriteLog then _G.WriteLog(string.format("[TrainRotate] Het quai -> bai %d -> %d (%d,%d)", idx, (idx % #trainSpots) + 1, nxt.x, nxt.y)) end
@@ -6564,7 +6559,7 @@ local function CreateModUI()
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
                                 mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
-                            _G.Mod_FileLog(string.format("ROTATE het quai: bai %d -> %d (%d,%d) scans ok", idx, (idx % #trainSpots) + 1, nxt.x, nxt.y))
+                            _G.Mod_FileLog(string.format("ROTATE het quai: bai %d -> %d (%d,%d)", idx, (idx % #trainSpots) + 1, nxt.x, nxt.y))
                             _G.Mod_TrainRotateTarget = { x = nxt.x, y = nxt.y, t = now }
                             _G.Mod_JiggleAfterTele(nxt.x, nxt.y, true, curMap)
                         end
