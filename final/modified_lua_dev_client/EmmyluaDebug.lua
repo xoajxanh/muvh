@@ -689,6 +689,10 @@ local function Mod_ApplyClientCombatStatsValues(speedVal, rangeMultVal, detectVa
                     _G.QiJiHelperData.SettingData.KillMonsterScope = fallbackKillScope
                 end
             end
+            -- Áp lại tầm skill để mức sàn Liên Lôi Chú theo kịp giá trị Phát hiện địch mới
+            if _G.Mod_ApplyAttackRangeMultiplier then
+                _G.Mod_ApplyAttackRangeMultiplier(_G.Mod_CustomAttackRangeMultiplier)
+            end
         end
         CS.UnityEngine.PlayerPrefs.Save()
     end)
@@ -4731,6 +4735,18 @@ local function CreateModUI()
                                 skillData._originalReleaseDistance = skillData.releaseDistance
                             end
                             skillData.releaseDistance = skillData._originalReleaseDistance * mult
+                        end
+                    end
+                    -- Liên Lôi Chú (Sum): tầm cast không được thấp hơn "Phát hiện địch".
+                    -- Nếu thấp hơn, game coi quái trong vùng phát hiện nhưng ngoài tầm skill -> áp sát liên tục (nhích/giật ở bãi).
+                    local scope = tonumber(_G.Mod_CustomAttackRange) or 0
+                    if scope > 0 then
+                        for _, skillData in pairs(skillDic) do
+                            local g = skillData.groupId
+                            if (g == 16010100 or g == 16011100 or g == 16012100)
+                                and type(skillData.releaseDistance) == "number" and skillData.releaseDistance < scope then
+                                skillData.releaseDistance = scope
+                            end
                         end
                     end
                 end
