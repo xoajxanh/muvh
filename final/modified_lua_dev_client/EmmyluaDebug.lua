@@ -1348,16 +1348,19 @@ local function CreateModUI()
                     local mapId = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
                     if mapId == 0 or mapId == 1001 then return end
                     local GROUP = 26060100
-                    local meSkills = me.skills or (_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.skills)
-                    if meSkills and next(meSkills) ~= nil and not meSkills[GROUP] then return end -- chưa học
+                    -- ID skill đổi theo cấp (26060101..26060110): lấy đúng ID cấp đang học theo nhóm
+                    local sid, lv = _G.Mod_GetSummonerSkillByLevel(26060101)
+                    local meSkills = (_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.skills) or me.skills
+                    local learned = meSkills and meSkills[GROUP] and meSkills[GROUP].sid
+                    if meSkills and next(meSkills) ~= nil and not learned then return end -- chưa học
                     if _G.Mod_GetFormSkillRemainCD and _G.Mod_GetFormSkillRemainCD(GROUP) > 0 then return end
                     local now = CS.UnityEngine.Time.realtimeSinceStartup
                     if now - (_G.Mod_LastCongTranDiaTime or -100) < 5.0 then return end
                     _G.Mod_LastCongTranDiaTime = now
                     if _G.Mod_CastSkillByGroup then
-                        _G.Mod_CastSkillByGroup(GROUP, 26060101, nil, true)
+                        _G.Mod_CastSkillByGroup(GROUP, sid or 26060101, nil, true)
                         if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                            _G.FloatingWordUtility.QuickMsg("[SUM] Auto Cổng Trận Địa")
+                            _G.FloatingWordUtility.QuickMsg("[SUM] Auto Cổng Trận Địa Lv" .. tostring(lv or 1))
                         end
                     end
                 end)
