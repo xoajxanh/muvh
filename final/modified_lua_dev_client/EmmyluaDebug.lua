@@ -6469,6 +6469,25 @@ local function CreateModUI()
                         if not idx then return end
                         if not trainMapId and bestD > 60 then return end
 
+                        -- Vừa gửi lệnh tele sang bãi kế: chờ nhân vật thật sự tới nơi (tối đa 6s) và đứng thêm 1.5s cho
+                        -- quái bãi mới hiện ra rồi mới xét xoay tiếp. Không có chốt này, vị trí còn ở bãi cũ -> tele lặp
+                        -- (hoặc xoay ngược ngay khi chưa thấy quái) -> giằng co/lag khi vòng từ điểm cuối về điểm đầu.
+                        local rt = _G.Mod_TrainRotateTarget
+                        if rt then
+                            local nowR = CS.UnityEngine.Time.realtimeSinceStartup
+                            local dR = math.max(math.abs(mx - rt.x), math.abs(my - rt.y))
+                            if nowR - rt.t > 6 then
+                                _G.Mod_TrainRotateTarget = nil
+                            elseif dR > 3 then
+                                _G.Mod_TrainEmptyScans = 0
+                                return
+                            else
+                                rt.arrived = rt.arrived or nowR
+                                if nowR - rt.arrived < 1.5 then _G.Mod_TrainEmptyScans = 0 return end
+                                _G.Mod_TrainRotateTarget = nil
+                            end
+                        end
+
                         -- Quét 8 ô. Mỗi lần quét thấy KHÔNG còn quái: hút đồ dưới đất ngay (không chờ).
                         -- Đủ 3 lần quét liên tiếp (0.3s) -> thu hồi đồ rác trong túi (như mở rương vàng) rồi tele sang bãi kế.
                         if Mod_HasMonsterAroundMe(8) then _G.Mod_TrainEmptyScans = 0 return end
@@ -6492,6 +6511,7 @@ local function CreateModUI()
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
                                 mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
+                            _G.Mod_TrainRotateTarget = { x = nxt.x, y = nxt.y, t = now }
                             _G.Mod_JiggleAfterTele(nxt.x, nxt.y, true, curMap)
                         end
                     end)
