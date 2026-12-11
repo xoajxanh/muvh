@@ -589,6 +589,18 @@ _G.Mod_SaveCombatPreset = function(kind)
     end
 end
 
+-- Xóa bộ đã lưu của Mode hiện tại. MODE1 còn đọc cả key cũ (chưa chia Mode) nên phải xóa luôn key đó.
+_G.Mod_ClearCombatPreset = function(kind)
+    local key = Mod_CombatPresetPrefKey(kind)
+    pcall(function()
+        CS.UnityEngine.PlayerPrefs.DeleteKey(key)
+        if Mod_GetCurrentCombatMode() == "MODE1" then
+            CS.UnityEngine.PlayerPrefs.DeleteKey(string.format("Mod_CombatPreset_%s_%s", Mod_GetPresetRoleUid(), kind))
+        end
+    end)
+    _G.Mod_CombatPresetCache[key] = nil
+end
+
 local function Mod_SaveClientBaseSnapshotToPrefs(snap)
     pcall(function()
         if snap then
@@ -14701,7 +14713,17 @@ local function CreateModUI()
             titleTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then titleTxt.font = defaultFont end
 
-            -- 2. TẠO KHUNG CUỘN SCROLLVIEW CHO KHỐI NHẶT ĐỒ (Top: Y = -95 -> -430, Height = 335px)
+            local titleLineGo = GameObject("AutoLootTitleLine")
+            titleLineGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.NangCaoUIList, titleLineGo)
+            local titleLineRt = titleLineGo:AddComponent(typeof(RectTransform))
+            titleLineRt.anchorMin, titleLineRt.anchorMax, titleLineRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            titleLineRt.anchoredPosition = Vector2(10, -95)
+            titleLineRt.sizeDelta = Vector2(700, 1)
+            local titleLineImg = titleLineGo:AddComponent(typeof(Image))
+            titleLineImg.color = Color(0.4, 0.4, 0.4, 0.8)
+
+            -- 2. Popup cài đặt nhặt đồ
             local lootPopup = _G.Mod_CreateModPopup("AutoLootPopup", "[ CÀI ĐẶT NHẶT ĐỒ ]", 420, 450)
             local contentGo, contentRt = lootPopup.contentGo, lootPopup.contentRt
 
@@ -14900,8 +14922,8 @@ local function CreateModUI()
             local curY = -5
 
             -- TỰ ĐỘNG NHẶT (Trái, Height = 30) & 2 nút PA NHẶT (Phải, Height = 30, Font = 12)
-            CreateToggle("TỰ ĐỘNG NHẶT", "AutoPick_Enabled", 10, -95, 225, nil, nil, 30)
-            _G.Mod_CreateSettingsBtn(240, -95, lootPopup, 110)
+            CreateToggle("TỰ ĐỘNG NHẶT", "AutoPick_Enabled", 10, -108, 225, nil, nil, 30)
+            _G.Mod_CreateSettingsBtn(240, -108, lootPopup, 110)
 
             if _G.AutoPick_Mode == nil then
                 _G.AutoPick_Mode = CS.UnityEngine.PlayerPrefs.GetInt("AutoPick_Mode", 1)
@@ -15181,8 +15203,8 @@ local function CreateModUI()
 
             local kScrollRt = kScrollGo:AddComponent(typeof(RectTransform))
             kScrollRt.anchorMin, kScrollRt.anchorMax, kScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            kScrollRt.anchoredPosition = Vector2(370, -95)
-            kScrollRt.sizeDelta = Vector2(340, 130)
+            kScrollRt.anchoredPosition = Vector2(370, -108)
+            kScrollRt.sizeDelta = Vector2(340, 70)
 
             local kScrollImg = kScrollGo:AddComponent(typeof(Image))
             kScrollImg.color = Color(0, 0, 0, 0.01)
@@ -15205,28 +15227,14 @@ local function CreateModUI()
             local kContentRt = kContentGo:AddComponent(typeof(RectTransform))
             kContentRt.anchorMin, kContentRt.anchorMax, kContentRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
             kContentRt.anchoredPosition = Vector2(0, 0)
-            kContentRt.sizeDelta = Vector2(0, 135)
+            kContentRt.sizeDelta = Vector2(0, 70)
 
             kScrollRect.viewport = kVpRt
             kScrollRect.content = kContentRt
 
-            -- --- PHẦN 1: [ INFO KUNDUN BOSS ] ---
-            local titleGoKundun = GameObject("KundunTitle")
-            titleGoKundun.transform:SetParent(kContentGo.transform, false)
-            _G.KundunTitleGo = titleGoKundun
-            local titleRtK = titleGoKundun:AddComponent(typeof(RectTransform))
-            titleRtK.anchorMin, titleRtK.anchorMax, titleRtK.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            titleRtK.anchoredPosition = Vector2(0, -5)
-            titleRtK.sizeDelta = Vector2(340, 20)
-            local titleTxtK = titleGoKundun:AddComponent(typeof(Text))
-            titleTxtK.raycastTarget = false
-            titleTxtK.text = "[ INFO KUNDUN BOSS ]"
-            titleTxtK.color = Color(1, 0.8, 0, 1)
-            titleTxtK.fontSize = 16
-            titleTxtK.alignment = TextAnchor.MiddleCenter
-            if defaultFont then titleTxtK.font = defaultFont end
-
-            local kundunTabY = -29
+            -- Info Kundun: tab tier + Thánh Cốt / Phù Văn cùng 1 dòng (không còn tiêu đề riêng)
+            _G.KundunTitleGo = nil
+            local kundunTabY = -3
 
             -- Tab C3 - C12
             local function CreateTabBtn(label, tabName, xPos, yPos)
@@ -15273,7 +15281,7 @@ local function CreateModUI()
             sep3Go.transform:SetParent(kContentGo.transform, false)
             local sep3Rt = sep3Go:AddComponent(typeof(RectTransform))
             sep3Rt.anchorMin, sep3Rt.anchorMax, sep3Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            sep3Rt.anchoredPosition = Vector2(0, -60)
+            sep3Rt.anchoredPosition = Vector2(0, -28)
             sep3Rt.sizeDelta = Vector2(340, 14)
             local sep3Txt = sep3Go:AddComponent(typeof(Text))
             sep3Txt.raycastTarget = false
@@ -15284,24 +15292,23 @@ local function CreateModUI()
             sep3Txt.text = "------------------------------------------------------------------------------------------------------------------------"
 
             _G.KundunUILabelPool = {}
-            local kRowY = -76
+            local kRowY = -42
             for i = 1, 2 do
                 local rowGo = GameObject("KundunRow_" .. i)
                 rowGo.transform:SetParent(kContentGo.transform, false)
                 local rt = rowGo:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                rt.anchoredPosition = Vector2(10, kRowY)
-                rt.sizeDelta = Vector2(330, 22)
+                rt.anchoredPosition = Vector2(4 + (i - 1) * 170, kRowY)
+                rt.sizeDelta = Vector2(168, 22)
                 local txt = rowGo:AddComponent(typeof(Text))
                 txt.raycastTarget = false
                 txt.color = Color.white
-                txt.fontSize = 15
+                txt.fontSize = 14
                 txt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then txt.font = defaultFont end
                 txt.text = ""
 
                 table.insert(_G.KundunUILabelPool, txt)
-                kRowY = kRowY - 24
             end
 
             -- --- PHẦN 2: [ THÔNG BÁO KUNDUN BOSS ] ---
@@ -15315,9 +15322,9 @@ local function CreateModUI()
             table.insert(_G.NangCaoUIList, notifToggleGo)
             local notifTRt = notifToggleGo:AddComponent(typeof(RectTransform))
             notifTRt.anchorMin, notifTRt.anchorMax, notifTRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            notifTRt.anchoredPosition = Vector2(10, -130)
+            notifTRt.anchoredPosition = Vector2(10, -143)
             notifTRt.sizeDelta = Vector2(225, 30)
-            _G.Mod_CreateSettingsBtn(240, -130, notifPopup, 110)
+            _G.Mod_CreateSettingsBtn(240, -143, notifPopup, 110)
 
             local notifBgImg = notifToggleGo:AddComponent(typeof(Image))
             notifBgImg.raycastTarget = true
@@ -17314,7 +17321,7 @@ local function CreateModUI()
             table.insert(_G.NangCaoUIList, vLineGo)
             local vLineRt = vLineGo:AddComponent(typeof(RectTransform))
             vLineRt.anchorMin, vLineRt.anchorMax, vLineRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            vLineRt.anchoredPosition = Vector2(10, -233)
+            vLineRt.anchoredPosition = Vector2(10, -190)
             vLineRt.sizeDelta = Vector2(700, 2)
             local vLineImg = vLineGo:AddComponent(typeof(Image))
             vLineImg.color = Color(0.4, 0.4, 0.4, 0.6)
@@ -17325,7 +17332,7 @@ local function CreateModUI()
             table.insert(_G.NangCaoUIList, ChucNangTitle)
             local titleRt = ChucNangTitle:AddComponent(typeof(RectTransform))
             titleRt.anchorMin, titleRt.anchorMax, titleRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            titleRt.anchoredPosition = Vector2(10, -240)
+            titleRt.anchoredPosition = Vector2(10, -197)
             titleRt.sizeDelta = Vector2(700, 25)
             local ChucNangTitleTxt = ChucNangTitle:AddComponent(typeof(Text))
             ChucNangTitleTxt.raycastTarget = false
@@ -17342,8 +17349,8 @@ local function CreateModUI()
 
             local scrollRt = scrollGo:AddComponent(typeof(RectTransform))
             scrollRt.anchorMin, scrollRt.anchorMax, scrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            scrollRt.anchoredPosition = Vector2(217, -270)
-            scrollRt.sizeDelta = Vector2(285, 300)
+            scrollRt.anchoredPosition = Vector2(10, -228)
+            scrollRt.sizeDelta = Vector2(700, 305)
 
             local scrollImg = scrollGo:AddComponent(typeof(Image))
             scrollImg.color = Color(0, 0, 0, 0.01)
@@ -17364,8 +17371,11 @@ local function CreateModUI()
             local contentGo = GameObject("Content")
             contentGo.transform:SetParent(viewportGo.transform, false)
             local contentRt = contentGo:AddComponent(typeof(RectTransform))
-            contentRt.anchorMin, contentRt.anchorMax, contentRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
+            -- Content thiết kế rộng 810 (3 cột x 260), thu nhỏ 0.864 để vừa khung 700
+            contentRt.anchorMin, contentRt.anchorMax, contentRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             contentRt.anchoredPosition = Vector2(0, 0)
+            contentRt.sizeDelta = Vector2(810, 100)
+            contentGo.transform.localScale = CS.UnityEngine.Vector3(0.864, 0.864, 1)
 
             local contentImg = contentGo:AddComponent(typeof(Image))
             contentImg.color = Color(0, 0, 0, 0.01)
@@ -17385,7 +17395,12 @@ local function CreateModUI()
                     end
                 end
 
-                local btnX = 10
+                -- 3 cột (row-major): mỗi nhóm (SectionHeader) lần lượt vào cột 1 -> 2 -> 3 rồi xuống hàng dưới
+                local colX = { 5, 275, 545 }
+                local colY = { -5, -5, -5 }
+                local curCol = 0
+                local groupCount = 0
+                local btnX = colX[1]
                 local btnW = 260
                 local curY = -5
 
@@ -17395,6 +17410,11 @@ local function CreateModUI()
                 --        HỖ TRỢ CHUNG và TRIỆU HỒI SƯ (SUM) kèm đường kẻ phân cách mờ.
                 -- =========================================================================
                 local function CreateSectionHeader(titleText)
+                    if curCol > 0 then colY[curCol] = curY end
+                    groupCount = groupCount + 1
+                    curCol = ((groupCount - 1) % 3) + 1
+                    btnX = colX[curCol]
+                    curY = colY[curCol]
                     local hGo = GameObject("SectionHeader_" .. tostring(titleText))
                     hGo.transform:SetParent(contentGo.transform, false)
                     local rt = hGo:AddComponent(typeof(RectTransform))
@@ -18818,9 +18838,7 @@ local function CreateModUI()
                         pcall(function()
                             local mode = Mod_GetCurrentCombatMode()
                             for _, k in ipairs({"MAP_AN", "DUNGEON", "PK", "BOSS"}) do
-                                local key = Mod_CombatPresetPrefKey(k)
-                                CS.UnityEngine.PlayerPrefs.DeleteKey(key)
-                                _G.Mod_CombatPresetCache[key] = nil
+                                _G.Mod_ClearCombatPreset(k)
                             end
                             CS.UnityEngine.PlayerPrefs.Save()
                             if _G.Mod_ReleaseCombatOverride then _G.Mod_ReleaseCombatOverride("DEFAULT_BOSS") end
@@ -18834,7 +18852,10 @@ local function CreateModUI()
                 end
 
                 -- Tự động tính toán tổng chiều cao content để cuộn mượt mà
-                contentRt.sizeDelta = Vector2(0, math.abs(curY) + 20)
+                if curCol > 0 then colY[curCol] = curY end
+                local maxDepth = 0
+                for c = 1, 3 do maxDepth = math.max(maxDepth, math.abs(colY[c])) end
+                contentRt.sizeDelta = Vector2(810, maxDepth + 20)
             end
 
             _G.ModRebuildKundunHoTroContent = RebuildKundunHoTroContent
@@ -18851,7 +18872,7 @@ local function CreateModUI()
 
             local secretInputRt = secretInputGo:AddComponent(typeof(RectTransform))
             secretInputRt.anchorMin, secretInputRt.anchorMax, secretInputRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            secretInputRt.anchoredPosition = Vector2(430, -525)
+            secretInputRt.anchoredPosition = Vector2(430, -543)
             secretInputRt.sizeDelta = Vector2(210, 32)
 
             local sBg = GameObject("Bg")
@@ -18901,7 +18922,7 @@ local function CreateModUI()
 
             local loadBtnRt = loadBtnGo:AddComponent(typeof(RectTransform))
             loadBtnRt.anchorMin, loadBtnRt.anchorMax, loadBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            loadBtnRt.anchoredPosition = Vector2(645, -525)
+            loadBtnRt.anchoredPosition = Vector2(645, -543)
             loadBtnRt.sizeDelta = Vector2(70, 32)
 
             local loadBtnImg = loadBtnGo:AddComponent(typeof(Image))
