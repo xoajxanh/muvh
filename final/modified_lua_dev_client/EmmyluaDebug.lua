@@ -534,7 +534,7 @@ _G.Mod_CombatPresetLabel = function(kind)
     local short = (kind == "PK" and "PK") or (kind == "BOSS" and "Boss") or "HL/QTQ"
     local mode = Mod_GetCurrentCombatMode()
     local mTag = (mode == "MODE2") and "M2" or "M1"
-    return string.format("Lưu %s-%s", short, mTag)
+    return short
 end
 
 _G.Mod_CombatPresetBtnImg = {}
@@ -1309,6 +1309,29 @@ local function CreateModUI()
             end)
         end
         _G.Mod_StartAutoCongTranDiaLoop()
+
+        _G.Mod_RemoveBitMatIfNeeded = function()
+            if _G.Mod_AutoRemoveBitMat == nil then
+                _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
+            end
+            if not (_G.Mod_AutoRemoveBitMat and _G.Mod_AutoPK_Enabled) then return end
+            pcall(function()
+                local data, ctrl = _G.QiJiHelperData, _G.QiJiHelperController
+                if not (data and ctrl) then return end
+                local skillId, _, groupId = _G.Mod_GetSummonerSkillByLevel(26030101)
+                if not groupId or groupId == 0 then groupId = 26030100 end
+                local changed = false
+                local sel = data.GetSelfSelSkill and data.GetSelfSelSkill(groupId)
+                if sel and sel.isOpen then ctrl.SetSelfSelSkill(skillId, false); changed = true end
+                local buff = data.GetBuffSkill and data.GetBuffSkill(groupId)
+                if buff and buff.isOpen then ctrl.SetMeBuffSkill(skillId, false); changed = true end
+                if changed then
+                    if ctrl.Save then ctrl.Save() end
+                    local ui = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("Preference_QiJiHelperUI")
+                    if ui and ui.Refresh then ui:Refresh() end
+                end
+            end)
+        end
 
         _G.Mod_GetFormSkillRemainCD = function(groupId)
             local me = _G.RoleManager and _G.RoleManager.me
@@ -11282,6 +11305,10 @@ local function CreateModUI()
 
                                     local nowTime = CS.UnityEngine.Time.realtimeSinceStartup
 
+                                    if (nowTime - (_G.Mod_LastBitMatCheckTime or 0)) >= 1 then
+                                        _G.Mod_LastBitMatCheckTime = nowTime
+                                        if _G.Mod_RemoveBitMatIfNeeded then _G.Mod_RemoveBitMatIfNeeded() end
+                                    end
 
                                     -- Tự động chuyển sang PK Guild nếu đang là Hòa Bình (0) hoặc nil (chống spam liên tục mỗi frame)
                                     if (me.PKMode == 0 or me.PKMode == nil) and _G.NetManager and _G.RoleMessage then
@@ -17572,7 +17599,12 @@ local function CreateModUI()
                     if _G.Mod_AutoCongTranDia == nil then
                         _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
                     end
-                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX, curY, btnW, nil, contentGo, 35)
+                    if _G.Mod_AutoRemoveBitMat == nil then
+                        _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
+                    end
+                    local halfW = math.floor((btnW - 6) / 2)
+                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 35, 11)
+                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 35, 11)
                     curY = curY - 45
                     curY = curY - 5
                     CreateSectionSeparator()
