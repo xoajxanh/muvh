@@ -178,19 +178,11 @@ end
 
 -- [MOD FEATURE]: Sau khi tele (ReqCallFlag) tới bãi train, nhích 1 ô để đồng bộ vị trí với server
 -- (tránh lag dịch chuyển làm nhân vật tự chạy về đầu map).
--- Đồng thời dời "vị trí treo" của game (QiJiHelperData.meCellPos, mỏ neo của chức năng Về Vị Trí Treo) sang bãi mới
--- và dừng đường đi đang chạy, để game không tự chạy bộ về bãi cũ.
+-- Chỉ dừng đường đi đang chạy (nếu có) để nhân vật không đi tiếp theo đường cũ sau khi bị tele.
 _G.Mod_SetHookAnchor = function(x, y)
     pcall(function()
         local me = _G.RoleManager and _G.RoleManager.me
         if me and me.StopMove then me:StopMove() end
-        local qd = _G.QiJiHelperData
-        if qd and _G.Vector2Int then
-            qd.meCellPos = _G.Vector2Int(x, y)
-            if _G.Time and _G.Time.GetServerSecondTime and qd.SettingData and qd.SettingData.ReturnHome then
-                qd.nextReturnHomeTime = _G.Time.GetServerSecondTime() + (tonumber(qd.SettingData.ReturnHome.ReturnTime) or 0)
-            end
-        end
     end)
 end
 
@@ -205,7 +197,7 @@ _G.Mod_JiggleAfterTele = function(x, y, force, mapId)
     _G.Mod_LastJiggleTime = nowJ
     local st = { x = x, y = y, t = nowJ, done = false }
     _G.Mod_JigglePending = st
-    -- Dời mỏ neo "vị trí treo" sang bãi mới NGAY khi gửi lệnh tele (không chờ tới nơi), để game không chạy bộ về bãi cũ
+    -- Dừng đường đi cũ ngay khi gửi lệnh tele
     _G.Mod_SetHookAnchor(x, y)
     if _G.WriteLog then _G.WriteLog(string.format("[TrainJiggle] cho dat chan tai (%d,%d) force=%s", x, y, tostring(force))) end
     -- Thăm dò 0.2s/lần (tối đa 12s): ngay khi nhân vật đã đứng ở điểm farm (đúng map) thì nhích 1 ô rồi quay lại đúng điểm
@@ -220,9 +212,6 @@ _G.Mod_JiggleAfterTele = function(x, y, force, mapId)
             if math.max(math.abs(mx - x), math.abs(my - y)) > 2 then return end -- chưa đặt chân tới điểm farm
             st.done = true
             me:MoveTo({ x = x + 1, y = y }, 0)
-            if _G.QiJiHelperData and _G.Vector2Int then
-                _G.QiJiHelperData.meCellPos = _G.Vector2Int(x + 1, y)
-            end
         end)
     end)
 end
