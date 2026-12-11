@@ -194,28 +194,42 @@ _G.Mod_SetHookAnchor = function(x, y)
     end)
 end
 
-_G.Mod_JiggleAfterTele = function(x, y, force)
+_G.Mod_JiggleAfterTele = function(x, y, force, mapId)
     if not x or not y then return end
-    -- Chốt chặn: ngoài lần xoay bãi (force), không nhích quá 1 lần / 6s dù hàm quay về bãi bị gọi lặp
     local nowJ = CS.UnityEngine.Time.realtimeSinceStartup
+    local pend = _G.Mod_JigglePending
+    -- Đang chờ nhân vật đặt chân xuống đúng điểm này rồi -> không đặt lại (hàm quay về bãi bị gọi lặp mỗi 1s)
+    if pend and pend.x == x and pend.y == y and not force and (nowJ - pend.t) < 12 then return end
+    -- Chốt chặn: ngoài lần xoay bãi (force), không nhích quá 1 lần / 6s
     if not force and (nowJ - (_G.Mod_LastJiggleTime or -100)) < 6.0 then return end
     _G.Mod_LastJiggleTime = nowJ
-    if _G.WriteLog then _G.WriteLog(string.format("[TrainJiggle] nhich 1 o tai (%d,%d) force=%s", x, y, tostring(force))) end
-    _G.Mod_SetHookAnchor(x, y)
-    _G.Mod_StartTrackedTimer("TrainJiggle", 0.5, 1, function()
+    local st = { x = x, y = y, t = nowJ, done = false }
+    _G.Mod_JigglePending = st
+    if _G.WriteLog then _G.WriteLog(string.format("[TrainJiggle] cho dat chan tai (%d,%d) force=%s", x, y, tostring(force))) end
+    -- Thăm dò 0.2s/lần (tối đa 12s): ngay khi nhân vật đã đứng ở điểm farm (đúng map) thì nhích 1 ô rồi quay lại đúng điểm
+    _G.Mod_StartTrackedTimer("TrainJiggle", 0.2, 60, function()
+        if st.done or _G.Mod_JigglePending ~= st then return end
         pcall(function()
             local me = _G.RoleManager and _G.RoleManager.me
             if not me or me.isDead or not me.MoveTo then return end
-            -- Đang đánh (có mục tiêu còn sống) thì KHÔNG nhích, tránh giật khi đang combat
-            local tg = me.TargetAvatar
-            if tg and not tg.isDead then return end
+            if mapId and _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) ~= mapId then return end
             local mx = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
             local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
-            if math.max(math.abs(mx - x), math.abs(my - y)) > 3 then return end -- chưa tới nơi / đã bị kéo đi chỗ khác
+            if math.max(math.abs(mx - x), math.abs(my - y)) > 2 then return end -- chưa đặt chân tới điểm farm
+            st.done = true
+            _G.Mod_SetHookAnchor(x, y)
             me:MoveTo({ x = x + 1, y = y }, 0)
-            if _G.QiJiHelperData and _G.Vector2Int then
-                _G.QiJiHelperData.meCellPos = _G.Vector2Int(x + 1, y)
-            end
+            -- Nhích xong quay lại đúng điểm farm, coi như không lệch; mỏ neo "vị trí treo" = điểm farm
+            _G.Mod_StartTrackedTimer("TrainJiggleBack", 0.4, 1, function()
+                pcall(function()
+                    local me2 = _G.RoleManager and _G.RoleManager.me
+                    if not me2 or me2.isDead or not me2.MoveTo then return end
+                    me2:MoveTo({ x = x, y = y }, 0)
+                    if _G.QiJiHelperData and _G.Vector2Int then
+                        _G.QiJiHelperData.meCellPos = _G.Vector2Int(x, y)
+                    end
+                end)
+            end)
         end)
     end)
 end
@@ -6339,7 +6353,7 @@ local function CreateModUI()
                                     -- Chỉ nhích khi vừa đổi map để vào bãi. Cùng map mà lệch bãi (đang đuổi quái) thì KHÔNG
                                     -- nhích + đổi mỏ neo + StopMove, tránh giật liên tục khi đang đánh.
                                     if curMap ~= wildMapId then
-                                        _G.Mod_JiggleAfterTele(tx, ty)
+                                        _G.Mod_JiggleAfterTele(tx, ty, false, wildMapId)
                                     end
                                 end
                             end
@@ -6475,7 +6489,7 @@ local function CreateModUI()
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
                                 mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
-                            _G.Mod_JiggleAfterTele(nxt.x, nxt.y, true)
+                            _G.Mod_JiggleAfterTele(nxt.x, nxt.y, true, curMap)
                         end
                     end)
                 end)
