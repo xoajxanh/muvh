@@ -1202,21 +1202,6 @@ local function CreateModUI()
         end
 
         -- =========================================================================
-        -- [MOD FEATURE]: 1-TOUCH QUICK SWITCH PVP | PVE CHO THUẬT SĨ (SUMMONER)
-        -- Mô tả: Chuyển đổi 1 chạm giữa Mode PVP (Trí Tuệ + Cuồng Bạo + Preset Skill + Thánh Cốt + Phù Văn PVP)
-        --        và Mode PVE (Vượt Qua + Ám Hồn Khúc + Preset Skill + Thánh Cốt + Phù Văn PVE).
-        --        Kích hoạt qua Secret Command: /summode hoặc /summod.
-        -- =========================================================================
-        if _G.Mod_SummonerMode_Current == nil then
-            pcall(function()
-                _G.Mod_SummonerMode_Current = CS.UnityEngine.PlayerPrefs.GetString("Mod_SummonerMode_Current", "PVP")
-            end)
-            if _G.Mod_SummonerMode_Current == nil or _G.Mod_SummonerMode_Current == "" then
-                _G.Mod_SummonerMode_Current = "PVP"
-            end
-        end
-
-        -- =========================================================================
         -- [MOD FEATURE]: /multimode - CHẾ ĐỘ MODE1 | MODE2 DÙNG CHO MỌI CLASS (CLONE CỦA /summode)
         -- Mô tả: Giống /summode (1 chạm đổi bộ Phù Văn, Thiên Phú, Thánh Hồn, Thánh Cốt, Skill HUD đã ghi nhớ)
         --        nhưng KHÔNG yêu cầu Sum và KHÔNG ép dùng Ám Hồn Khúc / Cuồng Bạo, chỉ đơn giản switch Mode.
@@ -1260,18 +1245,9 @@ local function CreateModUI()
             return isSum
         end
 
-        _G.Mod_IsSummonerModeActive = function()
-            if not _G.Mod_HasSecretCommand then return false end
-            if _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive() then return false end -- /multimode được ưu tiên
-            local hasCmd = _G.Mod_HasSecretCommand("/summode") or _G.Mod_HasSecretCommand("/summod")
-            if not hasCmd then return false end
-            return _G.Mod_IsSummonerCareer()
-        end
-
-        -- Có chế độ preset nào (Sum hoặc Multi) đang hoạt động
+        -- Chế độ preset multimode đang hoạt động
         _G.Mod_IsPresetModeActive = function()
-            return (_G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive())
-                or (_G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive()) or false
+            return (_G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()) or false
         end
 
         _G.Mod_GetSummonerSkillByLevel = function(baseSkillId)
@@ -1295,40 +1271,6 @@ local function CreateModUI()
             return baseSkillId, 1, groupId
         end
 
-        -- [MOD FEATURE]: TỰ ĐỘNG BỎ BỊT MẮT - chỉ khi nút bật, PK ON và /summode đang ở PVP
-        -- Bỏ tick "Bịt Mắt" (groupId 26030100) trong cấu hình tự đánh của game, theo đúng ID cấp đang học.
-        _G.Mod_RemoveBitMatIfNeeded = function(mode)
-            if _G.Mod_AutoRemoveBitMat == nil then
-                _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
-            end
-            if not (_G.Mod_AutoRemoveBitMat and _G.Mod_AutoPK_Enabled) then return end
-            if (mode or _G.Mod_SummonerMode_Current) ~= "PVP" then return end
-            if not (_G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive()) then return end
-            pcall(function()
-                local data, ctrl = _G.QiJiHelperData, _G.QiJiHelperController
-                if not (data and ctrl) then return end
-                local skillId, _, groupId = _G.Mod_GetSummonerSkillByLevel(26030101)
-                if not groupId or groupId == 0 then groupId = 26030100 end
-
-                local changed = false
-                local sel = data.GetSelfSelSkill and data.GetSelfSelSkill(groupId)
-                if sel and sel.isOpen then
-                    ctrl.SetSelfSelSkill(skillId, false)
-                    changed = true
-                end
-                local buff = data.GetBuffSkill and data.GetBuffSkill(groupId)
-                if buff and buff.isOpen then
-                    ctrl.SetMeBuffSkill(skillId, false)
-                    changed = true
-                end
-
-                if changed then
-                    if ctrl.Save then ctrl.Save() end
-                    local ui = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("Preference_QiJiHelperUI")
-                    if ui and ui.Refresh then ui:Refresh() end
-                end
-            end)
-        end
 
         -- =========================================================================
         -- [MOD FEATURE]: AUTO CỔNG TRẬN ĐỊA (SUM) - skill active nhóm 26060100 (hồi 180s), không có trong Thiết lập tự đánh
@@ -1380,7 +1322,7 @@ local function CreateModUI()
         end
 
         _G.Mod_SaveSummonerPreset = function(targetMode)
-            targetMode = targetMode or ((_G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()) and _G.Mod_MultiMode_Current) or _G.Mod_SummonerMode_Current or "PVP"
+            targetMode = targetMode or ((_G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()) and _G.Mod_MultiMode_Current) or "MODE1"
             local roleId = tostring((_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.id) or (_G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.id) or 0)
             if roleId == "0" then return end
 
@@ -1522,7 +1464,7 @@ local function CreateModUI()
         end
 
         _G.ModUpdateSaveBoneSkillBtnLabel = function()
-            local curMode = _G.Mod_SummonerMode_Current or "PVP"
+            local curMode = (_G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()) and (_G.Mod_MultiMode_Current or "MODE1") or "MODE1"
             if _G.Mod_SaveBoneSkillTxt then
                 pcall(function()
                     _G.Mod_SaveBoneSkillTxt.text = string.format("GHI NHỚ PRESET (%s)", curMode)
@@ -1530,7 +1472,7 @@ local function CreateModUI()
             end
             if _G.Mod_SaveBoneSkillImg then
                 pcall(function()
-                    _G.Mod_SaveBoneSkillImg.color = (curMode == "PVE") and Color(0.18, 0.48, 0.72, 1) or Color(0.72, 0.28, 0.18, 1)
+                    _G.Mod_SaveBoneSkillImg.color = (curMode == "MODE2") and Color(0.18, 0.48, 0.72, 1) or Color(0.72, 0.28, 0.18, 1)
                 end)
             end
         end
@@ -2155,154 +2097,7 @@ local function CreateModUI()
         end
 
         _G.Mod_SwitchSummonerMode = function()
-            if _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive() then
-                return _G.Mod_SwitchMultiMode()
-            end
-            local curMode = _G.Mod_SummonerMode_Current or "PVP"
-            local nextMode = (curMode == "PVP") and "PVE" or "PVP"
-
-            local cuongBaoId, _, cuongBaoGroup = _G.Mod_GetSummonerSkillByLevel(16020101)
-            local amHonId, _, amHonGroup = _G.Mod_GetSummonerSkillByLevel(16090101)
-
-            local targetTalent = (nextMode == "PVE") and 1602 or 1601
-            local targetTalentName = (nextMode == "PVE") and "Vượt Qua" or "Trí Tuệ"
-            local targetSkillId = (nextMode == "PVE") and amHonId or cuongBaoId
-            local targetSkillGroup = (nextMode == "PVE") and amHonGroup or cuongBaoGroup
-            local targetSkillName = (nextMode == "PVE") and "Ám Hồn Khúc" or "Thuật Cuồng Bạo"
-
-            -- =========================================================================
-            -- [MOD FEATURE]: TÁCH BIỆT SKILL FORM - KHÔNG CHẶN CHUYỂN MODE KHI CD
-            -- Mô tả: Cứ bấm nút là 100% chuyển Mode (PVP <-> PVE), đổi Thiên Phú và Preset.
-            --        Nếu skill Form đang hồi chiêu: Bắn thông báo đỏ giữa màn hình để người
-            --        chơi biết và tự bấm tay sau khi hết hồi chiêu.
-            -- =========================================================================
-            local remainCD = _G.Mod_GetFormSkillRemainCD and _G.Mod_GetFormSkillRemainCD(targetSkillGroup) or 0
-            local canCastFormSkill = (remainCD <= 0)
-
-            if not canCastFormSkill then
-                local warnTip = string.format("<color=#FF3333>Chưa đổi được trạng thái [%s] (Kỹ năng đang hồi chiêu %d giây)!</color>", targetSkillName, remainCD)
-                if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                    _G.FloatingWordUtility.QuickMsg(warnTip)
-                elseif _G.CommonTipManage and _G.CommonTipManage.ShowTips then
-                    _G.CommonTipManage.ShowTips(warnTip)
-                end
-            end
-
-            local me = _G.RoleManager and _G.RoleManager.me
-            if not me then return end
-
-            -- 1. Lưu & tạm ngắt trạng thái AutoFight nếu có
-            local wasAutoFight = false
-            local prevAutoKey = "None"
-            pcall(function()
-                if me.meAutoFight then prevAutoKey = me.meAutoFight.autoKey or "None" end
-                if _G.QiJiHelperData and _G.QiJiHelperData.isAutoFight then
-                    wasAutoFight = true
-                elseif prevAutoKey ~= "None" and (_G.AutoFightStrKey and prevAutoKey ~= _G.AutoFightStrKey.None) then
-                    wasAutoFight = true
-                end
-            end)
-
-            if wasAutoFight then
-                if me.StopMoveImmediate then me:StopMoveImmediate() end
-                if me.ClearTarget then me:ClearTarget() end
-            end
-
-            -- 2. Dùng Skill Form nếu không bị CD
-            if canCastFormSkill then
-                pcall(function()
-                    if _G.QiJiHelperData then _G.QiJiHelperData.SetPressSkill(targetSkillId) end
-
-                    local skillUI = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("Main_MainSkillUI")
-                    if skillUI and skillUI.SummonerBtnSkill then
-                        skillUI.SummonerBtnSkill.skillId = targetSkillId
-                        skillUI.SummonerBtnSkill.groupId = targetSkillGroup
-                        if skillUI.Button_OnSkillClick then
-                            skillUI:Button_OnSkillClick(skillUI.SummonerBtnSkill)
-                        end
-                    end
-
-                    local tblSkill = _G.ClientTable and _G.ClientTable.cfg_Skill_skillManager and _G.ClientTable.cfg_Skill_skillManager:TryGetValue(targetSkillId)
-                    local tblAction = tblSkill and _G.ConfigManager and _G.ConfigManager.GetConfig("cfg_actionLogic", tblSkill.actionId, "groupId")
-                    local coord = me.serverCoord or (me.cellPos and { x = me.cellPos.x, y = me.cellPos.y }) or { x = 0, y = 0 }
-                    local dir = me.dir or 0
-                    if _G.SkillMgr and _G.SkillMgr.SendSkillMessage and tblSkill and tblAction then
-                        _G.SkillMgr.SendSkillMessage(tblSkill, tblAction, 0, coord)
-                    end
-                    if _G.SkillMgr and _G.SkillMgr.ReqCastSkill then
-                        _G.SkillMgr.ReqCastSkill(targetSkillId, 0, coord, dir)
-                    end
-                    if skillUI and skillUI.SetBtnSkill then skillUI:SetBtnSkill() end
-                end)
-            end
-
-            -- 3. Đổi Thiên Phú (LUÔN ĐỔI)
-            pcall(function()
-                if _G.networkRequest and _G.networkRequest.ReqEnableGrandMasterTalent then
-                    _G.networkRequest.ReqEnableGrandMasterTalent(targetTalent)
-                end
-                local mgr = _G.QuickFind and _G.QuickFind.MasterDataMgr and _G.QuickFind.MasterDataMgr()
-                if mgr then mgr.mEnableSubType = targetTalent end
-                if _G.EventManager and _G.Event and _G.Event.NewSwitchMasterCarrerChanged then
-                    _G.EventManager.Dispatch(_G.Event.NewSwitchMasterCarrerChanged)
-                end
-
-                if _G.MasterSkill_newMainUI and not _G.MasterSkill_newMainUI._hasFixedSwitchVisual then
-                    _G.MasterSkill_newMainUI._hasFixedSwitchVisual = true
-                    local oldOnShow = _G.MasterSkill_newMainUI.OnShow
-                    _G.MasterSkill_newMainUI.OnShow = function(self)
-                        oldOnShow(self)
-                        pcall(function()
-                            if self.NewSwitchMasterCarrerChangedCallBack then self:NewSwitchMasterCarrerChangedCallBack() end
-                        end)
-                    end
-                end
-                local mainUI = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("MasterSkill_newMainUI")
-                if mainUI and mainUI.visible and mainUI.NewSwitchMasterCarrerChangedCallBack then
-                    mainUI:NewSwitchMasterCarrerChangedCallBack()
-                end
-            end)
-
-            -- 4. Nạp Preset Skill, Thánh Cốt, Thánh Hồn & Phù Văn (LUÔN NẠP)
-            pcall(function() _G.Mod_ApplySummonerPreset(nextMode) end)
-
-            -- =========================================================================
-            -- [MOD FEATURE]: CHUYỂN SANG PVP -> BỎ "BỊT MẮT" (theo nút Tự động bỏ Bịt Mắt + PK ON)
-            -- =========================================================================
-            _G.Mod_RemoveBitMatIfNeeded(nextMode)
-
-            -- 5. Khôi phục AutoFight nếu ban đầu đang bật
-            if wasAutoFight then
-                pcall(function()
-                    local resumeKey = "AutoFight"
-                    if _G.AutoFightStrKey and _G.AutoFightStrKey.AutoFight then
-                        resumeKey = (prevAutoKey ~= "None" and prevAutoKey ~= _G.AutoFightStrKey.None) and prevAutoKey or _G.AutoFightStrKey.AutoFight
-                    end
-                    if _G.QiJiHelperData then _G.QiJiHelperData.isAutoFight = true end
-                    if me.SetAutoFight then me:SetAutoFight(resumeKey) end
-                    if _G.AutoTaskManage and _G.AutoTaskManage.SetCurRoleOperate then
-                        _G.AutoTaskManage.SetCurRoleOperate(_G.AutoTaskOperateType.AutoFight)
-                    end
-                    local menuUI = _G.UIManager and _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("Main_MainMenuUI")
-                    if menuUI and menuUI.RefreshAutoFight then menuUI:RefreshAutoFight() end
-                end)
-            end
-
-            -- 6. Cập nhật Mode hiện tại & UI nút
-            _G.Mod_SummonerMode_Current = nextMode
-            pcall(function()
-                CS.UnityEngine.PlayerPrefs.SetString("Mod_SummonerMode_Current", nextMode)
-                CS.UnityEngine.PlayerPrefs.Save()
-            end)
-            if _G.ModUpdateFloatingSummonerBtn then _G.ModUpdateFloatingSummonerBtn() end
-            if _G.ModUpdateSaveBoneSkillBtnLabel then _G.ModUpdateSaveBoneSkillBtnLabel() end
-
-            local notify = string.format("Đã chuyển sang Mode [%s] (%s)!", nextMode, targetTalentName)
-            if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                _G.FloatingWordUtility.QuickMsg(notify)
-            elseif _G.CommonTipManage and _G.CommonTipManage.ShowTips then
-                _G.CommonTipManage.ShowTips(notify)
-            end
+            if _G.Mod_SwitchMultiMode then _G.Mod_SwitchMultiMode() end
         end
 
         -- Hook tự động làm sáng icon Thiên Phú khi mở bảng
@@ -3149,7 +2944,7 @@ local function CreateModUI()
         _G.Mod_FloatingSummonerModeRt = sumRt
 
         local sumImg = sumBtnGo:AddComponent(typeof(Image))
-        sumImg.color = (_G.Mod_SummonerMode_Current == "PVE") and Color(0.15, 0.55, 0.85, 0.95) or Color(0.85, 0.28, 0.15, 0.95)
+        sumImg.color = (_G.Mod_MultiMode_Current == "MODE2") and Color(0.15, 0.55, 0.85, 0.95) or Color(0.85, 0.28, 0.15, 0.95)
 
         local sumTxtGo = GameObject("SumModeTxt")
         sumTxtGo.transform:SetParent(sumBtnGo.transform, false)
@@ -3158,7 +2953,7 @@ local function CreateModUI()
         sumTxtRt.anchorMax = Vector2(1, 1)
         sumTxtRt.sizeDelta = Vector2(0, 0)
         local sumTxt = sumTxtGo:AddComponent(typeof(Text))
-        sumTxt.text = _G.Mod_SummonerMode_Current or "PVP"
+        sumTxt.text = _G.Mod_MultiMode_Current or "MODE1"
         sumTxt.color = Color.white
         sumTxt.fontSize = 17
         sumTxt.alignment = TextAnchor.MiddleCenter
@@ -3199,35 +2994,11 @@ local function CreateModUI()
                 return
             end
 
-            local curMode = _G.Mod_SummonerMode_Current or "PVP"
-            local nextSkillGroup = (curMode == "PVP") and 16090100 or 16020100
-            local remainCD = _G.Mod_GetFormSkillRemainCD and _G.Mod_GetFormSkillRemainCD(nextSkillGroup) or 0
-
-            if remainCD > 0 then
-                sumImg.color = Color(0.35, 0.35, 0.38, 0.88)
-                sumTxt.text = string.format("%s\n%ds", curMode, remainCD)
-                sumTxt.fontSize = 13
-                sumTxt.color = Color(0.95, 0.95, 0.65, 1)
-            else
-                if curMode == "PVE" then
-                    sumImg.color = Color(0.15, 0.55, 0.85, 0.95)
-                else
-                    sumImg.color = Color(0.85, 0.28, 0.15, 0.95)
-                end
-                sumTxt.text = curMode
-                sumTxt.fontSize = 17
-                sumTxt.color = Color.white
-            end
-
-            if _G.ModUpdateFloatingHUDPositions then _G.ModUpdateFloatingHUDPositions() end
-            if _G.ModUpdateSaveBoneSkillBtnLabel then _G.ModUpdateSaveBoneSkillBtnLabel() end
         end
 
         local sumBtnComp = sumBtnGo:AddComponent(typeof(Button))
         sumBtnComp.onClick:AddListener(function()
-            if _G.Mod_SwitchSummonerMode then
-                _G.Mod_SwitchSummonerMode()
-            end
+            if _G.Mod_SwitchMultiMode then _G.Mod_SwitchMultiMode() end
         end)
 
         _G.ModUpdateFloatingSummonerBtn()
@@ -11511,11 +11282,6 @@ local function CreateModUI()
 
                                     local nowTime = CS.UnityEngine.Time.realtimeSinceStartup
 
-                                    -- Kiểm tra lại mỗi 1s: preset/game có thể tick lại Bịt Mắt sau khi chuyển mode
-                                    if (nowTime - (_G.Mod_LastBitMatCheckTime or 0)) >= 1 then
-                                        _G.Mod_LastBitMatCheckTime = nowTime
-                                        if _G.Mod_RemoveBitMatIfNeeded then _G.Mod_RemoveBitMatIfNeeded() end
-                                    end
 
                                     -- Tự động chuyển sang PK Guild nếu đang là Hòa Bình (0) hoặc nil (chống spam liên tục mỗi frame)
                                     if (me.PKMode == 0 or me.PKMode == nil) and _G.NetManager and _G.RoleMessage then
@@ -17798,25 +17564,15 @@ local function CreateModUI()
                 -- KHỐI 3: HỖ TRỢ PVP
                 -- =========================================================================
                 -- =========================================================================
-                -- HỖ TRỢ SUM: TỰ ĐỘNG BỎ BỊT MẮT (khi /summode) + AUTO CỔNG TRẬN ĐỊA (nhân vật là Sum)
+                -- HỖ TRỢ SUM: AUTO CỔNG TRẬN ĐỊA (nhân vật là Sum)
                 -- =========================================================================
                 local isSumChar = _G.Mod_IsSummonerCareer and _G.Mod_IsSummonerCareer()
-                local isSumMode = _G.Mod_IsSummonerModeActive and _G.Mod_IsSummonerModeActive()
-                if isSumChar or isSumMode then
+                if isSumChar then
                     CreateSectionHeader("HỖ TRỢ SUM")
                     if _G.Mod_AutoCongTranDia == nil then
                         _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
                     end
-                    if isSumMode then
-                        if _G.Mod_AutoRemoveBitMat == nil then
-                            _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
-                        end
-                        local halfW = math.floor((btnW - 6) / 2)
-                        CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 35, 11)
-                        CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 35, 11)
-                    else
-                        CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX, curY, btnW, nil, contentGo, 35)
-                    end
+                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX, curY, btnW, nil, contentGo, 35)
                     curY = curY - 45
                     curY = curY - 5
                     CreateSectionSeparator()
