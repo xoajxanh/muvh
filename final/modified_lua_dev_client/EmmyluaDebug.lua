@@ -223,6 +223,7 @@ end
 _G.Mod_RestartAllBackgroundLoops = function()
     if _G.Mod_StartTrainRotateLoop then pcall(_G.Mod_StartTrainRotateLoop) end
     if _G.Mod_StartAutoCongTranDiaLoop then pcall(_G.Mod_StartAutoCongTranDiaLoop) end
+    if _G.Mod_StartContextPresetLoop then pcall(_G.Mod_StartContextPresetLoop) end
     if _G.Mod_StartSmoothCameraLoop then pcall(_G.Mod_StartSmoothCameraLoop) end
     if _G.Mod_StartSpeedAnimLockLoop then pcall(_G.Mod_StartSpeedAnimLockLoop) end
     if _G.Mod_StartMainUpdateLoop then pcall(_G.Mod_StartMainUpdateLoop) end
@@ -485,7 +486,7 @@ _G.Mod_ApplyAutoSkillStates = function(map)
     return toggled
 end
 
-_G.MOD_PRESET_KINDS = { PK = "PK", BOSS = "Boss", DUNGEON = "HL/QTQ" }
+_G.MOD_PRESET_KINDS = { PK = "PK", BOSS = "Boss", DUNGEON = "HL/QTQ", MAP_AN = "Map An" }
 _G.Mod_CombatPresetCache = _G.Mod_CombatPresetCache or {}
 
 local function Mod_GetCurrentCombatMode()
@@ -542,6 +543,7 @@ _G.Mod_CombatPresetColors = {
     PK       = Color(0.72, 0.28, 0.18, 1),
     BOSS     = Color(0.55, 0.35, 0.15, 1),
     DUNGEON  = Color(0.18, 0.48, 0.72, 1),
+    MAP_AN   = Color(0.18, 0.48, 0.42, 1),
 }
 local PRESET_GRAY = Color(0.35, 0.35, 0.35, 1)
 
@@ -684,6 +686,7 @@ end
 
 local MOD_HIGH_PRIORITY_SOURCES = {
     ["DUNGEON_HL_QTQ"] = 1,
+    ["MAP_AN_SOURCE"]  = 1.5,
     ["KUNDUN_WEAK"] = 2,
     ["UNSTICK_SPEED"] = 3
 }
@@ -719,7 +722,7 @@ local function Mod_RecomputeClientCombatOverrides()
         end
     end
     -- Áp dụng các chế độ ưu tiên tạm thời lên trên (DUNGEON_HL_QTQ -> KUNDUN_WEAK -> UNSTICK_SPEED)
-    for _, pSrc in ipairs({ "DUNGEON_HL_QTQ", "KUNDUN_WEAK", "UNSTICK_SPEED" }) do
+    for _, pSrc in ipairs({ "DUNGEON_HL_QTQ", "MAP_AN_SOURCE", "KUNDUN_WEAK", "UNSTICK_SPEED" }) do
         local ov = _G.Mod_CombatOverrideMap[pSrc]
         if ov then
             if ov.speed ~= nil then effSpeed = ov.speed end
@@ -1305,6 +1308,32 @@ local function CreateModUI()
             end)
         end
         _G.Mod_StartAutoCongTranDiaLoop()
+
+        -- [MOD FEATURE]: TU DONG AP DUNG PRESET THEO NGU CANH (MAP AN > HL/QTQ > PK > BOSS)
+        _G.Mod_StartContextPresetLoop = function()
+            _G.Mod_StartTrackedTimer("ContextPreset", 2.0, -1, function()
+                pcall(function()
+                    if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
+                    local mapId = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
+                    local inMapAn = (mapId == 240001)
+                    local hasMapAnSrc = _G.Mod_CombatOverrideMap and _G.Mod_CombatOverrideMap["MAP_AN_SOURCE"] ~= nil
+                    if inMapAn and not hasMapAnSrc then
+                        if _G.Mod_AcquireCombatPreset then _G.Mod_AcquireCombatPreset("MAP_AN_SOURCE", "MAP_AN") end
+                    elseif not inMapAn and hasMapAnSrc then
+                        if _G.Mod_ReleaseCombatOverride then _G.Mod_ReleaseCombatOverride("MAP_AN_SOURCE") end
+                        local inDungeon = _G.Mod_CombatOverrideMap and _G.Mod_CombatOverrideMap["DUNGEON_HL_QTQ"]
+                        if not inDungeon then
+                            if _G.Mod_AutoPK_Enabled then
+                                if _G.Mod_AcquireCombatPreset then _G.Mod_AcquireCombatPreset("AUTO_PK", "PK") end
+                            else
+                                if _G.Mod_AcquireCombatPreset then _G.Mod_AcquireCombatPreset("AUTO_BOSS", "BOSS") end
+                            end
+                        end
+                    end
+                end)
+            end)
+        end
+        _G.Mod_StartContextPresetLoop()
 
         _G.Mod_RemoveBitMatIfNeeded = function()
             if _G.Mod_AutoRemoveBitMat == nil then
@@ -2867,6 +2896,11 @@ local function CreateModUI()
                 pcall(function()
                     if _G.RoleManager and _G.RoleManager.me then
                         _G.RoleManager.me:SetAutoFight("None")
+                    end
+                end)
+                pcall(function()
+                    if _G.NetManager and _G.RoleMessage and _G.RoleMessage.ReqSetPKMode then
+                        _G.NetManager.Send(_G.RoleMessage.ReqSetPKMode, { param = 0 })
                     end
                 end)
             end
@@ -15931,9 +15965,8 @@ local function CreateModUI()
 
             local ssBtn = saveSkillBtnGo:AddComponent(typeof(Button))
             ssBtn.onClick:AddListener(function()
-                if _G.Mod_SaveMapAnSkills then
-                    _G.Mod_SaveMapAnSkills()
-                end
+                if _G.Mod_SaveMapAnSkills then _G.Mod_SaveMapAnSkills() end
+                if _G.Mod_SaveCombatPreset then _G.Mod_SaveCombatPreset("MAP_AN") end
             end)
 
             -- =========================================================================
@@ -18670,8 +18703,8 @@ local function CreateModUI()
                 _G.Mod_CombatPresetBtnImg = _G.Mod_CombatPresetBtnImg or {}
                 do
                     local gap = 6
-                    local presetW = math.floor((btnW - gap * 2) / 3)
-                    local presetKinds = { "PK", "BOSS", "DUNGEON" }
+                    local presetW = math.floor((btnW - gap * 3) / 4)
+                    local presetKinds = { "PK", "BOSS", "DUNGEON", "MAP_AN" }
                     local grayColor = Color(0.35, 0.35, 0.35, 1)
                     for i, kind in ipairs(presetKinds) do
                         local pGo = GameObject("SaveCombatPreset_" .. kind)
