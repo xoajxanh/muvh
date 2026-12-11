@@ -18808,7 +18808,7 @@ local function CreateModUI()
                 -- =========================================================================
                 curY = curY - 5
                 CreateSectionSeparator()
-                CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN", 3)
+                CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN", 2)
                 curY = curY - 5
                 _G.Mod_CombatPresetBtnTxt = {}
                 _G.Mod_CombatPresetBtnImg = _G.Mod_CombatPresetBtnImg or {}
