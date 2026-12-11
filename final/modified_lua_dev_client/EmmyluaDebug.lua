@@ -17689,29 +17689,18 @@ local function CreateModUI()
                 end
 
                 -- =========================================================================
-                -- KHỐI 2: KUNDUN
-                -- =========================================================================
-                CreateSectionHeader("KUNDUN", 1)
-
-                -- =========================================================================
-                -- [MOD FEATURE]: ẨN NÚT AUTO HUNT THEO SECRET COMMAND (/autohunt)
-                -- Mô tả: Nút AUTO HUNT chỉ hiển thị khi có secret command /autohunt trong hệ thống lệnh bí mật.
-                -- =========================================================================
-                if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autohunt") then
-                    CreateToggle("AUTO HUNT", "Mod_AutoHunt_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                    curY = curY - 45
-                end
-
-                curY = curY - 5
-                CreateSectionSeparator()
-
-                -- =========================================================================
                 -- KHỐI 3: HỖ TRỢ PVP
                 -- =========================================================================
                 -- =========================================================================
                 -- HỖ TRỢ SUM: AUTO CỔNG TRẬN ĐỊA (nhân vật là Sum)
                 -- =========================================================================
                 CreateSectionHeader("HỖ TRỢ PVP", 3)
+
+                -- Nút AUTO HUNT (chỉ hiển thị khi có lệnh bí mật /autohunt)
+                if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autohunt") then
+                    CreateToggle("AUTO HUNT", "Mod_AutoHunt_Enabled", btnX, curY, btnW, nil, contentGo, 35)
+                    curY = curY - 45
+                end
 
                 -- Nút AUTO AOE (Chỉ hiển thị khi có lệnh bí mật /autoaoe)
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autoaoe") then
