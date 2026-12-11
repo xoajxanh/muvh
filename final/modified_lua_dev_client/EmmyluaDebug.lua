@@ -205,6 +205,8 @@ _G.Mod_JiggleAfterTele = function(x, y, force, mapId)
     _G.Mod_LastJiggleTime = nowJ
     local st = { x = x, y = y, t = nowJ, done = false }
     _G.Mod_JigglePending = st
+    -- Dời mỏ neo "vị trí treo" sang bãi mới NGAY khi gửi lệnh tele (không chờ tới nơi), để game không chạy bộ về bãi cũ
+    _G.Mod_SetHookAnchor(x, y)
     if _G.WriteLog then _G.WriteLog(string.format("[TrainJiggle] cho dat chan tai (%d,%d) force=%s", x, y, tostring(force))) end
     -- Thăm dò 0.2s/lần (tối đa 12s): ngay khi nhân vật đã đứng ở điểm farm (đúng map) thì nhích 1 ô rồi quay lại đúng điểm
     _G.Mod_StartTrackedTimer("TrainJiggle", 0.2, 60, function()
@@ -217,19 +219,10 @@ _G.Mod_JiggleAfterTele = function(x, y, force, mapId)
             local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
             if math.max(math.abs(mx - x), math.abs(my - y)) > 2 then return end -- chưa đặt chân tới điểm farm
             st.done = true
-            _G.Mod_SetHookAnchor(x, y)
             me:MoveTo({ x = x + 1, y = y }, 0)
-            -- Nhích xong quay lại đúng điểm farm, coi như không lệch; mỏ neo "vị trí treo" = điểm farm
-            _G.Mod_StartTrackedTimer("TrainJiggleBack", 0.4, 1, function()
-                pcall(function()
-                    local me2 = _G.RoleManager and _G.RoleManager.me
-                    if not me2 or me2.isDead or not me2.MoveTo then return end
-                    me2:MoveTo({ x = x, y = y }, 0)
-                    if _G.QiJiHelperData and _G.Vector2Int then
-                        _G.QiJiHelperData.meCellPos = _G.Vector2Int(x, y)
-                    end
-                end)
-            end)
+            if _G.QiJiHelperData and _G.Vector2Int then
+                _G.QiJiHelperData.meCellPos = _G.Vector2Int(x + 1, y)
+            end
         end)
     end)
 end
