@@ -18595,10 +18595,10 @@ local function CreateModUI()
                 curY = curY - 5
                 CreateSectionSeparator()
 
-                -- HỖ TRỢ SUM: nằm dưới AUTO PHÓ BẢN (nhân vật là Sum)
+                -- HỖ TRỢ SUM: đầu cột 2 (nhân vật là Sum)
                 local isSumChar = _G.Mod_IsSummonerCareer and _G.Mod_IsSummonerCareer()
                 if isSumChar then
-                    CreateSectionHeader("HỖ TRỢ SUM", 1)
+                    CreateSectionHeader("HỖ TRỢ SUM", 2)
                     if _G.Mod_AutoCongTranDia == nil then
                         _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
                     end
@@ -18616,7 +18616,7 @@ local function CreateModUI()
                 -- =========================================================================
                 -- KHỐI: HỖ TRỢ CHUNG
                 -- =========================================================================
-                CreateSectionHeader("HỖ TRỢ CƠ BẢN", 2)
+                CreateSectionHeader("HỖ TRỢ CƠ BẢN", 1)
 
                 local basicHalfW = math.floor((btnW - 6) / 2)
                 CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, basicHalfW, nil, contentGo, 35, 11)
@@ -18737,18 +18737,15 @@ local function CreateModUI()
                 end)
 
                 curY = curY - 45
-                -- Vạch ngăn cuối HỖ TRỢ CƠ BẢN (cột 2), ngay trên BỘ CÀI ĐẶT DÙNG SẴN
-                curY = curY - 5
-                CreateSectionSeparator()
 
                 -- =========================================================================
-                -- KHỐI 5: CHẾ ĐỘ MULTI - nằm ở cột 1, dưới HỖ TRỢ SUM (hoặc dưới AUTO PHÓ BẢN nếu không phải Sum)
+                -- KHỐI 5: CHẾ ĐỘ MULTI - cột 2, dưới HỖ TRỢ SUM, trên BỘ CÀI ĐẶT DÙNG SẴN
                 -- =========================================================================
                 if _G.Mod_IsPresetModeActive and _G.Mod_IsPresetModeActive() then
                     local isMultiUI = _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()
                     local presetA = isMultiUI and "MODE1" or "PVP"
                     local presetB = isMultiUI and "MODE2" or "PVE"
-                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", 1)
+                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", 2)
                     curY = curY - 5
                     local halfW = math.floor((btnW - 8) / 2)
 
@@ -18815,6 +18812,8 @@ local function CreateModUI()
                     end)
 
                     curY = curY - 45
+                    curY = curY - 5
+                    CreateSectionSeparator()
                 end
 
                 -- =========================================================================
