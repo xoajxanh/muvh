@@ -6538,12 +6538,14 @@ local function CreateModUI()
                             end
                         end
 
-                        -- Quét 8 ô: KHÔNG còn quái -> hút đồ dưới đất 1 lần rồi tele sang bãi kế ngay (không chờ quét lặp)
+                        -- Quét 8 ô: KHÔNG còn quái -> tele sang bãi kế ngay. Hút đồ dưới đất tối đa 1 lần / 3s
+                        -- (đồ sót thì vòng sau quay lại bãi này sẽ hút tiếp).
                         if Mod_HasMonsterAroundMe(8) then return end
                         local now = CS.UnityEngine.Time.realtimeSinceStartup
                         if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
                         _G.Mod_LastTrainRotateTime = now
-                        if _G.Mod_SweepGroundItems then
+                        if _G.Mod_SweepGroundItems and (now - (_G.Mod_LastRotateSweepTime or -100)) >= 3.0 then
+                            _G.Mod_LastRotateSweepTime = now
                             pcall(_G.Mod_SweepGroundItems, { allowMove = false })
                         end
                         if _G.Mod_PerformBagRecycle and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
