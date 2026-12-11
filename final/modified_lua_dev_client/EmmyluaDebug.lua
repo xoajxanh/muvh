@@ -14675,7 +14675,7 @@ local function CreateModUI()
             local titleRt = titleGo:AddComponent(typeof(RectTransform))
             titleRt.anchorMin, titleRt.anchorMax, titleRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             titleRt.anchoredPosition = Vector2(10, -65)
-            titleRt.sizeDelta = Vector2(400, 25)
+            titleRt.sizeDelta = Vector2(700, 25)
             local titleTxt = titleGo:AddComponent(typeof(Text))
             titleTxt.raycastTarget = false
             titleTxt.text = "[ CHỨC NĂNG KUNDUN ]"
@@ -14883,8 +14883,8 @@ local function CreateModUI()
             local curY = -5
 
             -- TỰ ĐỘNG NHẶT (Trái, Height = 30) & 2 nút PA NHẶT (Phải, Height = 30, Font = 12)
-            CreateToggle("TỰ ĐỘNG NHẶT", "AutoPick_Enabled", 10, -95, 270, nil, nil, 30)
-            _G.Mod_CreateSettingsBtn(290, -95, lootPopup, 120)
+            CreateToggle("TỰ ĐỘNG NHẶT", "AutoPick_Enabled", 10, -95, 225, nil, nil, 30)
+            _G.Mod_CreateSettingsBtn(240, -95, lootPopup, 110)
 
             if _G.AutoPick_Mode == nil then
                 _G.AutoPick_Mode = CS.UnityEngine.PlayerPrefs.GetInt("AutoPick_Mode", 1)
@@ -15164,8 +15164,8 @@ local function CreateModUI()
 
             local kScrollRt = kScrollGo:AddComponent(typeof(RectTransform))
             kScrollRt.anchorMin, kScrollRt.anchorMax, kScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            kScrollRt.anchoredPosition = Vector2(10, -175)
-            kScrollRt.sizeDelta = Vector2(400, 140)
+            kScrollRt.anchoredPosition = Vector2(370, -95)
+            kScrollRt.sizeDelta = Vector2(340, 130)
 
             local kScrollImg = kScrollGo:AddComponent(typeof(Image))
             kScrollImg.color = Color(0, 0, 0, 0.01)
@@ -15200,7 +15200,7 @@ local function CreateModUI()
             local titleRtK = titleGoKundun:AddComponent(typeof(RectTransform))
             titleRtK.anchorMin, titleRtK.anchorMax, titleRtK.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             titleRtK.anchoredPosition = Vector2(0, -5)
-            titleRtK.sizeDelta = Vector2(400, 20)
+            titleRtK.sizeDelta = Vector2(340, 20)
             local titleTxtK = titleGoKundun:AddComponent(typeof(Text))
             titleTxtK.raycastTarget = false
             titleTxtK.text = "[ INFO KUNDUN BOSS ]"
@@ -15257,7 +15257,7 @@ local function CreateModUI()
             local sep3Rt = sep3Go:AddComponent(typeof(RectTransform))
             sep3Rt.anchorMin, sep3Rt.anchorMax, sep3Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             sep3Rt.anchoredPosition = Vector2(0, -60)
-            sep3Rt.sizeDelta = Vector2(400, 14)
+            sep3Rt.sizeDelta = Vector2(340, 14)
             local sep3Txt = sep3Go:AddComponent(typeof(Text))
             sep3Txt.raycastTarget = false
             sep3Txt.color = Color(0.4, 0.4, 0.4, 1)
@@ -15273,8 +15273,8 @@ local function CreateModUI()
                 rowGo.transform:SetParent(kContentGo.transform, false)
                 local rt = rowGo:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                rt.anchoredPosition = Vector2(15, kRowY)
-                rt.sizeDelta = Vector2(370, 22)
+                rt.anchoredPosition = Vector2(10, kRowY)
+                rt.sizeDelta = Vector2(330, 22)
                 local txt = rowGo:AddComponent(typeof(Text))
                 txt.raycastTarget = false
                 txt.color = Color.white
@@ -15299,8 +15299,8 @@ local function CreateModUI()
             local notifTRt = notifToggleGo:AddComponent(typeof(RectTransform))
             notifTRt.anchorMin, notifTRt.anchorMax, notifTRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             notifTRt.anchoredPosition = Vector2(10, -130)
-            notifTRt.sizeDelta = Vector2(270, 30)
-            _G.Mod_CreateSettingsBtn(290, -130, notifPopup, 120)
+            notifTRt.sizeDelta = Vector2(225, 30)
+            _G.Mod_CreateSettingsBtn(240, -130, notifPopup, 110)
 
             local notifBgImg = notifToggleGo:AddComponent(typeof(Image))
             notifBgImg.raycastTarget = true
@@ -15483,19 +15483,21 @@ local function CreateModUI()
 
                         if _G.ModMainTab == "NANG_CAO" then
                             local activeIdx = 0
+                            local tabW = math.min(88, math.floor(330 / math.max(#kundunTiers, 1)) - 4)
+                            local tabPrefix = (#kundunTiers > 3) and "[ " or "[ BOSS "
                             for _, tag in ipairs(kundunTiers) do
                                 local tBtn = _G.NangCaoTabBtns[tag]
                                 if tBtn and tBtn.go then
                                     tBtn.go:SetActive(true)
                                     local rt = tBtn.go:GetComponent(typeof(RectTransform))
                                     if rt then
-                                        rt.anchoredPosition = Vector2(10 + activeIdx * 92, kundunTabY)
-                                        rt.sizeDelta = Vector2(88, 26)
+                                        rt.anchoredPosition = Vector2(5 + activeIdx * (tabW + 4), kundunTabY)
+                                        rt.sizeDelta = Vector2(tabW, 26)
                                     end
                                     local isSel = (_G.ModKundunBossTab == tag)
                                     tBtn.txt.text = "<color=" ..
                                         (isSel and "#00FF00" or "#FFFFFF") ..
-                                        ">[ BOSS " .. tag .. " ]</color>"
+                                        ">" .. tabPrefix .. tag .. " ]</color>"
                                     tBtn.txt.fontSize = 14
                                     activeIdx = activeIdx + 1
                                 end
@@ -17333,8 +17335,8 @@ local function CreateModUI()
             table.insert(_G.NangCaoUIList, vLineGo)
             local vLineRt = vLineGo:AddComponent(typeof(RectTransform))
             vLineRt.anchorMin, vLineRt.anchorMax, vLineRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            vLineRt.anchoredPosition = Vector2(420, -60)
-            vLineRt.sizeDelta = Vector2(2, 500)
+            vLineRt.anchoredPosition = Vector2(10, -233)
+            vLineRt.sizeDelta = Vector2(700, 2)
             local vLineImg = vLineGo:AddComponent(typeof(Image))
             vLineImg.color = Color(0.4, 0.4, 0.4, 0.6)
 
@@ -17344,8 +17346,8 @@ local function CreateModUI()
             table.insert(_G.NangCaoUIList, ChucNangTitle)
             local titleRt = ChucNangTitle:AddComponent(typeof(RectTransform))
             titleRt.anchorMin, titleRt.anchorMax, titleRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            titleRt.anchoredPosition = Vector2(430 + 10, -65)
-            titleRt.sizeDelta = Vector2(260, 25)
+            titleRt.anchoredPosition = Vector2(10, -240)
+            titleRt.sizeDelta = Vector2(700, 25)
             local ChucNangTitleTxt = ChucNangTitle:AddComponent(typeof(Text))
             ChucNangTitleTxt.raycastTarget = false
             ChucNangTitleTxt.text = "[ CHỨC NĂNG HỖ TRỢ ]"
@@ -17361,8 +17363,8 @@ local function CreateModUI()
 
             local scrollRt = scrollGo:AddComponent(typeof(RectTransform))
             scrollRt.anchorMin, scrollRt.anchorMax, scrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            scrollRt.anchoredPosition = Vector2(430, -95)
-            scrollRt.sizeDelta = Vector2(285, 420)
+            scrollRt.anchoredPosition = Vector2(217, -270)
+            scrollRt.sizeDelta = Vector2(285, 300)
 
             local scrollImg = scrollGo:AddComponent(typeof(Image))
             scrollImg.color = Color(0, 0, 0, 0.01)
