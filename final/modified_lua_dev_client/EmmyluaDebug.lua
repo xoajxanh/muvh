@@ -6336,9 +6336,9 @@ local function CreateModUI()
                                         x = tx,
                                         y = ty
                                     })
-                                    -- Chỉ nhích khi thật sự bay từ xa về (khác map / cách > 4 ô). Lệch nhỏ do đang đuổi quái
-                                    -- thì KHÔNG nhích + đổi mỏ neo, tránh giật liên tục khi đang đánh.
-                                    if curMap ~= wildMapId or dist > 4 then
+                                    -- Chỉ nhích khi vừa đổi map để vào bãi. Cùng map mà lệch bãi (đang đuổi quái) thì KHÔNG
+                                    -- nhích + đổi mỏ neo + StopMove, tránh giật liên tục khi đang đánh.
+                                    if curMap ~= wildMapId then
                                         _G.Mod_JiggleAfterTele(tx, ty)
                                     end
                                 end
