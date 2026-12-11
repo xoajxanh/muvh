@@ -1380,13 +1380,13 @@ local function CreateModUI()
             if _G.Mod_MoveTraceInstalled or not (_G.Me and _G.Me.MoveTo) then return end
             _G.Mod_MoveTraceInstalled = true
             local path = CS.UnityEngine.Application.persistentDataPath .. "/MyModMoveTrace.txt"
-            pcall(function() CS.System.IO.File.WriteAllText(path, "") end)
+            pcall(function() CS.System.IO.File.WriteAllText(path, string.format("[%.2f] TRACE INSTALLED\n", CS.UnityEngine.Time.realtimeSinceStartup)) end)
             local logged = 0
+            local errLogged = 0
             local orig = _G.Me.MoveTo
             _G.Me.MoveTo = function(self, cell, stopRange, onEndMove)
-                pcall(function()
-                    if logged >= 400 then return end
-                    if not (_G.QiJiHelperData and _G.QiJiHelperData.isAutoFight) then return end
+                local okT, errT = pcall(function()
+                    if logged >= 600 then return end
                     local tInfo = "no-target"
                     local t = self.TargetAvatar
                     if t and t.serverCoord and self.serverCoord then
@@ -1394,15 +1394,21 @@ local function CreateModUI()
                         tInfo = string.format("target=%s dist=%d dead=%s", tostring(t.id), d, tostring(t.isDead))
                     end
                     local short = {}
-                    for ln in string.gmatch(debug.traceback("", 2), "[^\n]+") do
+                    local tb = (debug and debug.traceback) and debug.traceback("", 2) or "(no traceback)"
+                    for ln in string.gmatch(tb, "[^\n]+") do
                         short[#short + 1] = ln
                         if #short >= 7 then break end
                     end
                     logged = logged + 1
-                    CS.System.IO.File.AppendAllText(path, string.format("[%.2f] MoveTo me=(%s,%s) to=(%s,%s) stop=%s usingSkill=%s %s\n%s\n",
-                        CS.UnityEngine.Time.realtimeSinceStartup, tostring(self.serverCoord.x), tostring(self.serverCoord.y),
+                    local isAF = tostring(_G.QiJiHelperData and _G.QiJiHelperData.isAutoFight)
+                    CS.System.IO.File.AppendAllText(path, string.format("[%.2f] MoveTo AF=%s me=(%s,%s) to=(%s,%s) stop=%s usingSkill=%s %s\n%s\n",
+                        CS.UnityEngine.Time.realtimeSinceStartup, isAF, tostring(self.serverCoord and self.serverCoord.x), tostring(self.serverCoord and self.serverCoord.y),
                         tostring(cell.x), tostring(cell.y), tostring(stopRange), tostring(self.usingSkillId), tInfo, table.concat(short, "\n")))
                 end)
+                if not okT and errLogged < 5 then
+                    errLogged = errLogged + 1
+                    pcall(function() CS.System.IO.File.AppendAllText(path, "TRACE ERROR: " .. tostring(errT) .. "\n") end)
+                end
                 return orig(self, cell, stopRange, onEndMove)
             end
         end
