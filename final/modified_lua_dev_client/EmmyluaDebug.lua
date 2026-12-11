@@ -199,11 +199,15 @@ _G.Mod_JiggleAfterTele = function(x, y, force)
     local nowJ = CS.UnityEngine.Time.realtimeSinceStartup
     if not force and (nowJ - (_G.Mod_LastJiggleTime or -100)) < 6.0 then return end
     _G.Mod_LastJiggleTime = nowJ
+    if _G.WriteLog then _G.WriteLog(string.format("[TrainJiggle] nhich 1 o tai (%d,%d) force=%s", x, y, tostring(force))) end
     _G.Mod_SetHookAnchor(x, y)
     _G.Mod_StartTrackedTimer("TrainJiggle", 0.5, 1, function()
         pcall(function()
             local me = _G.RoleManager and _G.RoleManager.me
             if not me or me.isDead or not me.MoveTo then return end
+            -- Đang đánh (có mục tiêu còn sống) thì KHÔNG nhích, tránh giật khi đang combat
+            local tg = me.TargetAvatar
+            if tg and not tg.isDead then return end
             local mx = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
             local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
             if math.max(math.abs(mx - x), math.abs(my - y)) > 3 then return end -- chưa tới nơi / đã bị kéo đi chỗ khác
@@ -6474,6 +6478,9 @@ local function CreateModUI()
                         if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon then return end
                         local me = _G.RoleManager and _G.RoleManager.me
                         if not me or me.isDead then return end
+                        -- Đang đánh (có mục tiêu quái/boss còn sống) -> tuyệt đối không xoay bãi
+                        local curTarget = me.TargetAvatar
+                        if curTarget and not curTarget.isDead then _G.Mod_TrainEmptyScans = 0 return end
 
                         local _, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
                         if #trainSpots < 2 then return end
@@ -6510,6 +6517,7 @@ local function CreateModUI()
                         _G.Mod_TrainEmptyScans = 0
 
                         local nxt = trainSpots[(idx % #trainSpots) + 1]
+                        if _G.WriteLog then _G.WriteLog(string.format("[TrainRotate] Het quai -> bai %d -> %d (%d,%d)", idx, (idx % #trainSpots) + 1, nxt.x, nxt.y)) end
                         local curMap = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
                         local curLine = _G.SceneData and (_G.SceneData.line or _G.SceneData.cline or _G.SceneData.lineIndex) or 1
                         if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag and curMap ~= 0 then
