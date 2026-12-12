@@ -289,6 +289,14 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     };
 
 
+    // Đổi sang gói VIP khác (không phải Tùy chỉnh) -> Giá mỗi kỳ (gợi ý gia hạn) đi theo giá của gói mới.
+    // Tổng đã thu vẫn tính từ các giao dịch, không bị ảnh hưởng.
+    let newPrice: number | undefined = undefined;
+    if (packageId && packageId !== existingToken.packageId && !(isCustom === true)) {
+      const newPkg = await prisma.vipPackage.findUnique({ where: { id: packageId } });
+      if (newPkg) newPrice = newPkg.price;
+    }
+
     const updatedToken = await prisma.token.update({
       where: { id },
       data: {
@@ -297,6 +305,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         customerName: customerName !== undefined ? (customerName ? String(customerName).trim() : null) : existingToken.customerName,
         isTest: isTest !== undefined ? Boolean(isTest) : existingToken.isTest,
         packageId: packageId !== undefined ? packageId : existingToken.packageId,
+        ...(newPrice !== undefined ? { price: newPrice } : {}),
         fovMin: updatedParams.fovMin,
         fovMax: updatedParams.fovMax,
         bossRefreshMin: updatedParams.bossRefreshMin,
