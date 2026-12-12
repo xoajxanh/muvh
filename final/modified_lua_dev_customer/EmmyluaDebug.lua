@@ -2198,7 +2198,33 @@ local function CreateModUI()
             pcall(function() _G.Mod_LockTarget_Name = CS.UnityEngine.PlayerPrefs.GetString("Mod_LockTarget_Name", "") end)
             if not _G.Mod_LockTarget_Name then _G.Mod_LockTarget_Name = "" end
         end
-        _G.CoBanUIList = {}
+        -- TAB CƠ BẢN: gom phần tử vào khung "CoBanRoot" phóng 1.08x và dịch trái 33 để nội dung tràn sát mép panel (như bản Client).
+        -- Tọa độ gốc từng phần tử giữ nguyên; phần tử thêm sau cũng tự vào khung khi chèn vào CoBanUIList.
+        -- Watermark và nút ZOOM neo mép phải/đáy nên không đưa vào khung.
+        do
+            local rootGo = GameObject("CoBanRoot")
+            rootGo.transform:SetParent(panelGo.transform, false)
+            local rootRt = rootGo:AddComponent(typeof(RectTransform))
+            rootRt.anchorMin, rootRt.anchorMax, rootRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            rootRt.sizeDelta = Vector2(720, 580)
+            rootRt.anchoredPosition = Vector2(-33, 0)
+            rootRt.localScale = CS.UnityEngine.Vector3(1.08, 1.08, 1)
+            _G.Mod_CoBanRoot = rootGo
+            _G.Mod_CoBanAdopt = function(v)
+                pcall(function()
+                    if v and not v:Equals(nil) and v.name ~= "WatermarkText" and v.name ~= "ZoomVerticalBtn"
+                        and v.transform.parent == panelGo.transform then
+                        v.transform:SetParent(rootGo.transform, false)
+                    end
+                end)
+            end
+            _G.CoBanUIList = setmetatable({}, {
+                __newindex = function(t, k, v)
+                    rawset(t, k, v)
+                    _G.Mod_CoBanAdopt(v)
+                end
+            })
+        end
         _G.NangCaoUIList = {}
         _G.AutoBossUIList = {}
         _G.AdminUIList = {}
@@ -2240,6 +2266,7 @@ local function CreateModUI()
 
             for _, go in ipairs(_G.CoBanUIList) do
                 if go and not go:Equals(nil) then
+                    if _G.Mod_CoBanAdopt then _G.Mod_CoBanAdopt(go) end
                     go:SetActive(_G.ModMainTab == "CO_BAN" and
                         _G.Mod_Config_ActiveBasicTab ~= false)
                 end
