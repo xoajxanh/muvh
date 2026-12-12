@@ -5524,6 +5524,27 @@ local function CreateModUI()
 
             _G.Mod_AutoFarmBoss_State = _G.Mod_AutoFarmBoss_State or 0
             _G.Mod_AutoFarmBoss_Target = _G.Mod_AutoFarmBoss_Target or nil
+
+            -- GIỚI HẠN SỐ LƯỢNG FARM TỪNG BOSS (ô input cạnh mỗi boss ở tab Auto Boss, lưu PlayerPrefs Mod_AutoBoss_Limit_<id>)
+            -- Đã farm (Mod_FarmStats.bosses[id]) >= giới hạn (>0) thì Auto Boss bỏ qua boss đó.
+            _G.Mod_AutoFarmBoss_Limits = _G.Mod_AutoFarmBoss_Limits or {}
+            _G.Mod_GetBossLimit = function(id)
+                local lim = _G.Mod_AutoFarmBoss_Limits[id]
+                if lim == nil then
+                    pcall(function() lim = CS.UnityEngine.PlayerPrefs.GetString("Mod_AutoBoss_Limit_" .. tostring(id), "") end)
+                    lim = lim or ""
+                    _G.Mod_AutoFarmBoss_Limits[id] = lim
+                end
+                local m = tonumber(lim)
+                if m and m > 0 then return m end
+                return nil
+            end
+            _G.Mod_IsBossLimitReached = function(id)
+                local m = _G.Mod_GetBossLimit(id)
+                if not m then return false end
+                local k = (_G.Mod_FarmStats and _G.Mod_FarmStats.bosses and _G.Mod_FarmStats.bosses[id]) or 0
+                return k >= m
+            end
             _G.Mod_AutoFarmBoss_NextReqTime = _G.Mod_AutoFarmBoss_NextReqTime or 0
             _G.Mod_AutoFarmBoss_WaitTime = _G.Mod_AutoFarmBoss_WaitTime or 0
 
@@ -7042,7 +7063,7 @@ local function CreateModUI()
                                             for _, mCfg in ipairs(list) do
                                                 if mCfg.mapId == currentMapId and mCfg.bosses then
                                                     for _, cfg in ipairs(mCfg.bosses) do
-                                                        if tostring(mId) == tostring(cfg.id) and _G.Mod_AutoFarmBoss_Config[cfg.id] then
+                                                        if tostring(mId) == tostring(cfg.id) and _G.Mod_AutoFarmBoss_Config[cfg.id] and not _G.Mod_IsBossLimitReached(cfg.id) then
                                                             return {
                                                                 cfg = cfg,
                                                                 mapCfg = mCfg,
@@ -7296,7 +7317,7 @@ local function CreateModUI()
                                                                 _G.Mod_AutoFarmBoss_Config[cfg.id] = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_" .. cfg.id, 0) == 1
                                                             end
 
-                                                            if _G.Mod_AutoFarmBoss_Config[cfg.id] then
+                                                            if _G.Mod_AutoFarmBoss_Config[cfg.id] and not _G.Mod_IsBossLimitReached(cfg.id) then
                                                                 local numSpots = GetBossSpotCount and GetBossSpotCount(cfg) or 1
                                                                 local bossData = mapBosses[mapCfg.mapId] and mapBosses[mapCfg.mapId][cfg.id]
                                                                 -- [MOD FEATURE]: Auto Hunt tất cả kênh - ưu tiên kênh có Boss sống, không có thì Line 1
@@ -7408,7 +7429,7 @@ local function CreateModUI()
                                         if _G.Mod_AutoFarmBoss_Config[cfg.id] == nil then
                                             _G.Mod_AutoFarmBoss_Config[cfg.id] = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_" .. cfg.id, 0) == 1
                                         end
-                                        if _G.Mod_AutoFarmBoss_Config[cfg.id] then
+                                        if _G.Mod_AutoFarmBoss_Config[cfg.id] and not _G.Mod_IsBossLimitReached(cfg.id) then
                                             local ignoreKey = cfg.id .. "_" .. mapCfg.mapId
                                             local ignoreUntil = _G.Mod_AutoFarmBoss_Ignore[ignoreKey] or 0
                                             if currentSec > ignoreUntil then
@@ -7569,7 +7590,12 @@ local function CreateModUI()
                                 for _, mapCfg in ipairs(mapsConfig) do
                                     if mapCfg.bosses then
                                         for _, cfg in ipairs(mapCfg.bosses) do
-                                            if _G.Mod_AutoFarmBoss_Config[cfg.id] then
+                                            if _G.Mod_AutoFarmBoss_Config[cfg.id] and _G.Mod_IsBossLimitReached(cfg.id) then
+                                                countConfig = countConfig + 1
+                                                LogMsg(string.format("- Bỏ qua: %s đã đạt giới hạn farm (%d/%d con)", cfg.name,
+                                                    (_G.Mod_FarmStats and _G.Mod_FarmStats.bosses and _G.Mod_FarmStats.bosses[cfg.id]) or 0,
+                                                    _G.Mod_GetBossLimit(cfg.id) or 0))
+                                            elseif _G.Mod_AutoFarmBoss_Config[cfg.id] then
                                                 countConfig = countConfig + 1
                                                 local ignoreKey = cfg.id .. "_" .. mapCfg.mapId
                                                 local ignoreUntil = _G.Mod_AutoFarmBoss_Ignore[ignoreKey] or 0
