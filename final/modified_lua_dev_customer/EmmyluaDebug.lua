@@ -3216,6 +3216,24 @@ local function CreateModUI()
         }
         _G.Mod_IsVipMapId = {}
         for _, mid in ipairs(_G.Mod_VipMapIds) do _G.Mod_IsVipMapId[mid] = true end
+        -- Chuẩn hóa text trong ô nhập (UI): cùng padding 8px 2 bên, cỡ chữ 14 (placeholder 12), căn trái, không xuống dòng
+        _G.Mod_StyleInputText = function(txt, ph)
+            pcall(function()
+                local function fix(t, fs)
+                    if not t then return end
+                    local rt = t.rectTransform
+                    rt.anchorMin, rt.anchorMax = CS.UnityEngine.Vector2(0, 0), CS.UnityEngine.Vector2(1, 1)
+                    rt.offsetMin, rt.offsetMax = CS.UnityEngine.Vector2(8, 0), CS.UnityEngine.Vector2(-8, 0)
+                    t.alignment = CS.UnityEngine.TextAnchor.MiddleLeft
+                    t.horizontalOverflow = CS.UnityEngine.HorizontalWrapMode.Overflow
+                    t.verticalOverflow = CS.UnityEngine.VerticalWrapMode.Truncate
+                    t.fontSize = fs
+                end
+                fix(txt, 14)
+                fix(ph, 12)
+            end)
+        end
+
         -- Khóa lưu lựa chọn/giới hạn/đếm boss: boss ở MAP VIP dùng khóa riêng THEO TỪNG MAP (mapId*1e8 + id) để không đè lên
         -- lựa chọn của cùng boss ở map chuyển gốc, và cũng không lan sang cùng boss ở tầng VIP khác (nhiều tầng VIP chung id boss).
         -- Map thường giữ nguyên khóa = cfg.id (không đổi dữ liệu đã lưu).
@@ -8890,7 +8908,7 @@ local function CreateModUI()
             titleNotifyTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then titleNotifyTxt.font = defaultFont end
 
-            currentY = currentY - 32
+            currentY = currentY - 30
             -- Toggle THÔNG BÁO XUẤT HIỆN (Full width 330px, height 34px)
             local notifToggleGo = GameObject("AutoPick_KundunNotify_Enabled_Toggle")
             notifToggleGo.transform:SetParent(panelGo.transform, false)
@@ -11862,6 +11880,7 @@ local function CreateModUI()
             lockTxt.color, lockTxt.fontSize = Color.white, 15
             lockTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then lockTxt.font = defaultFont end
+            _G.Mod_StyleInputText(lockTxt)
 
             pcall(function()
                 local InputFieldType = InputField or (CS.UnityEngine.UI and CS.UnityEngine.UI.InputField)
@@ -12056,6 +12075,7 @@ local function CreateModUI()
             retTxt.color, retTxt.fontSize = Color.white, 15
             retTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then retTxt.font = defaultFont end
+            _G.Mod_StyleInputText(retTxt)
 
             pcall(function()
                 local InputFieldType = InputField or (CS.UnityEngine.UI and CS.UnityEngine.UI.InputField)
@@ -12159,6 +12179,7 @@ local function CreateModUI()
             phTxt.color = Color(0.5, 0.5, 0.5, 0.6)
             phTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then phTxt.font = defaultFont end
+            _G.Mod_StyleInputText(sTxt, phTxt)
 
             local secretField = secretInputGo:AddComponent(typeof(CS.UnityEngine.UI.InputField))
             secretField.textComponent = sTxt
