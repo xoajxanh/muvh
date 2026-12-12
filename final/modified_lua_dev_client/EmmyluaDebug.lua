@@ -1035,14 +1035,88 @@ local function CreateModUI()
             end)
             if _G.Mod_DisableVisuals == nil then _G.Mod_DisableVisuals = false end
         end
+        -- Chuẩn hóa text trong ô nhập: cùng padding 8px 2 bên, cùng cỡ chữ, căn trái, không xuống dòng
+        _G.Mod_StyleInputText = function(txt, ph)
+            pcall(function()
+                local function fix(t, fs)
+                    if not t then return end
+                    local rt = t.rectTransform
+                    rt.anchorMin, rt.anchorMax = CS.UnityEngine.Vector2(0, 0), CS.UnityEngine.Vector2(1, 1)
+                    rt.offsetMin, rt.offsetMax = CS.UnityEngine.Vector2(8, 0), CS.UnityEngine.Vector2(-8, 0)
+                    t.alignment = CS.UnityEngine.TextAnchor.MiddleLeft
+                    t.horizontalOverflow = CS.UnityEngine.HorizontalWrapMode.Overflow
+                    t.verticalOverflow = CS.UnityEngine.VerticalWrapMode.Truncate
+                    t.fontSize = fs
+                end
+                fix(txt, 14)
+                fix(ph, 12)
+            end)
+        end
+        -- Tìm boss KHẢ THI khác trong danh sách farm ở map hiện tại (còn sống, đã bật, chưa đủ số lượng, không bị KS quá ngưỡng)
+        -- Trả về role, cfg, mapCfg. exceptRole: bỏ qua con này.
+        _G.Mod_FindViableBossHere = function(exceptRole, ignoreSkipHp)
+            local me = _G.RoleManager and _G.RoleManager.me
+            local roles = _G.RoleManager and _G.RoleManager.GetRolesByType and _G.RoleManager.GetRolesByType(2)
+            if not (me and roles and _G.GetAvailableTiers and _G.GetMapsConfigByTier and _G.Mod_AutoFarmBoss_Config) then return nil end
+            local curMap = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+            local mx = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
+            local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
+            local skipPct = _G.Mod_AutoBoss_SkipHpPct or 90
+            local bestRole, bestCfg, bestMapCfg, bestD = nil, nil, nil, 1e9
+            for _, tTag in ipairs(_G.GetAvailableTiers()) do
+                for _, mapCfg in ipairs(_G.GetMapsConfigByTier(tTag) or {}) do
+                    if mapCfg.mapId == curMap and mapCfg.bosses then
+                        for _, cfg in ipairs(mapCfg.bosses) do
+                            if _G.Mod_AutoFarmBoss_Config[cfg.id]
+                                and not (_G.Mod_IsBossLimitReached and _G.Mod_IsBossLimitReached(cfg.id)) then
+                                for _, r in pairs(roles) do
+                                    local d = r.data
+                                    local id = d and (d.configId or d.monsterId or d.templateId)
+                                    if r ~= exceptRole and id and tonumber(id) == tonumber(cfg.id)
+                                        and not (r.isDead or (r.hp and r.hp <= 0)) then
+                                        local ok = true
+                                        if not ignoreSkipHp and skipPct > 0 then
+                                            local mh = r.maxHp or r.maxHP
+                                            if mh and mh > 0 and r.hp and (r.hp / mh * 100) < skipPct then ok = false end
+                                        end
+                                        if ok then
+                                            local rx = r.serverCoord and r.serverCoord.x or (r.cellPos and r.cellPos.x) or (d and d.x) or 0
+                                            local ry = r.serverCoord and r.serverCoord.y or (r.cellPos and r.cellPos.y) or (d and d.y) or 0
+                                            local dd = math.sqrt((mx - rx) ^ 2 + (my - ry) ^ 2)
+                                            if dd < bestD then bestD = dd; bestRole, bestCfg, bestMapCfg = r, cfg, mapCfg end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            return bestRole, bestCfg, bestMapCfg
+        end
         _G.Mod_IsKundunMapNow = function()
             local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
             return m == 250001 or m == 250002 or (string.match(tostring(m), "^270") ~= nil)
+        end
+        -- Đang chuyển/tải map: không gửi lệnh nhặt/tách/tele (dễ chồng gói tin làm treo màn hình loading)
+        _G.Mod_IsSceneTransitioning = function()
+            local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+            local now = CS.UnityEngine.Time.realtimeSinceStartup
+            if m ~= _G.Mod_SceneKeyLast then
+                _G.Mod_SceneKeyLast = m
+                _G.Mod_SceneChangeAt = now
+            end
+            if (now - (_G.Mod_SceneChangeAt or -100)) < 6 then return true end
+            if not (_G.RoleManager and _G.RoleManager.me) then return true end
+            if _G.UIManager and _G.UIManager.IsVisible
+                and (_G.UIManager.IsVisible("Loading_LoadingUI") or _G.UIManager.IsVisible("Loading_WaitingUI")) then return true end
+            return false
         end
         -- Map Ẩn / phó bản / đang hiện cổng Map Ẩn: các vòng nền (xoay bãi, hút đồ tự động) KHÔNG được can thiệp
         _G.Mod_IsSpecialMapNow = function()
             local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
             if m == 240001 then return true end
+            if _G.Mod_IsSceneTransitioning() then return true end
             if _G.TranScriptData and _G.TranScriptData.InTranscript then return true end
             if _G.UIManager and _G.UIManager.IsVisible and _G.UIManager.IsVisible("Tip_MonsterTipUI") then return true end
             return false
@@ -1472,11 +1546,22 @@ local function CreateModUI()
                     if not _G.AutoPick_Enabled then return end
                     if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
                     if _G.Mod_IsKundunMapNow and _G.Mod_IsKundunMapNow() then return end
-                    if _G.Mod_IsSpecialMapNow and _G.Mod_IsSpecialMapNow() then return end
+                    if _G.Mod_IsSceneTransitioning and _G.Mod_IsSceneTransitioning() then return end
+                    local sm = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+                    local inHidden = (sm == 240001)
+                    if not inHidden and _G.Mod_IsSpecialMapNow and _G.Mod_IsSpecialMapNow() then return end
                     if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon then return end
                     local me = _G.RoleManager and _G.RoleManager.me
                     if not me or me.isDead then return end
                     if not _G.Mod_SweepGroundItems then return end
+                    -- Map Ẩn: không cần hút vội, 3s hút 1 lần và không tách đồ (tránh chồng gói tin)
+                    if inHidden then
+                        _G.Mod_HiddenSweepTick = (_G.Mod_HiddenSweepTick or 0) + 1
+                        if _G.Mod_HiddenSweepTick < 3 then return end
+                        _G.Mod_HiddenSweepTick = 0
+                        _G.Mod_SweepGroundItems({ allowMove = false })
+                        return
+                    end
                     _G.Mod_SweepGroundItems({ allowMove = false })
                     _G.Mod_AutoPickSweepCount = (_G.Mod_AutoPickSweepCount or 0) + 1
                     if _G.Mod_AutoPickSweepCount >= 3 then
@@ -7556,6 +7641,10 @@ local function CreateModUI()
                                                             if currentMapId == mapCfg.mapId and (_G.SceneData and _G.SceneData.line == bestLine) then
                                                                 finalScore = finalScore + 5000
                                                             end
+                                                            -- Vừa hạ boss ở map này: boss còn sống cùng mapId được ưu tiên tuyệt đối
+                                                            if isAlive and _G.Mod_AutoFarmBoss_PreferMapId and _G.Mod_AutoFarmBoss_PreferMapId == mapCfg.mapId then
+                                                                finalScore = finalScore + 50000000
+                                                            end
 
                                                             table.insert(candidates, {
                                                                 name = cfg.name,
@@ -7673,6 +7762,7 @@ local function CreateModUI()
                         end
                     end
 
+                    _G.Mod_AutoFarmBoss_PreferMapId = nil
                     if bestBoss then
                             _G.Mod_AutoFarmBoss_Target = bestBoss
                             if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
@@ -8883,6 +8973,55 @@ local function CreateModUI()
                             end
                         end
 
+                        -- Người chơi tự bấm chuyển sang 1 boss KHÁC cũng nằm trong danh sách farm: nhận con đó làm mục tiêu
+                        -- (đổi cfg/map của target) thay vì kết luận "boss đã chết" rồi về Lorencia.
+                        if (not foundBoss) and (not bossIsDead) then
+                            pcall(function()
+                                local me1 = _G.RoleManager and _G.RoleManager.me
+                                local ta = me1 and me1.TargetAvatar
+                                local adRole, adCfg, adMap = nil, nil, nil
+                                -- 1) Người chơi tự bấm sang boss khác trong danh sách -> nhận luôn
+                                if ta and not ta.isDead and not (ta.hp and ta.hp <= 0) then
+                                    local r2, c2, m2 = _G.Mod_FindViableBossHere(nil, true)
+                                    local roles2 = _G.RoleManager.GetRolesByType and _G.RoleManager.GetRolesByType(2)
+                                    local d1 = ta.data
+                                    local id1 = d1 and (d1.configId or d1.monsterId or d1.templateId)
+                                    if id1 and _G.GetAvailableTiers and _G.GetMapsConfigByTier then
+                                        local curMap1 = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+                                        for _, tTag in ipairs(_G.GetAvailableTiers()) do
+                                            for _, mapCfg in ipairs(_G.GetMapsConfigByTier(tTag) or {}) do
+                                                if mapCfg.mapId == curMap1 and mapCfg.bosses then
+                                                    for _, cfg in ipairs(mapCfg.bosses) do
+                                                        if tonumber(cfg.id) == tonumber(id1) and _G.Mod_AutoFarmBoss_Config[cfg.id] then
+                                                            adRole, adCfg, adMap = ta, cfg, mapCfg
+                                                        end
+                                                    end
+                                                end
+                                            end
+                                        end
+                                    end
+                                end
+                                -- 2) Con cũ biến mất/chết mà cùng map còn boss khả thi khác -> nhảy sang đánh tiếp
+                                if not adRole then
+                                    adRole, adCfg, adMap = _G.Mod_FindViableBossHere(nil, false)
+                                end
+                                if adRole and adCfg then
+                                    LogMsg("Chuyển sang boss khác trong danh sách: " .. tostring(adCfg.name) .. " - tiếp tục đánh.")
+                                    target.cfg = adCfg
+                                    target.mapCfg = adMap
+                                    target.sawAlive = false
+                                    foundBoss = true
+                                    _G.Mod_AutoFarmBoss_TargetWait = 0
+                                    if me1 and me1.TargetAvatar ~= adRole then
+                                        pcall(function() if me1.SetTarget then me1:SetTarget(adRole) end end)
+                                        me1.TargetAvatar = adRole
+                                    end
+                                    if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
+                                end
+                            end)
+                        end
+                        if foundBoss then target.sawAlive = true end
+
                         if bossIsDead or not foundBoss then
                             if bossIsDead or (_G.Mod_AutoFarmBoss_TargetWait or 0) >= 1 then
                                 LogMsg("Boss đã chết! Dừng di chuyển, nhích +-1 ô & Chờ nhặt đồ...")
@@ -8893,8 +9032,11 @@ local function CreateModUI()
                                 end
 
                                 _G.Mod_FarmStats = _G.Mod_FarmStats or { hidden = 0, bosses = {} }
-                                _G.Mod_FarmStats.bosses[target.cfg.id] = (_G.Mod_FarmStats.bosses[target.cfg.id] or 0) +
-                                    1
+                                -- Chỉ cộng số đếm khi thật sự đã đánh boss khả thi (từng thấy boss sống / thấy nó chết)
+                                if bossIsDead or target.sawAlive then
+                                    _G.Mod_FarmStats.bosses[target.cfg.id] = (_G.Mod_FarmStats.bosses[target.cfg.id] or 0) +
+                                        1
+                                end
                                 if _G.Mod_SaveFarmStats then _G.Mod_SaveFarmStats() end
                                 if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
 
@@ -8953,6 +9095,49 @@ local function CreateModUI()
                         if _G.Mod_AutoFarmBoss_EnterHiddenMap and (nowRealtime - (_G.Mod_BossDeathTime or -100)) < 12 then
                             _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
                             return
+                        end
+
+                        -- Cùng map còn boss khả thi khác trong danh sách -> đánh tiếp, không về Lorencia
+                        do
+                            local aRole, aCfg, aMap = nil, nil, nil
+                            pcall(function() aRole, aCfg, aMap = _G.Mod_FindViableBossHere(nil, false) end)
+                            if aRole and aCfg and _G.Mod_AutoFarmBoss_Target then
+                                LogMsg("Cùng map còn boss khả thi: " .. tostring(aCfg.name) .. " - nhảy sang đánh tiếp.")
+                                local tg = _G.Mod_AutoFarmBoss_Target
+                                tg.cfg = aCfg
+                                tg.mapCfg = aMap
+                                tg.sawAlive = false
+                                _G.Mod_AutoFarmBoss_DidLootMove = false
+                                _G.Mod_AutoFarmBoss_LootStartTime = nil
+                                _G.Mod_AutoFarmBoss_TargetWait = 0
+                                pcall(function()
+                                    local m = _G.RoleManager.me
+                                    if m.SetTarget then m:SetTarget(aRole) end
+                                    m.TargetAvatar = aRole
+                                    if m.SetAutoFight then m:SetAutoFight("AutoFight") end
+                                end)
+                                _G.Mod_AutoFarmBoss_State = 5
+                                _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.3
+                                return
+                            end
+                        end
+
+                        -- Dùng luôn dữ liệu boss từ server (State 2): ưu tiên boss còn sống CÙNG mapId hiện tại -> nhảy thẳng,
+                        -- không về Lorencia. Không còn boss nào cùng map thì State 2 chọn map khác / rút về như cũ.
+                        do
+                            local cm = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+                            if cm ~= 1001 and cm ~= 0 then
+                                LogMsg("Chọn boss kế tiếp (ưu tiên cùng map), không về Lorencia.")
+                                _G.Mod_AutoFarmBoss_PreferMapId = cm
+                                _G.Mod_AutoFarmBoss_Target = nil
+                                _G.Mod_AutoFarmBoss_DidLootMove = false
+                                _G.Mod_AutoFarmBoss_LootStartTime = nil
+                                _G.Mod_AutoFarmBoss_TargetWait = 0
+                                _G.Mod_AutoFarmBoss_NextReqTime = 0
+                                _G.Mod_AutoFarmBoss_State = 2
+                                _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
+                                return
+                            end
                         end
 
                         -- Hết thời gian chờ nhặt đồ -> Rút về Lorencia
@@ -15953,15 +16138,15 @@ local function CreateModUI()
             local hcRt = abPopup.contentRt
             hcRt.anchoredPosition = Vector2(10, -6)
             hcRt.sizeDelta = Vector2(0, 178)
-            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(174, -66, abPopup, 60, panelGo))
+            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(289, -78, abPopup, 66, panelGo))
 
             local masterToggleGo = GameObject("AutoFarmBossToggle")
             masterToggleGo.transform:SetParent(panelGo.transform, false)
             table.insert(_G.AutoBossUIList, masterToggleGo)
             local mtRt = masterToggleGo:AddComponent(typeof(RectTransform))
             mtRt.anchorMin, mtRt.anchorMax, mtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            mtRt.anchoredPosition = Vector2(10, -66)
-            mtRt.sizeDelta = Vector2(160, 30)
+            mtRt.anchoredPosition = Vector2(10, -78)
+            mtRt.sizeDelta = Vector2(275, 30)
 
             local mtBg = GameObject("Bg")
             mtBg.transform:SetParent(masterToggleGo.transform, false)
@@ -16236,7 +16421,7 @@ local function CreateModUI()
             local lwLblRt = lootWaitLblGo:AddComponent(typeof(RectTransform))
             lwLblRt.anchorMin, lwLblRt.anchorMax, lwLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             lootWaitLblGo.transform:SetParent(headerContentGo.transform, false)
-            lwLblRt.anchoredPosition = Vector2(210, -124)
+            lwLblRt.anchoredPosition = Vector2(210, -70)
             lwLblRt.sizeDelta = Vector2(220, 16)
             local lwLblTxt = lootWaitLblGo:AddComponent(typeof(Text))
             lwLblTxt.raycastTarget = false
@@ -16252,8 +16437,8 @@ local function CreateModUI()
             local lwValRt = lootWaitValGo:AddComponent(typeof(RectTransform))
             lwValRt.anchorMin, lwValRt.anchorMax, lwValRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             lootWaitValGo.transform:SetParent(headerContentGo.transform, false)
-            lwValRt.anchoredPosition = Vector2(210, -142)
-            lwValRt.sizeDelta = Vector2(110, 28)
+            lwValRt.anchoredPosition = Vector2(210, -88)
+            lwValRt.sizeDelta = Vector2(110, 32)
             local lwValBg = GameObject("Bg")
             lwValBg.transform:SetParent(lootWaitValGo.transform, false)
             local lwValBgRt = lwValBg:AddComponent(typeof(RectTransform))
@@ -16285,8 +16470,8 @@ local function CreateModUI()
                 local bRt = btnGo:AddComponent(typeof(RectTransform))
                 bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 btnGo.transform:SetParent(headerContentGo.transform, false)
-                bRt.anchoredPosition = Vector2(posX - startX, -142)
-                bRt.sizeDelta = Vector2(48, 28)
+                bRt.anchoredPosition = Vector2(posX - startX, -88)
+                bRt.sizeDelta = Vector2(48, 32)
                 local bImg = btnGo:AddComponent(typeof(Image))
                 bImg.color = btnColor
                 local bTxtGo = GameObject("Text")
@@ -16387,9 +16572,8 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, labelTrainGo)
             local lblRt = labelTrainGo:AddComponent(typeof(RectTransform))
             lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            labelTrainGo.transform:SetParent(headerContentGo.transform, false)
-            lblRt.anchoredPosition = Vector2(210, -2)
-            lblRt.sizeDelta = Vector2(220, 16)
+            lblRt.anchoredPosition = Vector2(365, -60)
+            lblRt.sizeDelta = Vector2(345, 16)
             local lblTxt = labelTrainGo:AddComponent(typeof(Text))
             lblTxt.raycastTarget = false
             lblTxt.text = "TỌA ĐỘ TRAIN (mapId#x#y;mapId#x#y...):"
@@ -16403,9 +16587,8 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, trainTgtGo)
             local trainRt = trainTgtGo:AddComponent(typeof(RectTransform))
             trainRt.anchorMin, trainRt.anchorMax, trainRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            trainTgtGo.transform:SetParent(headerContentGo.transform, false)
-            trainRt.anchoredPosition = Vector2(210, -44)
-            trainRt.sizeDelta = Vector2(240, 26)
+            trainRt.anchoredPosition = Vector2(365, -114)
+            trainRt.sizeDelta = Vector2(345, 30)
 
             local trainBg = GameObject("Bg")
             trainBg.transform:SetParent(trainTgtGo.transform, false)
@@ -16432,6 +16615,7 @@ local function CreateModUI()
             trainTxt.fontSize = 13
             trainTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then trainTxt.font = defaultFont end
+            _G.Mod_StyleInputText(trainTxt)
 
             local trainField = trainTgtGo:AddComponent(typeof(CS.UnityEngine.UI.InputField))
             trainField.textComponent = trainTxt
@@ -16454,9 +16638,8 @@ local function CreateModUI()
                     table.insert(_G.AutoBossUIList, g)
                     local rt = g:AddComponent(typeof(RectTransform))
                     rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                    g.transform:SetParent(headerContentGo.transform, false)
-                    rt.anchoredPosition = Vector2(posX, -18)
-                    rt.sizeDelta = Vector2(w, 24)
+                    rt.anchoredPosition = Vector2(posX, -78)
+                    rt.sizeDelta = Vector2(w, 30)
                     local bg = g:AddComponent(typeof(Image))
                     bg.color = color
                     local tg = GameObject("Text")
@@ -16483,7 +16666,7 @@ local function CreateModUI()
                     CS.UnityEngine.PlayerPrefs.Save()
                     if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg(msg .. (coordStr ~= "" and coordStr or "(trống)")) end
                 end
-                MakePosBtn("TrainPosRemoveBtn", "- VỊ TRÍ", 210, 117, Color(0.6, 0.25, 0.25, 1), function()
+                MakePosBtn("TrainPosRemoveBtn", "- VỊ TRÍ", 365, 170, Color(0.6, 0.25, 0.25, 1), function()
                     local segs = {}
                     for seg in string.gmatch(_G.Mod_TrainCoord or "", "[^;]+") do
                         if string.gsub(seg, "%s+", "") ~= "" then segs[#segs + 1] = seg end
@@ -16491,7 +16674,7 @@ local function CreateModUI()
                     if #segs > 0 then table.remove(segs) end
                     ApplyTrainCoord(table.concat(segs, ";"), "Đã bớt vị trí train: ")
                 end)
-                MakePosBtn("TrainPosAddBtn", "+ VỊ TRÍ", 333, 117, Color(0.2, 0.5, 0.7, 1), function()
+                MakePosBtn("TrainPosAddBtn", "+ VỊ TRÍ", 540, 170, Color(0.2, 0.5, 0.7, 1), function()
                     local me = _G.RoleManager and _G.RoleManager.me
                     if not (me and me.serverCoord) then return end
                     local curX = me.serverCoord.x or 0
@@ -16517,7 +16700,7 @@ local function CreateModUI()
             local skipLblRt = skipHpLabelGo:AddComponent(typeof(RectTransform))
             skipLblRt.anchorMin, skipLblRt.anchorMax, skipLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             skipHpLabelGo.transform:SetParent(headerContentGo.transform, false)
-            skipLblRt.anchoredPosition = Vector2(210, -74)
+            skipLblRt.anchoredPosition = Vector2(210, -2)
             skipLblRt.sizeDelta = Vector2(220, 16)
             local skipLblTxt = skipHpLabelGo:AddComponent(typeof(Text))
             skipLblTxt.raycastTarget = false
@@ -16534,8 +16717,8 @@ local function CreateModUI()
             local skipValRt = skipHpValGo:AddComponent(typeof(RectTransform))
             skipValRt.anchorMin, skipValRt.anchorMax, skipValRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             skipHpValGo.transform:SetParent(headerContentGo.transform, false)
-            skipValRt.anchoredPosition = Vector2(210, -92)
-            skipValRt.sizeDelta = Vector2(110, 28)
+            skipValRt.anchoredPosition = Vector2(210, -20)
+            skipValRt.sizeDelta = Vector2(110, 32)
 
             local skipValBg = GameObject("Bg")
             skipValBg.transform:SetParent(skipHpValGo.transform, false)
@@ -16583,8 +16766,8 @@ local function CreateModUI()
                 local bRt = btnGo:AddComponent(typeof(RectTransform))
                 bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 btnGo.transform:SetParent(headerContentGo.transform, false)
-                bRt.anchoredPosition = Vector2(posX - startX, -92)
-                bRt.sizeDelta = Vector2(w, 28)
+                bRt.anchoredPosition = Vector2(posX - startX, -20)
+                bRt.sizeDelta = Vector2(w, 32)
                 local bImg = btnGo:AddComponent(typeof(Image))
                 bImg.color = btnColor
 
@@ -16856,9 +17039,9 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, manualSmeltBtnGo)
             local manualSmeltRt = manualSmeltBtnGo:AddComponent(typeof(RectTransform))
             manualSmeltRt.anchorMin, manualSmeltRt.anchorMax, manualSmeltRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            manualSmeltRt.anchoredPosition = Vector2(10, -102)
-            manualSmeltRt.sizeDelta = Vector2(160, 30)
-            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(174, -102, smeltPopup, 60, panelGo))
+            manualSmeltRt.anchoredPosition = Vector2(10, -114)
+            manualSmeltRt.sizeDelta = Vector2(275, 30)
+            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(289, -114, smeltPopup, 66, panelGo))
 
             local manualSmeltBgImg = manualSmeltBtnGo:AddComponent(typeof(Image))
             manualSmeltBgImg.color = Color(0.8, 0.2, 0.2, 1)
@@ -18497,6 +18680,7 @@ local function CreateModUI()
                 lockTxt.color, lockTxt.fontSize = Color.white, 15
                 lockTxt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then lockTxt.font = defaultFont end
+                _G.Mod_StyleInputText(lockTxt)
 
                 local lockField = lockTgtGo:AddComponent(typeof(CS.UnityEngine.UI.InputField))
                 lockField.textComponent = lockTxt
@@ -18673,6 +18857,7 @@ local function CreateModUI()
                 retTxt.color, retTxt.fontSize = Color.white, 15
                 retTxt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then retTxt.font = defaultFont end
+                _G.Mod_StyleInputText(retTxt)
 
                 local retField = retTgtGo:AddComponent(typeof(CS.UnityEngine.UI.InputField))
                 retField.textComponent = retTxt
@@ -18816,6 +19001,7 @@ local function CreateModUI()
                 bcPhTxt.color = Color(0.6, 0.6, 0.6, 0.5)
                 bcPhTxt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then bcPhTxt.font = defaultFont end
+                _G.Mod_StyleInputText(bcTxt, bcPhTxt)
                 bcField.placeholder = bcPhTxt
 
                 bcField.onValueChanged:AddListener(function(val)
@@ -18931,6 +19117,7 @@ local function CreateModUI()
                 dsPhTxt.color = Color(0.6, 0.6, 0.6, 0.5)
                 dsPhTxt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then dsPhTxt.font = defaultFont end
+                _G.Mod_StyleInputText(dsTxt, dsPhTxt)
                 dsField.placeholder = dsPhTxt
 
                 dsField.onValueChanged:AddListener(function(val)
@@ -18963,7 +19150,7 @@ local function CreateModUI()
                     end)
                 end)
 
-                curY = curY - (RP - 2)
+                curY = curY - RP
 
                 -- 5. NÚT TỰ DÙNG THẺ EXP
                 CreateToggle("TỰ DÙNG THẺ EXP", "Mod_AutoUseExpCard_Enabled", btnX, curY, btnW, nil, contentGo, BH)
@@ -18992,8 +19179,6 @@ local function CreateModUI()
                 -- =========================================================================
                 -- [MOD FEATURE]: CHẶN CHAT THEO TÊN (BLOCK CHAT BY NAME) - GIAO DIỆN
                 -- =========================================================================
-                curY = curY - 5
-
                 -- 1. Toggle CHẶN CHAT
                 local tGoBlockChat = GameObject("Mod_BlockChat_Enabled_Toggle")
                 tGoBlockChat.transform:SetParent(contentGo.transform, false)
@@ -19082,6 +19267,7 @@ local function CreateModUI()
                 blockChatTxt.color, blockChatTxt.fontSize = Color.white, 15
                 blockChatTxt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then blockChatTxt.font = defaultFont end
+                _G.Mod_StyleInputText(blockChatTxt)
 
                 local blockChatField = blockChatTgtGo:AddComponent(typeof(CS.UnityEngine.UI.InputField))
                 blockChatField.textComponent = blockChatTxt
@@ -19143,6 +19329,7 @@ local function CreateModUI()
                     nhTxt.color, nhTxt.fontSize = Color.white, 15
                     nhTxt.alignment = TextAnchor.MiddleCenter
                     if defaultFont then nhTxt.font = defaultFont end
+                    _G.Mod_StyleInputText(nhTxt)
                     local nhField = nhGo:AddComponent(typeof(CS.UnityEngine.UI.InputField))
                     nhField.textComponent = nhTxt
                     nhField.characterLimit = 2
