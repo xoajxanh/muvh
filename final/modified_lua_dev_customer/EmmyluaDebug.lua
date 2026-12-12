@@ -8287,7 +8287,7 @@ local function CreateModUI()
             local tRt = tGo:AddComponent(typeof(RectTransform))
             tRt.anchorMin, tRt.anchorMax, tRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             tRt.anchoredPosition = Vector2(xPos, yPos)
-            tRt.sizeDelta = Vector2(btnW, 34)
+            tRt.sizeDelta = Vector2(btnW, 35)
 
             local bg = GameObject("Bg")
             bg.transform:SetParent(tGo.transform, false)
@@ -8673,12 +8673,12 @@ local function CreateModUI()
             lvRt.anchorMax = Vector2(0, 1)
             lvRt.pivot = Vector2(0, 1)
             lvRt.anchoredPosition = Vector2(leftColX + 5, currentY)
-            lvRt.sizeDelta = Vector2(215, 32)
+            lvRt.sizeDelta = Vector2(215, 35)
             local lvTxt = lValGo:AddComponent(typeof(Text))
             lvTxt.raycastTarget = false
             lvTxt.text = "SỐ LƯỢNG NHẶT: " .. tostring(_G.AutoPick_Limit)
             lvTxt.color = Color.white
-            lvTxt.fontSize = 18
+            lvTxt.fontSize = 16
             lvTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then lvTxt.font = defaultFont end
 
@@ -8690,7 +8690,7 @@ local function CreateModUI()
             lmRt.anchorMax = Vector2(0, 1)
             lmRt.pivot = Vector2(0, 1)
             lmRt.anchoredPosition = Vector2(leftColX + 225, currentY)
-            lmRt.sizeDelta = Vector2(45, 32)
+            lmRt.sizeDelta = Vector2(45, 35)
             local lmImg = lMinusGo:AddComponent(typeof(Image))
             lmImg.color = Color(0.4, 0.4, 0.4, 1)
             local lmTxtGo = GameObject("LimitMinusText")
@@ -8703,7 +8703,7 @@ local function CreateModUI()
             lmTxt.raycastTarget = false
             lmTxt.text = "-"
             lmTxt.color = Color.white
-            lmTxt.fontSize = 20
+            lmTxt.fontSize = 18
             lmTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then lmTxt.font = defaultFont end
 
@@ -8715,7 +8715,7 @@ local function CreateModUI()
             lpRt.anchorMax = Vector2(0, 1)
             lpRt.pivot = Vector2(0, 1)
             lpRt.anchoredPosition = Vector2(leftColX + 278, currentY)
-            lpRt.sizeDelta = Vector2(45, 32)
+            lpRt.sizeDelta = Vector2(45, 35)
             local lpImg = lPlusGo:AddComponent(typeof(Image))
             lpImg.color = Color(0.4, 0.4, 0.4, 1)
             local lpTxtGo = GameObject("LimitPlusText")
@@ -8728,7 +8728,7 @@ local function CreateModUI()
             lpTxt.raycastTarget = false
             lpTxt.text = "+"
             lpTxt.color = Color.white
-            lpTxt.fontSize = 20
+            lpTxt.fontSize = 18
             lpTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then lpTxt.font = defaultFont end
 
@@ -8818,7 +8818,7 @@ local function CreateModUI()
                 local txt = txtGo:AddComponent(typeof(Text))
                 txt.raycastTarget = false
                 txt.color = Color.white
-                txt.fontSize = 17
+                txt.fontSize = 16
                 txt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then txt.font = defaultFont end
 
@@ -8835,7 +8835,7 @@ local function CreateModUI()
             _G.NangCaoTabBtns = {}
             for tIdx, tag in ipairs(tierTags) do
                 local tabBtn = CreateTabBtn("[ BOSS " .. tag .. " ]", tag, leftColX + (tIdx - 1) * 110, kundunTabY)
-                tabBtn.txt.fontSize = 17
+                tabBtn.txt.fontSize = 16
                 _G.NangCaoTabBtns[tag] = tabBtn
             end
 
@@ -8875,7 +8875,7 @@ local function CreateModUI()
                 local txt = rowGo:AddComponent(typeof(Text))
                 txt.raycastTarget = false
                 txt.color = Color.white
-                txt.fontSize = 17
+                txt.fontSize = 16
                 txt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then txt.font = defaultFont end
                 txt.text = ""
@@ -8930,7 +8930,13 @@ local function CreateModUI()
             local notifTRt = notifToggleGo:AddComponent(typeof(RectTransform))
             notifTRt.anchorMin, notifTRt.anchorMax, notifTRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             notifTRt.anchoredPosition = Vector2(leftColX, currentY)
-            notifTRt.sizeDelta = Vector2(330, 34)
+            notifTRt.sizeDelta = Vector2(258, 35)
+            -- Lưới chọn chuyển Thánh Cốt / Phù Văn nằm trong popup CÀI ĐẶT THÔNG BÁO KUNDUN (dựng ở CreateKundunUI, sau khi có helper popup)
+            local kNotifHolder = GameObject("KundunNotifyHolder")
+            kNotifHolder.transform:SetParent(panelGo.transform, false)
+            kNotifHolder:AddComponent(typeof(RectTransform))
+            kNotifHolder:SetActive(false)
+            _G.Mod_KundunNotifyUI = { holder = kNotifHolder, btnX = leftColX + 264, btnY = currentY }
 
             local notifBg = GameObject("Bg")
             notifBg.transform:SetParent(notifToggleGo.transform, false)
@@ -8946,7 +8952,7 @@ local function CreateModUI()
             notifTxtRt.sizeDelta = Vector2(0, 0)
             local notifTxt = notifTxtGo:AddComponent(typeof(Text))
             notifTxt.raycastTarget = false
-            notifTxt.fontSize = 16
+            notifTxt.fontSize = 15
             notifTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then notifTxt.font = defaultFont end
 
@@ -8979,12 +8985,11 @@ local function CreateModUI()
             -- Helper nút chọn tier cho Customer
             local function CreateCustomerKundunTierToggle(label, varName, xPos, yPos, w, h)
                 local tGo = GameObject(varName .. "_Toggle")
-                tGo.transform:SetParent(panelGo.transform, false)
-                table.insert(_G.NangCaoUIList, tGo)
+                tGo.transform:SetParent(kNotifHolder.transform, false)
                 local rt = tGo:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 rt.anchoredPosition = Vector2(xPos, yPos)
-                rt.sizeDelta = Vector2(w or 58, h or 24)
+                rt.sizeDelta = Vector2(w or 59, h or 24)
 
                 local bg = GameObject("Bg")
                 bg.transform:SetParent(tGo.transform, false)
@@ -9000,7 +9005,7 @@ local function CreateModUI()
                 trt.sizeDelta = Vector2(0, 0)
                 local tt = tg:AddComponent(typeof(Text))
                 tt.raycastTarget = false
-                tt.fontSize = 13
+                tt.fontSize = 12
                 tt.alignment = TextAnchor.MiddleCenter
                 if defaultFont then tt.font = defaultFont end
 
@@ -9026,67 +9031,21 @@ local function CreateModUI()
                 end)
             end
 
-            -- Nhãn Thánh Cốt
-            currentY = currentY - 38
-            local tcLblGo = GameObject("KundunNotify_TCLbl")
-            tcLblGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.NangCaoUIList, tcLblGo)
-            local tcLblRt = tcLblGo:AddComponent(typeof(RectTransform))
-            tcLblRt.anchorMin, tcLblRt.anchorMax, tcLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            tcLblRt.anchoredPosition = Vector2(leftColX + 5, currentY)
-            tcLblRt.sizeDelta = Vector2(200, 18)
-            local tcLblTxt = tcLblGo:AddComponent(typeof(Text))
-            tcLblTxt.raycastTarget = false
-            tcLblTxt.text = "Thánh Cốt:"
-            tcLblTxt.color = Color(1, 1, 0.5, 1)
-            tcLblTxt.fontSize = 15
-            tcLblTxt.alignment = TextAnchor.MiddleLeft
-            if defaultFont then tcLblTxt.font = defaultFont end
-
-            -- Hàng 1 Thánh Cốt (C4..C9) và Hàng 2 (C10..C15)
-            local custBtnW = 50
-            local custGap = 6
-            currentY = currentY - 24
+            -- Lưới chọn chuyển thông báo (tọa độ theo nội dung popup): Thánh Cốt C4..C15 (2 hàng), Phù Văn C6..C15 (thẳng hàng cột)
+            local custBtnW = 59
+            local custGap = 5
             for i, t in ipairs({ 4, 5, 6, 7, 8, 9 }) do
-                local x = leftColX + (i - 1) * (custBtnW + custGap)
-                CreateCustomerKundunTierToggle("C" .. t, "Mod_KundunNotify_TC_C" .. t, x, currentY, custBtnW, 24)
+                CreateCustomerKundunTierToggle("C" .. t, "Mod_KundunNotify_TC_C" .. t, 10 + (i - 1) * (custBtnW + custGap), -25, custBtnW, 24)
             end
-
-            currentY = currentY - 28
             for i, t in ipairs({ 10, 11, 12, 13, 14, 15 }) do
-                local x = leftColX + (i - 1) * (custBtnW + custGap)
-                CreateCustomerKundunTierToggle("C" .. t, "Mod_KundunNotify_TC_C" .. t, x, currentY, custBtnW, 24)
+                CreateCustomerKundunTierToggle("C" .. t, "Mod_KundunNotify_TC_C" .. t, 10 + (i - 1) * (custBtnW + custGap), -53, custBtnW, 24)
             end
-
-            -- Nhãn Phù Văn
-            currentY = currentY - 32
-            local pvLblGo = GameObject("KundunNotify_PVLbl")
-            pvLblGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.NangCaoUIList, pvLblGo)
-            local pvLblRt = pvLblGo:AddComponent(typeof(RectTransform))
-            pvLblRt.anchorMin, pvLblRt.anchorMax, pvLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            pvLblRt.anchoredPosition = Vector2(leftColX + 5, currentY)
-            pvLblRt.sizeDelta = Vector2(200, 18)
-            local pvLblTxt = pvLblGo:AddComponent(typeof(Text))
-            pvLblTxt.raycastTarget = false
-            pvLblTxt.text = "Phù Văn:"
-            pvLblTxt.color = Color(1, 1, 0.5, 1)
-            pvLblTxt.fontSize = 15
-            pvLblTxt.alignment = TextAnchor.MiddleLeft
-            if defaultFont then pvLblTxt.font = defaultFont end
-
-            -- Hàng 1 Phù Văn: Để trống 2 ô đầu (C4, C5), C6..C9 bắt đầu từ cột 3 để thẳng hàng với C6..C9 của Thánh Cốt bên trên
-            currentY = currentY - 24
+            -- Phù Văn hàng 1: để trống 2 ô đầu (C4, C5), C6..C9 từ cột 3 thẳng hàng với Thánh Cốt
             for i, t in ipairs({ 6, 7, 8, 9 }) do
-                local col = i + 2
-                local x = leftColX + (col - 1) * (custBtnW + custGap)
-                CreateCustomerKundunTierToggle("C" .. t, "Mod_KundunNotify_PV_C" .. t, x, currentY, custBtnW, 24)
+                CreateCustomerKundunTierToggle("C" .. t, "Mod_KundunNotify_PV_C" .. t, 10 + (i + 1) * (custBtnW + custGap), -103, custBtnW, 24)
             end
-
-            currentY = currentY - 28
             for i, t in ipairs({ 10, 11, 12, 13, 14, 15 }) do
-                local x = leftColX + (i - 1) * (custBtnW + custGap)
-                CreateCustomerKundunTierToggle("C" .. t, "Mod_KundunNotify_PV_C" .. t, x, currentY, custBtnW, 24)
+                CreateCustomerKundunTierToggle("C" .. t, "Mod_KundunNotify_PV_C" .. t, 10 + (i - 1) * (custBtnW + custGap), -131, custBtnW, 24)
             end
 
             _G.ModUpdateKundunUI = function()
@@ -11603,6 +11562,22 @@ local function CreateModUI()
             local currentY = -58
             local rightColX2 = 375
 
+            -- Popup CÀI ĐẶT THÔNG BÁO KUNDUN (như Client): nút CÀI ĐẶT cạnh THÔNG BÁO XUẤT HIỆN, lưới chuyển nằm trong popup
+            do
+                local ui = _G.Mod_KundunNotifyUI
+                if ui and ui.holder and _G.Mod_CreateModPopup then
+                    local notifPopup = _G.Mod_CreateModPopup("KundunNotifyPopup", "[ CÀI ĐẶT THÔNG BÁO KUNDUN ]", 420, 230)
+                    notifPopup.contentRt.sizeDelta = Vector2(0, 165)
+                    _G.Mod_PopupHeader(notifPopup.contentGo, "-- THÁNH CỐT --", 0, -5, 400)
+                    _G.Mod_PopupHeader(notifPopup.contentGo, "-- PHÙ VĂN --", 0, -83, 400)
+                    local hTr = ui.holder.transform
+                    while hTr.childCount > 0 do
+                        hTr:GetChild(0):SetParent(notifPopup.contentGo.transform, false)
+                    end
+                    _G.Mod_CreateSettingsBtn(ui.btnX, ui.btnY, notifPopup, 66)
+                end
+            end
+
             -- Vạch dọc phân cách
             local vLineGo = GameObject("VerticalSeparator")
             vLineGo.transform:SetParent(panelGo.transform, false)
@@ -11678,7 +11653,7 @@ local function CreateModUI()
                 local freeRt = hsFreeGo:AddComponent(typeof(RectTransform))
                 freeRt.anchorMin, freeRt.anchorMax, freeRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 freeRt.anchoredPosition = Vector2(xPos, yPos)
-                freeRt.sizeDelta = Vector2(btnW, 34)
+                freeRt.sizeDelta = Vector2(btnW, 35)
 
                 local freeBg = GameObject("Bg")
                 freeBg.transform:SetParent(hsFreeGo.transform, false)
@@ -11708,7 +11683,7 @@ local function CreateModUI()
                 local kcRt = hsKcGo:AddComponent(typeof(RectTransform))
                 kcRt.anchorMin, kcRt.anchorMax, kcRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 kcRt.anchoredPosition = Vector2(xPos + btnW + spacing, yPos)
-                kcRt.sizeDelta = Vector2(btnW, 34)
+                kcRt.sizeDelta = Vector2(btnW, 35)
 
                 local kcBg = GameObject("Bg")
                 kcBg.transform:SetParent(hsKcGo.transform, false)
@@ -11795,7 +11770,7 @@ local function CreateModUI()
                 local rt = go:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 rt.anchoredPosition = Vector2(xPos, yPos)
-                rt.sizeDelta = Vector2(330, 34)
+                rt.sizeDelta = Vector2(330, 35)
 
                 local bg = GameObject("Bg")
                 bg.transform:SetParent(go.transform, false)
@@ -11889,7 +11864,7 @@ local function CreateModUI()
             local tRtLock = tGoLock:AddComponent(typeof(RectTransform))
             tRtLock.anchorMin, tRtLock.anchorMax, tRtLock.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             tRtLock.anchoredPosition = Vector2(rightColX2, currentY)
-            tRtLock.sizeDelta = Vector2(165, 34)
+            tRtLock.sizeDelta = Vector2(165, 35)
 
             local bgLock = GameObject("Bg")
             bgLock.transform:SetParent(tGoLock.transform, false)
@@ -11942,7 +11917,7 @@ local function CreateModUI()
             local lockRt = lockTgtGo:AddComponent(typeof(RectTransform))
             lockRt.anchorMin, lockRt.anchorMax, lockRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             lockRt.anchoredPosition = Vector2(rightColX2 + 172, currentY)
-            lockRt.sizeDelta = Vector2(158, 34)
+            lockRt.sizeDelta = Vector2(158, 35)
 
             local lockBg = GameObject("Bg")
             lockBg.transform:SetParent(lockTgtGo.transform, false)
@@ -12002,7 +11977,7 @@ local function CreateModUI()
                 local rt = go:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 rt.anchoredPosition = Vector2(xPos, yPos)
-                rt.sizeDelta = Vector2(330, 34)
+                rt.sizeDelta = Vector2(330, 35)
 
                 local bg = GameObject("Bg")
                 bg.transform:SetParent(go.transform, false)
@@ -12100,7 +12075,7 @@ local function CreateModUI()
             getReturnPosRt.anchorMin, getReturnPosRt.anchorMax, getReturnPosRt.pivot = Vector2(0, 1), Vector2(0, 1),
                 Vector2(0, 1)
             getReturnPosRt.anchoredPosition = Vector2(rightColX2, currentY)
-            getReturnPosRt.sizeDelta = Vector2(165, 34)
+            getReturnPosRt.sizeDelta = Vector2(165, 35)
 
             local getReturnPosBg = GameObject("Bg")
             getReturnPosBg.transform:SetParent(getReturnPosBtnGo.transform, false)
@@ -12130,7 +12105,7 @@ local function CreateModUI()
             local retRt = retTgtGo:AddComponent(typeof(RectTransform))
             retRt.anchorMin, retRt.anchorMax, retRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             retRt.anchoredPosition = Vector2(rightColX2 + 172, currentY)
-            retRt.sizeDelta = Vector2(158, 34)
+            retRt.sizeDelta = Vector2(158, 35)
 
             local retBg = GameObject("Bg")
             retBg.transform:SetParent(retTgtGo.transform, false)
@@ -12231,7 +12206,7 @@ local function CreateModUI()
             local secretInputRt = secretInputGo:AddComponent(typeof(RectTransform))
             secretInputRt.anchorMin, secretInputRt.anchorMax, secretInputRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             secretInputRt.anchoredPosition = Vector2(rightColX2, currentY)
-            secretInputRt.sizeDelta = Vector2(245, 34)
+            secretInputRt.sizeDelta = Vector2(245, 35)
 
             local secretBg = GameObject("Bg")
             secretBg.transform:SetParent(secretInputGo.transform, false)
@@ -12281,7 +12256,7 @@ local function CreateModUI()
             local loadBtnRt = loadBtnGo:AddComponent(typeof(RectTransform))
             loadBtnRt.anchorMin, loadBtnRt.anchorMax, loadBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             loadBtnRt.anchoredPosition = Vector2(rightColX2 + 255, currentY)
-            loadBtnRt.sizeDelta = Vector2(75, 34)
+            loadBtnRt.sizeDelta = Vector2(75, 35)
 
             local loadBtnImg = loadBtnGo:AddComponent(typeof(Image))
             loadBtnImg.color = Color(0.15, 0.45, 0.65, 1)
