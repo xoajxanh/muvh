@@ -14412,6 +14412,7 @@ local function CreateModUI()
         -- Mô tả: Cung cấp nút Gỡ Lag (về neo Server) và nút Làm Mượt (tối ưu tài nguyên, reset timers, dọn GC)
         -- =========================================================================
         -- 1. NÚT GỠ LAG (Trái: x=340, w=160)
+        do
         local unstickBtnGo = GameObject("UnstickSpeedBtn")
         unstickBtnGo.transform:SetParent(panelGo.transform, false)
         table.insert(_G.CoBanUIList, unstickBtnGo)
@@ -14497,8 +14498,10 @@ local function CreateModUI()
                 end
             end)
         end)
+        end
 
         -- 2. NÚT LÀM MƯỢT (Phải: x=510, w=160)
+        do
         local freshBtnGo = GameObject("FreshCleanBtn")
         freshBtnGo.transform:SetParent(panelGo.transform, false)
         table.insert(_G.CoBanUIList, freshBtnGo)
@@ -14535,6 +14538,7 @@ local function CreateModUI()
                 end
             end
         end)
+        end
 
         CreateSpeedControl(415, -100, "Tốc Đánh: ", "AtkSpeedMultiplier", 0.1)
         CreateRangeControl(415, -140, "Phát Hiện Địch: ", "Mod_CustomAttackRange", 1)
