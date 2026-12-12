@@ -15951,7 +15951,7 @@ local function CreateModUI()
             local abPopup = _G.Mod_CreateModPopup("AutoBossSettings", "-- CÀI ĐẶT AUTO BOSS --", 470, 246)
             local headerContentGo = abPopup.contentGo
             local hcRt = abPopup.contentRt
-            hcRt.anchoredPosition = Vector2(8, -6)
+            hcRt.anchoredPosition = Vector2(10, -6)
             hcRt.sizeDelta = Vector2(0, 178)
             table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(160, -66, abPopup, 74, panelGo))
 
@@ -16046,8 +16046,8 @@ local function CreateModUI()
             useTpToggleGo.transform:SetParent(headerContentGo.transform, false)
             local utRt = useTpToggleGo:AddComponent(typeof(RectTransform))
             utRt.anchorMin, utRt.anchorMax, utRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            utRt.anchoredPosition = Vector2(0, -36)
-            utRt.sizeDelta = Vector2(200, 30)
+            utRt.anchoredPosition = Vector2(0, -2)
+            utRt.sizeDelta = Vector2(196, 32)
 
             local utBg = GameObject("Bg")
             utBg.transform:SetParent(useTpToggleGo.transform, false)
@@ -16105,8 +16105,8 @@ local function CreateModUI()
             local htRt = hiddenToggleGo:AddComponent(typeof(RectTransform))
             htRt.anchorMin, htRt.anchorMax, htRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             hiddenToggleGo.transform:SetParent(headerContentGo.transform, false)
-            htRt.anchoredPosition = Vector2(0, -70)
-            htRt.sizeDelta = Vector2(200, 30)
+            htRt.anchoredPosition = Vector2(0, -48)
+            htRt.sizeDelta = Vector2(196, 32)
 
             local htBg = GameObject("Bg")
             htBg.transform:SetParent(hiddenToggleGo.transform, false)
@@ -16166,8 +16166,8 @@ local function CreateModUI()
             diamondToggleGo.transform:SetParent(headerContentGo.transform, false)
             local dtRt = diamondToggleGo:AddComponent(typeof(RectTransform))
             dtRt.anchorMin, dtRt.anchorMax, dtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            dtRt.anchoredPosition = Vector2(0, -104)
-            dtRt.sizeDelta = Vector2(200, 30)
+            dtRt.anchoredPosition = Vector2(0, -94)
+            dtRt.sizeDelta = Vector2(196, 32)
 
             local dtBg = GameObject("Bg")
             dtBg.transform:SetParent(diamondToggleGo.transform, false)
@@ -16329,8 +16329,8 @@ local function CreateModUI()
             local meRt = mapAnExpGo:AddComponent(typeof(RectTransform))
             meRt.anchorMin, meRt.anchorMax, meRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             mapAnExpGo.transform:SetParent(headerContentGo.transform, false)
-            meRt.anchoredPosition = Vector2(0, -138)
-            meRt.sizeDelta = Vector2(200, 30)
+            meRt.anchoredPosition = Vector2(0, -140)
+            meRt.sizeDelta = Vector2(196, 32)
 
             local meBg = GameObject("Bg")
             meBg.transform:SetParent(mapAnExpGo.transform, false)
@@ -16346,7 +16346,7 @@ local function CreateModUI()
             meTxtRt.sizeDelta = Vector2(0, 0)
             local meTxt = meTxtGo:AddComponent(typeof(Text))
             meTxt.raycastTarget = false
-            meTxt.fontSize = 13
+            meTxt.fontSize = 12
             meTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then meTxt.font = defaultFont end
 
@@ -16355,11 +16355,11 @@ local function CreateModUI()
             local function UpdateMapAnExpToggle()
                 if _G.Mod_MapAn_UseExpCard then
                     meBgImg.color = Color(0.2, 0.4, 0.6, 1)
-                    meTxt.text = "DÙNG THẺ EXP KHI VÀO ẨN: BẬT"
+                    meTxt.text = "THẺ EXP KHI VÀO ẨN: BẬT"
                     meTxt.color = Color.white
                 else
                     meBgImg.color = Color(0.3, 0.3, 0.3, 1)
-                    meTxt.text = "DÙNG THẺ EXP KHI VÀO ẨN: TẮT"
+                    meTxt.text = "THẺ EXP KHI VÀO ẨN: TẮT"
                     meTxt.color = Color(0.8, 0.8, 0.8, 1)
                 end
             end
