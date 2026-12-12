@@ -3126,7 +3126,7 @@ local function CreateModUI()
         panelRt.anchorMax = Vector2(0, 0)
         panelRt.pivot = Vector2(0, 0)
         panelRt.anchoredPosition = Vector2(71, 60)
-        panelRt.sizeDelta = Vector2(720, 580)
+        panelRt.sizeDelta = Vector2(720, 620)
 
         if _G.Mod_MenuScale == nil then
             pcall(function()
@@ -4660,7 +4660,7 @@ local function CreateModUI()
 
                 local requiredHeight = math.abs(currentPosY) + 20
                 if requiredHeight < 500 then requiredHeight = 500 end
-                panelRt.sizeDelta = Vector2(720, 580)
+                panelRt.sizeDelta = Vector2(720, 620)
                 if _G.ModUpdateKundunUI then _G.ModUpdateKundunUI() end
             end)
         end
@@ -17489,7 +17489,7 @@ local function CreateModUI()
             local scrollRt = scrollGo:AddComponent(typeof(RectTransform))
             scrollRt.anchorMin, scrollRt.anchorMax, scrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             scrollRt.anchoredPosition = Vector2(10, -256)
-            scrollRt.sizeDelta = Vector2(700, 318)
+            scrollRt.sizeDelta = Vector2(700, 358)
 
             local scrollImg = scrollGo:AddComponent(typeof(Image))
             scrollImg.color = Color(0, 0, 0, 0.01)
@@ -18812,13 +18812,13 @@ local function CreateModUI()
                 end
 
                 -- =========================================================================
-                -- KHỐI 5: CHẾ ĐỘ MULTI - cột 2, dưới HỖ TRỢ SUM, trên BỘ CÀI ĐẶT DÙNG SẴN
+                -- KHỐI 5: CHẾ ĐỘ MULTI - cột 3, ngay trên BỘ CÀI ĐẶT DÙNG SẴN (cùng chức năng preset)
                 -- =========================================================================
                 if _G.Mod_IsPresetModeActive and _G.Mod_IsPresetModeActive() then
                     local isMultiUI = _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()
                     local presetA = isMultiUI and "MODE1" or "PVP"
                     local presetB = isMultiUI and "MODE2" or "PVE"
-                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", 2)
+                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", 3)
                     curY = curY - 5
                     local halfW = math.floor((btnW - 8) / 2)
 
@@ -18885,6 +18885,8 @@ local function CreateModUI()
                     end)
 
                     curY = curY - 45
+                    curY = curY - 5
+                    CreateSectionSeparator()
                 end
 
                 -- =========================================================================
