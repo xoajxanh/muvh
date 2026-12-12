@@ -14362,7 +14362,7 @@ local function CreateModUI()
 
         local uRt = unstickBtnGo:AddComponent(typeof(RectTransform))
         uRt.anchorMin, uRt.anchorMax, uRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-        uRt.anchoredPosition = Vector2(340, -98)
+        uRt.anchoredPosition = Vector2(340, -180)
         uRt.sizeDelta = Vector2(160, 32)
 
         local uImg = unstickBtnGo:AddComponent(typeof(Image))
@@ -14449,7 +14449,7 @@ local function CreateModUI()
 
         local fRt = freshBtnGo:AddComponent(typeof(RectTransform))
         fRt.anchorMin, fRt.anchorMax, fRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-        fRt.anchoredPosition = Vector2(510, -98)
+        fRt.anchoredPosition = Vector2(510, -180)
         fRt.sizeDelta = Vector2(160, 32)
 
         local fImg = freshBtnGo:AddComponent(typeof(Image))
@@ -14480,11 +14480,11 @@ local function CreateModUI()
             end
         end)
 
-        CreateSpeedControl(415, -138, "Tốc Đánh: ", "AtkSpeedMultiplier", 0.1)
-        CreateRangeControl(415, -178, "Phát Hiện Địch: ", "Mod_CustomAttackRange", 1)
+        CreateSpeedControl(415, -100, "Tốc Đánh: ", "AtkSpeedMultiplier", 0.1)
+        CreateRangeControl(415, -140, "Phát Hiện Địch: ", "Mod_CustomAttackRange", 1)
 
         -- Cột Trái Tab Cơ Bản
-        CreateRangeMultiplierControl(70, -178, "Tầm Đánh: ", "Mod_CustomAttackRangeMultiplier", 0.1)
+        CreateRangeMultiplierControl(70, -140, "Tầm Đánh: ", "Mod_CustomAttackRangeMultiplier", 0.1)
         if _G.Mod_CustomAttackRangeMultiplier and _G.Mod_ApplyAttackRangeMultiplier then
             _G.Mod_ApplyAttackRangeMultiplier(_G.Mod_CustomAttackRangeMultiplier)
         end
@@ -14500,8 +14500,16 @@ local function CreateModUI()
             [17] = { [6] = 200, [7] = 300, [8] = 400, [9] = 500, [10] = 500, [11] = 500, [12] = 500, [13] = 500, [14] = 500, [15] = 500 }
         }
 
+        -- bossId theo loại: 16 Thánh Cốt = 2020100x, 17 Phù Văn = 2021100x, 18 Phụ Ma = 2024100x
+        _G.Mod_KundunNotify.GetBossId = function(bossType, tier)
+            if bossType == 16 then return 20201000 + tier end
+            if bossType == 18 then return 20241000 + tier end
+            return 20211000 + tier
+        end
+
         _G.Mod_KundunNotify.GetLimit = function(bossType, tier)
-            local bossId = (bossType == 16) and (20201000 + tier) or (20211000 + tier)
+            if bossType == 18 then return 0 end -- Phụ Ma: không có số lượng quái cần giết, chỉ dựa cờ "đã hiện" của server
+            local bossId = _G.Mod_KundunNotify.GetBossId(bossType, tier)
             if _G.ClientTable and _G.ClientTable.cfg_Monster_bossManager then
                 local cfg = _G.ClientTable.cfg_Monster_bossManager:TryGetValue(bossId)
                 if cfg and cfg.yuanGuMonsterKillNum and cfg.yuanGuMonsterKillNum > 0 then
@@ -14516,15 +14524,15 @@ local function CreateModUI()
         end
 
         _G.Mod_KundunNotify.CheckSpawned = function(bossType, tier)
-            local bossId = (bossType == 16) and (20201000 + tier) or (20211000 + tier)
+            local bossId = _G.Mod_KundunNotify.GetBossId(bossType, tier)
             local limit = _G.Mod_KundunNotify.GetLimit(bossType, tier)
-            if limit <= 0 then return false end
+            if limit <= 0 and bossType ~= 18 then return false end
             if _G.SceneData and _G.SceneData.GetAncientBossData then
                 local isSatisfy, info = _G.SceneData:GetAncientBossData(bossType, bossId)
                 if isSatisfy == true then
                     return true
                 end
-                if info and info.count and info.count >= limit then
+                if limit > 0 and info and info.count and info.count >= limit then
                     return true
                 end
             end
@@ -14549,9 +14557,11 @@ local function CreateModUI()
                 if _G.networkRequest and _G.networkRequest.ReqAncientBossInfo then
                     _G.networkRequest.ReqAncientBossInfo(16)
                     _G.networkRequest.ReqAncientBossInfo(17)
+                    _G.networkRequest.ReqAncientBossInfo(18)
                 elseif _G.NetManager and _G.MapMessage and _G.MapMessage.ReqAncientBossInfo then
                     _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 16 })
                     _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 17 })
+                    _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 18 })
                 end
 
                 local spawnedTC = {}
@@ -14568,6 +14578,15 @@ local function CreateModUI()
                     if _G["Mod_KundunNotify_PV_C" .. t] then
                         if _G.Mod_KundunNotify.CheckSpawned(17, t) then
                             table.insert(spawnedPV, "C" .. t)
+                        end
+                    end
+                end
+
+                local spawnedPM = {}
+                for t = 9, 15 do
+                    if _G["Mod_KundunNotify_PM_C" .. t] then
+                        if _G.Mod_KundunNotify.CheckSpawned(18, t) then
+                            table.insert(spawnedPM, "C" .. t)
                         end
                     end
                 end
@@ -14589,6 +14608,18 @@ local function CreateModUI()
                         end
                     else
                         _G.Mod_KundunNotify.FlashAlert(msgPV)
+                    end
+                end
+
+                if #spawnedPM > 0 then
+                    local msgPM = "Kundun phụ ma " .. table.concat(spawnedPM, "-") .. " đã hiện"
+                    local delay = ((#spawnedTC > 0) and 0.8 or 0) + ((#spawnedPV > 0) and 0.8 or 0)
+                    if delay > 0 and _G.Timer and _G.Timer.Start then
+                        _G.Timer.Start(delay, function()
+                            _G.Mod_KundunNotify.FlashAlert(msgPM)
+                        end)
+                    else
+                        _G.Mod_KundunNotify.FlashAlert(msgPM)
                     end
                 end
             end)
@@ -14623,6 +14654,9 @@ local function CreateModUI()
         end
         for t = 6, 15 do
             _G["Mod_KundunNotify_PV_C" .. t] = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_KundunNotify_PV_C" .. t, 0) == 1)
+        end
+        for t = 9, 15 do
+            _G["Mod_KundunNotify_PM_C" .. t] = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_KundunNotify_PM_C" .. t, 0) == 1)
         end
         if _G.AutoPick_KundunNotify_Enabled and _G.Mod_StartKundunNotifyLoop then
             pcall(_G.Mod_StartKundunNotifyLoop)
@@ -14735,6 +14769,24 @@ local function CreateModUI()
             xBtn.onClick:AddListener(popup.Close)
             table.insert(_G.Mod_Popups, popup)
             return popup
+        end
+
+        -- Tiêu đề nhóm trong popup: "-- TEXT --" căn giữa, màu vàng
+        _G.Mod_PopupHeader = function(parentGo, text, xPos, yPos, width)
+            local hGo = GameObject("PopupHeader_" .. text)
+            hGo.transform:SetParent(parentGo.transform, false)
+            local hRt = hGo:AddComponent(typeof(RectTransform))
+            hRt.anchorMin, hRt.anchorMax, hRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            hRt.anchoredPosition = Vector2(xPos, yPos)
+            hRt.sizeDelta = Vector2(width or 400, 20)
+            local hTxt = hGo:AddComponent(typeof(Text))
+            hTxt.raycastTarget = false
+            hTxt.text = text
+            hTxt.color = Color(1, 0.85, 0.15, 1)
+            hTxt.fontSize = 14
+            hTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then hTxt.font = defaultFont end
+            return hGo
         end
 
         _G.Mod_CreateSettingsBtn = function(xPos, yPos, popup, width)
@@ -14986,7 +15038,8 @@ local function CreateModUI()
             end
 
             -- 3. NỘI DUNG CUỘN TRONG CONTENT
-            local curY = -5
+            _G.Mod_PopupHeader(contentGo, "-- CHẾ ĐỘ NHẶT --", 0, -5, 400)
+            local curY = -27
 
             -- TỰ ĐỘNG NHẶT (Trái, Height = 30) & 2 nút PA NHẶT (Phải, Height = 30, Font = 12)
             CreateToggle("TỰ ĐỘNG NHẶT", "AutoPick_Enabled", 10, -108, 225, nil, nil, 30)
@@ -15084,14 +15137,15 @@ local function CreateModUI()
                 UpdatePAModeLabels()
             end)
 
-            -- SỐ LƯỢNG NHẶT (+/-) (ĐẶT NGAY SAU HÀNG NHẶT ĐỒ SIÊU TỐC)
-            curY = curY - 36
+            -- SỐ LƯỢNG NHẶT (+/-): đặt ở màn hình chính (cột trái, dưới TỰ ĐỘNG NHẶT), không nằm trong popup
+            local qtyY = -143
             local lValGo = GameObject("LimitValText")
-            lValGo.transform:SetParent(contentGo.transform, false)
+            lValGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.NangCaoUIList, lValGo)
             local lvRt = lValGo:AddComponent(typeof(RectTransform))
             lvRt.anchorMin, lvRt.anchorMax, lvRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            lvRt.anchoredPosition = Vector2(10, curY)
-            lvRt.sizeDelta = Vector2(200, 26)
+            lvRt.anchoredPosition = Vector2(10, qtyY)
+            lvRt.sizeDelta = Vector2(210, 30)
             local lvTxt = lValGo:AddComponent(typeof(Text))
             lvTxt.raycastTarget = false
             lvTxt.text = "SỐ LƯỢNG NHẶT: " .. tostring(_G.AutoPick_Limit)
@@ -15101,11 +15155,12 @@ local function CreateModUI()
             if defaultFont then lvTxt.font = defaultFont end
 
             local lMinusGo = GameObject("LimitMinusBtn")
-            lMinusGo.transform:SetParent(contentGo.transform, false)
+            lMinusGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.NangCaoUIList, lMinusGo)
             local lmRt = lMinusGo:AddComponent(typeof(RectTransform))
             lmRt.anchorMin, lmRt.anchorMax, lmRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            lmRt.anchoredPosition = Vector2(225, curY)
-            lmRt.sizeDelta = Vector2(78, 26)
+            lmRt.anchoredPosition = Vector2(225, qtyY)
+            lmRt.sizeDelta = Vector2(60, 30)
             local lmImg = lMinusGo:AddComponent(typeof(Image))
             lmImg.color = Color(0.4, 0.4, 0.4, 1)
             local lmTxtGo = GameObject("LimitMinusText")
@@ -15122,11 +15177,12 @@ local function CreateModUI()
             if defaultFont then lmTxt.font = defaultFont end
 
             local lPlusGo = GameObject("LimitPlusBtn")
-            lPlusGo.transform:SetParent(contentGo.transform, false)
+            lPlusGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.NangCaoUIList, lPlusGo)
             local lpRt = lPlusGo:AddComponent(typeof(RectTransform))
             lpRt.anchorMin, lpRt.anchorMax, lpRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            lpRt.anchoredPosition = Vector2(312, curY)
-            lpRt.sizeDelta = Vector2(78, 26)
+            lpRt.anchoredPosition = Vector2(290, qtyY)
+            lpRt.sizeDelta = Vector2(60, 30)
             local lpImg = lPlusGo:AddComponent(typeof(Image))
             lpImg.color = Color(0.4, 0.4, 0.4, 1)
             local lpTxtGo = GameObject("LimitPlusText")
@@ -15170,7 +15226,7 @@ local function CreateModUI()
             boneTitleRt.sizeDelta = Vector2(400, 20)
             local boneTitleTxt = boneTitleGo:AddComponent(typeof(Text))
             boneTitleTxt.raycastTarget = false
-            boneTitleTxt.text = "[ LỰA CHỌN NHẶT THÁNH CỐT ]"
+            boneTitleTxt.text = "-- CHỌN HỒN CỐT --"
             boneTitleTxt.color = Color(1, 0.8, 0, 1)
             boneTitleTxt.fontSize = 15
             boneTitleTxt.alignment = TextAnchor.MiddleCenter
@@ -15190,7 +15246,7 @@ local function CreateModUI()
             runeTitleRt.sizeDelta = Vector2(400, 20)
             local runeTitleTxt = runeTitleGo:AddComponent(typeof(Text))
             runeTitleTxt.raycastTarget = false
-            runeTitleTxt.text = "[ LỰA CHỌN NHẶT PHÙ VĂN ]"
+            runeTitleTxt.text = "-- CHỌN PHÙ VĂN --"
             runeTitleTxt.color = Color(1, 0.8, 0, 1)
             runeTitleTxt.fontSize = 15
             runeTitleTxt.alignment = TextAnchor.MiddleCenter
@@ -15233,7 +15289,7 @@ local function CreateModUI()
             fumoTitleRt.sizeDelta = Vector2(400, 20)
             local fumoTitleTxt = fumoTitleGo:AddComponent(typeof(Text))
             fumoTitleTxt.raycastTarget = false
-            fumoTitleTxt.text = "[ LỰA CHỌN NHẶT PHỤ MA ]"
+            fumoTitleTxt.text = "-- CHỌN PHỤ MA --"
             fumoTitleTxt.color = Color(1, 0.8, 0, 1)
             fumoTitleTxt.fontSize = 15
             fumoTitleTxt.alignment = TextAnchor.MiddleCenter
@@ -15379,19 +15435,19 @@ local function CreateModUI()
             end
 
             -- --- PHẦN 2: [ THÔNG BÁO KUNDUN BOSS ] ---
-            local notifPopup = _G.Mod_CreateModPopup("KundunNotifyPopup", "[ CÀI ĐẶT THÔNG BÁO KUNDUN ]", 420, 260)
-            notifPopup.contentRt.sizeDelta = Vector2(0, 170)
+            local notifPopup = _G.Mod_CreateModPopup("KundunNotifyPopup", "[ CÀI ĐẶT THÔNG BÁO KUNDUN ]", 420, 330)
+            notifPopup.contentRt.sizeDelta = Vector2(0, 245)
             local notifContentGo = notifPopup.contentGo
 
-            -- Master Toggle: THÔNG BÁO XUẤT HIỆN + nút CÀI ĐẶT (cột trái, dưới Tự động nhặt)
+            -- Master Toggle: THÔNG BÁO XUẤT HIỆN + nút CÀI ĐẶT (cột phải, dưới Info Kundun)
             local notifToggleGo = GameObject("AutoPick_KundunNotify_Enabled_Toggle")
             notifToggleGo.transform:SetParent(panelGo.transform, false)
             table.insert(_G.NangCaoUIList, notifToggleGo)
             local notifTRt = notifToggleGo:AddComponent(typeof(RectTransform))
             notifTRt.anchorMin, notifTRt.anchorMax, notifTRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            notifTRt.anchoredPosition = Vector2(10, -143)
+            notifTRt.anchoredPosition = Vector2(370, -178)
             notifTRt.sizeDelta = Vector2(225, 30)
-            _G.Mod_CreateSettingsBtn(240, -143, notifPopup, 110)
+            _G.Mod_CreateSettingsBtn(600, -178, notifPopup, 110)
 
             local notifBgImg = notifToggleGo:AddComponent(typeof(Image))
             notifBgImg.raycastTarget = true
@@ -15491,14 +15547,14 @@ local function CreateModUI()
             tcLblGo.transform:SetParent(notifContentGo.transform, false)
             local tcLblRt = tcLblGo:AddComponent(typeof(RectTransform))
             tcLblRt.anchorMin, tcLblRt.anchorMax, tcLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            tcLblRt.anchoredPosition = Vector2(10, -5)
-            tcLblRt.sizeDelta = Vector2(200, 18)
+            tcLblRt.anchoredPosition = Vector2(0, -5)
+            tcLblRt.sizeDelta = Vector2(400, 18)
             local tcLblTxt = tcLblGo:AddComponent(typeof(Text))
             tcLblTxt.raycastTarget = false
-            tcLblTxt.text = "Thánh Cốt:"
-            tcLblTxt.color = Color(1, 1, 0.5, 1)
-            tcLblTxt.fontSize = 13
-            tcLblTxt.alignment = TextAnchor.MiddleLeft
+            tcLblTxt.text = "-- THÁNH CỐT --"
+            tcLblTxt.color = Color(1, 0.85, 0.15, 1)
+            tcLblTxt.fontSize = 14
+            tcLblTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then tcLblTxt.font = defaultFont end
 
             -- Hàng 1 Thánh Cốt (C4..C9)
@@ -15519,14 +15575,14 @@ local function CreateModUI()
             pvLblGo.transform:SetParent(notifContentGo.transform, false)
             local pvLblRt = pvLblGo:AddComponent(typeof(RectTransform))
             pvLblRt.anchorMin, pvLblRt.anchorMax, pvLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            pvLblRt.anchoredPosition = Vector2(10, -83)
-            pvLblRt.sizeDelta = Vector2(200, 18)
+            pvLblRt.anchoredPosition = Vector2(0, -83)
+            pvLblRt.sizeDelta = Vector2(400, 18)
             local pvLblTxt = pvLblGo:AddComponent(typeof(Text))
             pvLblTxt.raycastTarget = false
-            pvLblTxt.text = "Phù Văn:"
-            pvLblTxt.color = Color(1, 1, 0.5, 1)
-            pvLblTxt.fontSize = 13
-            pvLblTxt.alignment = TextAnchor.MiddleLeft
+            pvLblTxt.text = "-- PHÙ VĂN --"
+            pvLblTxt.color = Color(1, 0.85, 0.15, 1)
+            pvLblTxt.fontSize = 14
+            pvLblTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then pvLblTxt.font = defaultFont end
 
             -- Hàng 1 Phù Văn: Để trống 2 ô đầu (C4, C5), C6..C9 bắt đầu từ cột 3 để thẳng hàng với C6..C9 của Thánh Cốt bên trên
@@ -15539,6 +15595,14 @@ local function CreateModUI()
             for i, t in ipairs({ 10, 11, 12, 13, 14, 15 }) do
                 local x = 10 + (i - 1) * (btnW_k + btnGap_k)
                 CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_PV_C" .. t, x, -131, btnW_k, 24)
+            end
+
+            -- PHỤ MA (Kundun Phụ Ma C9..C15): hàng 1 chỉ C9 (cột 6), hàng 2 C10..C15 thẳng hàng với các nhóm trên
+            _G.Mod_PopupHeader(notifContentGo, "-- PHỤ MA --", 0, -161, 400)
+            CreateKundunTierToggle("C9", "Mod_KundunNotify_PM_C9", 10 + 5 * (btnW_k + btnGap_k), -181, btnW_k, 24)
+            for i, t in ipairs({ 10, 11, 12, 13, 14, 15 }) do
+                local x = 10 + (i - 1) * (btnW_k + btnGap_k)
+                CreateKundunTierToggle("C" .. t, "Mod_KundunNotify_PM_C" .. t, x, -209, btnW_k, 24)
             end
 
             _G.Mod_TeleNotify_Enabled = false
@@ -17524,7 +17588,7 @@ local function CreateModUI()
                 -- KHỐI 1: PHONG MA THÁP (Chỉ hiển thị khi có lệnh bí mật /autothap)
                 -- =========================================================================
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autothap") then
-                    CreateSectionHeader("PHONG MA THÁP", 2)
+                    CreateSectionHeader("PHONG MA THÁP", 1)
 
                     CreateToggle("AUTO THÁP", "Mod_AutoChallengeTower_Enabled", btnX, curY, btnW, nil, contentGo, 35)
                     curY = curY - 45
@@ -17709,7 +17773,7 @@ local function CreateModUI()
                 -- =========================================================================
                 -- HỖ TRỢ SUM: AUTO CỔNG TRẬN ĐỊA (nhân vật là Sum)
                 -- =========================================================================
-                CreateSectionHeader("HỖ TRỢ PVP", 3)
+                CreateSectionHeader("HỖ TRỢ PVP", 1)
 
                 -- Nút AUTO HUNT (chỉ hiển thị khi có lệnh bí mật /autohunt)
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autohunt") then
@@ -18353,7 +18417,7 @@ local function CreateModUI()
                 -- =========================================================================
                 -- [MOD FEATURE]: AUTO PHÓ BẢN (HUYẾT LÂU & QUẢNG TRƯỜNG QUỶ) - GIAO DIỆN
                 -- =========================================================================
-                CreateSectionHeader("AUTO PHÓ BẢN", 1)
+                CreateSectionHeader("AUTO PHÓ BẢN", 3)
 
                 -- 1. NÚT AUTO HUYẾT LÂU
                 CreateToggle("AUTO HL", "Mod_AutoBloodCastle_Enabled", btnX, curY, 70, nil, contentGo, 30, 12)
@@ -18595,28 +18659,11 @@ local function CreateModUI()
                 curY = curY - 5
                 CreateSectionSeparator()
 
-                -- HỖ TRỢ SUM: đầu cột 2 (nhân vật là Sum)
-                local isSumChar = _G.Mod_IsSummonerCareer and _G.Mod_IsSummonerCareer()
-                if isSumChar then
-                    CreateSectionHeader("HỖ TRỢ SUM", 2)
-                    if _G.Mod_AutoCongTranDia == nil then
-                        _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
-                    end
-                    if _G.Mod_AutoRemoveBitMat == nil then
-                        _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
-                    end
-                    local halfW = math.floor((btnW - 6) / 2)
-                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 35, 11)
-                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 35, 11)
-                    curY = curY - 45
-                    curY = curY - 5
-                    CreateSectionSeparator()
-                end
 
                 -- =========================================================================
                 -- KHỐI: HỖ TRỢ CHUNG
                 -- =========================================================================
-                CreateSectionHeader("HỖ TRỢ CƠ BẢN", 1)
+                CreateSectionHeader("HỖ TRỢ CƠ BẢN", 2)
 
                 local basicHalfW = math.floor((btnW - 6) / 2)
                 CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, basicHalfW, nil, contentGo, 35, 11)
@@ -18738,6 +18785,27 @@ local function CreateModUI()
 
                 curY = curY - 45
 
+                curY = curY - 5
+                CreateSectionSeparator()
+
+                -- HỖ TRỢ SUM: cột 2, dưới HỖ TRỢ CƠ BẢN (nhân vật là Sum)
+                local isSumChar = _G.Mod_IsSummonerCareer and _G.Mod_IsSummonerCareer()
+                if isSumChar then
+                    CreateSectionHeader("HỖ TRỢ SUM", 2)
+                    if _G.Mod_AutoCongTranDia == nil then
+                        _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
+                    end
+                    if _G.Mod_AutoRemoveBitMat == nil then
+                        _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
+                    end
+                    local halfW = math.floor((btnW - 6) / 2)
+                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 35, 11)
+                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 35, 11)
+                    curY = curY - 45
+                    curY = curY - 5
+                    CreateSectionSeparator()
+                end
+
                 -- =========================================================================
                 -- KHỐI 5: CHẾ ĐỘ MULTI - cột 2, dưới HỖ TRỢ SUM, trên BỘ CÀI ĐẶT DÙNG SẴN
                 -- =========================================================================
@@ -18812,8 +18880,6 @@ local function CreateModUI()
                     end)
 
                     curY = curY - 45
-                    curY = curY - 5
-                    CreateSectionSeparator()
                 end
 
                 -- =========================================================================
@@ -18821,7 +18887,7 @@ local function CreateModUI()
                 -- Mô tả: Ghi nhớ Tốc chạy, Tầm đánh, Phát hiện địch và bộ skill tự đánh hiện tại cho từng chức năng.
                 --        Label (0) = chưa lưu, (1) = đã lưu. Lưu theo UID nhân vật.
                 -- =========================================================================
-                CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN", 2)
+                CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN", 3)
                 curY = curY - 5
                 _G.Mod_CombatPresetBtnTxt = {}
                 _G.Mod_CombatPresetBtnImg = _G.Mod_CombatPresetBtnImg or {}
