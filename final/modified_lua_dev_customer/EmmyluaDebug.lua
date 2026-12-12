@@ -3255,6 +3255,10 @@ local function CreateModUI()
         _G.Mod_IsNormalBossOn = function() return _G.Mod_AutoFarmBoss_Enabled == true and _G.ModAutoBossMapVip ~= true end
 
         _G.Mod_AutoBoss_Stop = function()
+            -- Dừng Auto Boss VIP: chốt đồng hồ thời gian farm
+            if _G.Mod_VipGold and _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then
+                _G.Mod_VipGold.stopRt = CS.UnityEngine.Time.realtimeSinceStartup
+            end
             _G.Mod_AutoFarmBoss_Enabled = false
             _G.ModAutoBossMapVip = false
             _G.Mod_AutoFarmBoss_State = 0
@@ -3358,7 +3362,7 @@ local function CreateModUI()
         -- Mô tả: Lúc bấm AUTO BOSS VIP ghi mốc Vàng (1000020) và Vàng khóa (1000021) của nhân vật; cứ 10s lấy lại và trừ mốc
         --        để ra lượng đã tăng. Hiển thị ở đáy trái view MAP VIP.
         -- =========================================================================
-        _G.Mod_VipGold = { baseFree = nil, baseBind = nil, free = 0, bind = 0 }
+        _G.Mod_VipGold = { baseFree = nil, baseBind = nil, free = 0, bind = 0, startRt = nil, stopRt = nil }
         _G.Mod_ReadGold = function()
             local ci = _G.BagInfoData and _G.BagInfoData.CoinInfos
             if not ci then return nil end
@@ -3383,9 +3387,16 @@ local function CreateModUI()
         _G.Mod_VipGoldReset = function()
             local g = _G.Mod_VipGold
             g.baseFree, g.baseBind, g.free, g.bind = nil, nil, 0, 0
+            g.startRt, g.stopRt = CS.UnityEngine.Time.realtimeSinceStartup, nil
             _G.Mod_VipGoldRefresh()
             if _G.Mod_VipGoldUpdateUI then pcall(_G.Mod_VipGoldUpdateUI) end
         end
+        -- Đồng hồ tổng thời gian farm: cập nhật dòng thống kê mỗi 1s khi Auto Boss VIP đang chạy
+        _G.Mod_StartTrackedTimer("VipGoldClock", 1, -1, function()
+            pcall(function()
+                if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() and _G.Mod_VipGoldUpdateUI then _G.Mod_VipGoldUpdateUI() end
+            end)
+        end)
         _G.Mod_StartTrackedTimer("VipGoldStats", 10, -1, function()
             pcall(function()
                 if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then _G.Mod_VipGoldRefresh() end
@@ -10795,7 +10806,10 @@ local function CreateModUI()
             vipGoldGo:SetActive(false)
             _G.Mod_VipGoldUpdateUI = function()
                 local g = _G.Mod_VipGold
-                vipGoldTxt.text = "<color=#FFFFFF>THỐNG KÊ:</color>  <color=#FFD700>Vàng " .. _G.Mod_FormatSigned(g.free)
+                local el = 0
+                if g.startRt then el = math.max(0, math.floor((g.stopRt or CS.UnityEngine.Time.realtimeSinceStartup) - g.startRt)) end
+                local clock = string.format("(%dh:%dp:%ds)", math.floor(el / 3600), math.floor((el % 3600) / 60), el % 60)
+                vipGoldTxt.text = "<color=#FFFFFF>THỐNG KÊ " .. clock .. ":</color>  <color=#FFD700>Vàng " .. _G.Mod_FormatSigned(g.free)
                     .. "</color>   <color=#66CCFF>Vàng khóa " .. _G.Mod_FormatSigned(g.bind) .. "</color>"
             end
             _G.Mod_VipGoldUpdateUI()
