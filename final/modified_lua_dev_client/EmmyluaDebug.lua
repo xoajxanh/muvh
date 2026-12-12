@@ -3268,7 +3268,10 @@ local function CreateModUI()
             for _, go in ipairs(_G.NangCaoUIList) do
                 if go and not go:Equals(nil) then go:SetActive(isCharInGame and _G.ModMainTab == "NANG_CAO") end
             end
-            if _G.ModMainTab ~= "NANG_CAO" and _G.Mod_ClosePopups then _G.Mod_ClosePopups() end
+            if _G.Mod_PopupTab ~= _G.ModMainTab then
+                _G.Mod_PopupTab = _G.ModMainTab
+                if _G.Mod_ClosePopups then _G.Mod_ClosePopups() end
+            end
             for _, go in ipairs(_G.AutoBossUIList) do
                 if go and not go:Equals(nil) then go:SetActive(isCharInGame and _G.ModMainTab == "AUTO_BOSS") end
             end
@@ -14986,6 +14989,7 @@ local function CreateModUI()
             if defaultFont then bTxt.font = defaultFont end
             local bBtn = bGo:AddComponent(typeof(Button))
             bBtn.onClick:AddListener(function() popup.Open() end)
+            return bGo
         end
 
         local function CreateAutoLootUI()
@@ -15916,17 +15920,6 @@ local function CreateModUI()
         local function CreateAutoBossUI()
             local startX = 20
 
-            -- Vertical Separator Line (Left 2/3 vs Right 1/3)
-            local vLineGo = GameObject("AutoBossVLine")
-            vLineGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.AutoBossUIList, vLineGo)
-            local vlRt = vLineGo:AddComponent(typeof(RectTransform))
-            vlRt.anchorMin, vlRt.anchorMax, vlRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            vlRt.anchoredPosition = Vector2(465, -60)
-            vlRt.sizeDelta = Vector2(2, 500)
-            local vlImg = vLineGo:AddComponent(typeof(Image))
-            vlImg.color = Color(0.4, 0.4, 0.4, 0.6)
-
             -- LEFT 2/3 PANEL - HEADER CONTROLS
             -- =========================================================================
             -- [MOD FEATURE]: CẤU HÌNH ĐIỀU KHIỂN AUTO BOSS (LEFT & RIGHT CONTROLS)
@@ -15939,51 +15932,21 @@ local function CreateModUI()
             -- Mô tả: Chuyển toàn bộ phần cấu hình đầu tab Auto Boss thành ScrollView để không
             --        chèn vào danh sách Boss bên dưới; thêm nút DÙNG DỊCH CHUYỂN ngay dưới AUTO BOSS.
             -- =========================================================================
-            local headerScrollGo = GameObject("AutoBossHeaderScroll")
-            headerScrollGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.AutoBossUIList, headerScrollGo)
-            local hsRt = headerScrollGo:AddComponent(typeof(RectTransform))
-            hsRt.anchorMin, hsRt.anchorMax, hsRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            hsRt.anchoredPosition = Vector2(startX, -66)
-            hsRt.sizeDelta = Vector2(440, 100)
-
-            local hsImg = headerScrollGo:AddComponent(typeof(Image))
-            hsImg.color = Color(0, 0, 0, 0.01)
-
-            local hsRect = headerScrollGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
-            hsRect.horizontal = false
-            hsRect.vertical = true
-            hsRect.movementType = CS.UnityEngine.UI.ScrollRect.MovementType.Clamped
-            hsRect.scrollSensitivity = 25
-
-            local hsVpGo = GameObject("Viewport")
-            hsVpGo.transform:SetParent(headerScrollGo.transform, false)
-            local hsVpRt = hsVpGo:AddComponent(typeof(RectTransform))
-            hsVpRt.anchorMin, hsVpRt.anchorMax, hsVpRt.pivot = Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
-            hsVpRt.sizeDelta = Vector2(0, 0)
-            hsVpGo:AddComponent(typeof(CS.UnityEngine.UI.RectMask2D))
-
-            local headerContentGo = GameObject("Content")
-            headerContentGo.transform:SetParent(hsVpGo.transform, false)
-            local hcRt = headerContentGo:AddComponent(typeof(RectTransform))
-            hcRt.anchorMin, hcRt.anchorMax, hcRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
-            hcRt.anchoredPosition = Vector2(0, 0)
-            hcRt.sizeDelta = Vector2(0, 138)
-
-            local hcImg = headerContentGo:AddComponent(typeof(Image))
-            hcImg.color = Color(0, 0, 0, 0.01)
-
-            hsRect.viewport = hsVpRt
-            hsRect.content = hcRt
+            -- Phần cấu hình (dịch chuyển, map ẩn, tọa độ train, bỏ qua boss KS...) nằm trong popup CÀI ĐẶT AUTO BOSS
+            local abPopup = _G.Mod_CreateModPopup("AutoBossSettings", "-- CÀI ĐẶT AUTO BOSS --", 470, 240)
+            local headerContentGo = abPopup.contentGo
+            local hcRt = abPopup.contentRt
+            hcRt.anchoredPosition = Vector2(8, -6)
+            hcRt.sizeDelta = Vector2(0, 172)
+            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(580, -66, abPopup, 130, panelGo))
 
             local masterToggleGo = GameObject("AutoFarmBossToggle")
             masterToggleGo.transform:SetParent(panelGo.transform, false)
             table.insert(_G.AutoBossUIList, masterToggleGo)
             local mtRt = masterToggleGo:AddComponent(typeof(RectTransform))
             mtRt.anchorMin, mtRt.anchorMax, mtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            masterToggleGo.transform:SetParent(headerContentGo.transform, false)
-            mtRt.anchoredPosition = Vector2(0, -2)
-            mtRt.sizeDelta = Vector2(200, 30)
+            mtRt.anchoredPosition = Vector2(10, -66)
+            mtRt.sizeDelta = Vector2(560, 30)
 
             local mtBg = GameObject("Bg")
             mtBg.transform:SetParent(masterToggleGo.transform, false)
@@ -16008,12 +15971,12 @@ local function CreateModUI()
             local function UpdateMasterToggle()
                 if _G.Mod_AutoFarmBoss_Enabled then
                     mtBgImg.color = Color(0.2, 0.6, 0.2, 1)
-                    mtTxt.text = "AUTO BOSS: ON"
+                    mtTxt.text = "AUTO BOSS"
                     mtTxt.color = Color.white
                 else
-                    mtBgImg.color = Color(0.5, 0.2, 0.2, 1)
-                    mtTxt.text = "AUTO BOSS: OFF"
-                    mtTxt.color = Color(0.9, 0.9, 0.9, 1)
+                    mtBgImg.color = Color(0.3, 0.3, 0.3, 1)
+                    mtTxt.text = "AUTO BOSS"
+                    mtTxt.color = Color(0.8, 0.8, 0.8, 1)
                 end
             end
 
@@ -16637,54 +16600,24 @@ local function CreateModUI()
             -- Mô tả: Chuyển đổi toàn bộ bảng Tách Đồ & Giữ Dòng Ngon thành ScrollView mượt mà,
             --        bổ sung bảng cấu hình trực quan cho Đồ Đeo TV, Trang Sức TV và Đồ Bộ.
             -- =========================================================================
-            local scrollGo = GameObject("AutoBossRightScroll")
-            scrollGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.AutoBossUIList, scrollGo)
-            local scrollRt = scrollGo:AddComponent(typeof(RectTransform))
-            scrollRt.anchorMin, scrollRt.anchorMax, scrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            scrollRt.anchoredPosition = Vector2(468, -48)
-            scrollRt.sizeDelta = Vector2(245, 510)
-
-            local scrollImg = scrollGo:AddComponent(typeof(Image))
-            scrollImg.color = Color(0, 0, 0, 0.01)
-
-            local scrollRect = scrollGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
-            scrollRect.horizontal = false
-            scrollRect.vertical = true
-            scrollRect.movementType = CS.UnityEngine.UI.ScrollRect.MovementType.Clamped
-            scrollRect.scrollSensitivity = 30
-
-            local vpGo = GameObject("Viewport")
-            vpGo.transform:SetParent(scrollGo.transform, false)
-            local vpRt = vpGo:AddComponent(typeof(RectTransform))
-            vpRt.anchorMin, vpRt.anchorMax, vpRt.pivot = Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
-            vpRt.sizeDelta = Vector2(0, 0)
-            vpGo:AddComponent(typeof(CS.UnityEngine.UI.RectMask2D))
-
-            local contentGo = GameObject("Content")
-            contentGo.transform:SetParent(vpGo.transform, false)
-            local contentRt = contentGo:AddComponent(typeof(RectTransform))
-            contentRt.anchorMin, contentRt.anchorMax, contentRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
-            contentRt.anchoredPosition = Vector2(0, 0)
-            contentRt.sizeDelta = Vector2(0, 1550)
-
-            local contentImg = contentGo:AddComponent(typeof(Image))
-            contentImg.color = Color(0, 0, 0, 0.01)
-
-            scrollRect.viewport = vpRt
-            scrollRect.content = contentRt
+            -- Popup CÀI ĐẶT TÁCH ĐỒ: cột 1 = Tách đồ; cột 2+3 = Quy định dòng ngon
+            local smeltPopup = _G.Mod_CreateModPopup("AutoBossSmelt", "-- CÀI ĐẶT TÁCH ĐỒ --", 700, 610)
+            local contentGo = smeltPopup.contentGo
+            local contentRt = smeltPopup.contentRt
 
             local smeltStartX = 6
-            local btnW = 34
+            local btnW = 31
             local btnH = 22
-            local curY = -5
+            local curY = -30
+            _G.Mod_PopupHeader(contentGo, "[ TÁCH ĐỒ ]", 6, -4, 216)
+            _G.Mod_PopupHeader(contentGo, "[ QUY ĐỊNH DÒNG NGON ]", 232, -4, 442)
 
             local title1Go = GameObject("SmeltTitle1")
             title1Go.transform:SetParent(contentGo.transform, false)
             local title1Rt = title1Go:AddComponent(typeof(RectTransform))
             title1Rt.anchorMin, title1Rt.anchorMax, title1Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             title1Rt.anchoredPosition = Vector2(smeltStartX, curY)
-            title1Rt.sizeDelta = Vector2(230, 20)
+            title1Rt.sizeDelta = Vector2(216, 20)
             local title1Txt = title1Go:AddComponent(typeof(Text))
             title1Txt.raycastTarget = true
             title1Txt.text = "TÁCH ĐỒ TRÁC VIỆT"
@@ -16745,7 +16678,7 @@ local function CreateModUI()
             local kgTvLblRt = kgTvLblGo:AddComponent(typeof(RectTransform))
             kgTvLblRt.anchorMin, kgTvLblRt.anchorMax, kgTvLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             kgTvLblRt.anchoredPosition = Vector2(smeltStartX, curY)
-            kgTvLblRt.sizeDelta = Vector2(85, btnH)
+            kgTvLblRt.sizeDelta = Vector2(78, btnH)
             local kgTvLblTxt = kgTvLblGo:AddComponent(typeof(Text))
             kgTvLblTxt.raycastTarget = true
             kgTvLblTxt.text = "GIỮ DÒNG NGON"
@@ -16755,7 +16688,7 @@ local function CreateModUI()
             if defaultFont then kgTvLblTxt.font = defaultFont end
 
             for colIdx = 1, 4 do
-                CreateSmeltToggle("KeepGoodTV", colIdx, smeltStartX + 88 + (colIdx - 1) * 37, curY, btnW, true)
+                CreateSmeltToggle("KeepGoodTV", colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, true)
             end
             curY = curY - 26
 
@@ -16765,7 +16698,7 @@ local function CreateModUI()
                 local lblRt = lblGo:AddComponent(typeof(RectTransform))
                 lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 lblRt.anchoredPosition = Vector2(smeltStartX, curY)
-                lblRt.sizeDelta = Vector2(85, btnH)
+                lblRt.sizeDelta = Vector2(78, btnH)
                 local lblTxt = lblGo:AddComponent(typeof(Text))
                 lblTxt.raycastTarget = true
                 lblTxt.text = lblText
@@ -16775,7 +16708,7 @@ local function CreateModUI()
                 if defaultFont then lblTxt.font = defaultFont end
 
                 for colIdx = 1, 4 do
-                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 88 + (colIdx - 1) * 37, curY, btnW, false)
+                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, false)
                 end
                 curY = curY - 26
             end
@@ -16791,7 +16724,7 @@ local function CreateModUI()
             local dashRt = dashGo:AddComponent(typeof(RectTransform))
             dashRt.anchorMin, dashRt.anchorMax, dashRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             dashRt.anchoredPosition = Vector2(smeltStartX, curY)
-            dashRt.sizeDelta = Vector2(230, 15)
+            dashRt.sizeDelta = Vector2(216, 15)
             local dashTxt = dashGo:AddComponent(typeof(Text))
             dashTxt.raycastTarget = true
             dashTxt.text = "- - - - - - - - - - - - - - - - - - - - - - - - - - - -"
@@ -16807,7 +16740,7 @@ local function CreateModUI()
             local title2Rt = title2Go:AddComponent(typeof(RectTransform))
             title2Rt.anchorMin, title2Rt.anchorMax, title2Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             title2Rt.anchoredPosition = Vector2(smeltStartX, curY)
-            title2Rt.sizeDelta = Vector2(230, 20)
+            title2Rt.sizeDelta = Vector2(216, 20)
             local title2Txt = title2Go:AddComponent(typeof(Text))
             title2Txt.raycastTarget = true
             title2Txt.text = "TÁCH ĐỒ BỘ & DÒNG NGON"
@@ -16822,7 +16755,7 @@ local function CreateModUI()
             local kgLblRt = kgLblGo:AddComponent(typeof(RectTransform))
             kgLblRt.anchorMin, kgLblRt.anchorMax, kgLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             kgLblRt.anchoredPosition = Vector2(smeltStartX, curY)
-            kgLblRt.sizeDelta = Vector2(85, btnH)
+            kgLblRt.sizeDelta = Vector2(78, btnH)
             local kgLblTxt = kgLblGo:AddComponent(typeof(Text))
             kgLblTxt.raycastTarget = true
             kgLblTxt.text = "GIỮ DÒNG NGON"
@@ -16832,7 +16765,7 @@ local function CreateModUI()
             if defaultFont then kgLblTxt.font = defaultFont end
 
             for colIdx = 1, 4 do
-                CreateSmeltToggle("KeepGood", colIdx, smeltStartX + 88 + (colIdx - 1) * 37, curY, btnW, true)
+                CreateSmeltToggle("KeepGood", colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, true)
             end
             curY = curY - 26
 
@@ -16859,7 +16792,7 @@ local function CreateModUI()
                 local lblRt = lblGo:AddComponent(typeof(RectTransform))
                 lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 lblRt.anchoredPosition = Vector2(smeltStartX, curY)
-                lblRt.sizeDelta = Vector2(85, btnH)
+                lblRt.sizeDelta = Vector2(78, btnH)
                 local lblTxt = lblGo:AddComponent(typeof(Text))
                 lblTxt.raycastTarget = true
                 lblTxt.text = label
@@ -16869,19 +16802,21 @@ local function CreateModUI()
                 if defaultFont then lblTxt.font = defaultFont end
 
                 for colIdx = 1, 4 do
-                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 88 + (colIdx - 1) * 37, curY, btnW, false)
+                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, false)
                 end
                 curY = curY - 24
             end
 
-            -- Nút TÁCH NGAY thủ công
-            curY = curY - 10
+            -- Nút TÁCH NGAY thủ công (nằm ở tab, bên cạnh nút CÀI ĐẶT mở popup tách đồ)
+            local bot1 = curY
             local manualSmeltBtnGo = GameObject("SmeltManualBtn")
-            manualSmeltBtnGo.transform:SetParent(contentGo.transform, false)
+            manualSmeltBtnGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.AutoBossUIList, manualSmeltBtnGo)
             local manualSmeltRt = manualSmeltBtnGo:AddComponent(typeof(RectTransform))
             manualSmeltRt.anchorMin, manualSmeltRt.anchorMax, manualSmeltRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            manualSmeltRt.anchoredPosition = Vector2(smeltStartX, curY)
-            manualSmeltRt.sizeDelta = Vector2(233, 26)
+            manualSmeltRt.anchoredPosition = Vector2(10, -102)
+            manualSmeltRt.sizeDelta = Vector2(560, 30)
+            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(580, -102, smeltPopup, 130, panelGo))
 
             local manualSmeltBgImg = manualSmeltBtnGo:AddComponent(typeof(Image))
             manualSmeltBgImg.color = Color(0.8, 0.2, 0.2, 1)
@@ -16895,7 +16830,7 @@ local function CreateModUI()
             manualSmeltTxt.raycastTarget = false
             manualSmeltTxt.text = "TÁCH NGAY (THỦ CÔNG)"
             manualSmeltTxt.color = Color.white
-            manualSmeltTxt.fontSize = 12
+            manualSmeltTxt.fontSize = 14
             manualSmeltTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then manualSmeltTxt.font = defaultFont end
 
@@ -16919,43 +16854,15 @@ local function CreateModUI()
             -- =========================================================================
             -- [MOD FEATURE]: BẢNG CẤU HÌNH DÒNG NGON (DYNAMIC GOOD OPTIONS UI)
             -- =========================================================================
-            curY = curY - 35
-            local dash2Go = GameObject("SmeltDashLine2")
-            dash2Go.transform:SetParent(contentGo.transform, false)
-            local dash2Rt = dash2Go:AddComponent(typeof(RectTransform))
-            dash2Rt.anchorMin, dash2Rt.anchorMax, dash2Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            dash2Rt.anchoredPosition = Vector2(smeltStartX, curY)
-            dash2Rt.sizeDelta = Vector2(230, 15)
-            local dash2Txt = dash2Go:AddComponent(typeof(Text))
-            dash2Txt.raycastTarget = true
-            dash2Txt.text = "================================="
-            dash2Txt.color = Color(1, 0.8, 0, 0.8)
-            dash2Txt.fontSize = 11
-            dash2Txt.alignment = TextAnchor.MiddleCenter
-            if defaultFont then dash2Txt.font = defaultFont end
-
-            curY = curY - 18
-            local goodOptMainTitleGo = GameObject("GoodOptMainTitle")
-            goodOptMainTitleGo.transform:SetParent(contentGo.transform, false)
-            local gotRt = goodOptMainTitleGo:AddComponent(typeof(RectTransform))
-            gotRt.anchorMin, gotRt.anchorMax, gotRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            gotRt.anchoredPosition = Vector2(smeltStartX, curY)
-            gotRt.sizeDelta = Vector2(233, 22)
-            local gotTxt = goodOptMainTitleGo:AddComponent(typeof(Text))
-            gotTxt.raycastTarget = true
-            gotTxt.text = "QUY ĐỊNH DÒNG NGON"
-            gotTxt.color = Color(1, 0.85, 0.2, 1)
-            gotTxt.fontSize = 16
-            gotTxt.alignment = TextAnchor.MiddleCenter
-            if defaultFont then gotTxt.font = defaultFont end
-
-            curY = curY - 20
+            -- Cột 2 + 3: QUY ĐỊNH DÒNG NGON (tiêu đề chung ở trên)
+            smeltStartX = 232
+            curY = -24
             local safetyShieldNoteGo = GameObject("SafetyShieldNote")
             safetyShieldNoteGo.transform:SetParent(contentGo.transform, false)
             local ssnRt = safetyShieldNoteGo:AddComponent(typeof(RectTransform))
             ssnRt.anchorMin, ssnRt.anchorMax, ssnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             ssnRt.anchoredPosition = Vector2(smeltStartX, curY)
-            ssnRt.sizeDelta = Vector2(233, 16)
+            ssnRt.sizeDelta = Vector2(442, 16)
             local ssnTxt = safetyShieldNoteGo:AddComponent(typeof(Text))
             ssnTxt.raycastTarget = true
             ssnTxt.text = "* Luôn giữ đồ Cường Hóa, Nâng Cấp, Skill Bộ"
@@ -16963,6 +16870,7 @@ local function CreateModUI()
             ssnTxt.fontSize = 10
             ssnTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then ssnTxt.font = defaultFont end
+            curY = -22
 
             local lastElementWasToggle = false
             local isFirstSection = true
@@ -17024,7 +16932,7 @@ local function CreateModUI()
                     curY = curY - 26
                     isFirstSection = false
                 else
-                    curY = curY - 42 -- Khoảng cách thoáng 20px so với hàng nút khối trước
+                    curY = curY - 30
                 end
                 lastElementWasToggle = false
 
@@ -17033,7 +16941,7 @@ local function CreateModUI()
                 local sRt = sGo:AddComponent(typeof(RectTransform))
                 sRt.anchorMin, sRt.anchorMax, sRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 sRt.anchoredPosition = Vector2(smeltStartX, curY)
-                sRt.sizeDelta = Vector2(233, 20)
+                sRt.sizeDelta = Vector2(216, 20)
                 local sTxt = sGo:AddComponent(typeof(Text))
                 sTxt.raycastTarget = true
                 sTxt.text = titleText
@@ -17043,13 +16951,13 @@ local function CreateModUI()
                 if defaultFont then sTxt.font = defaultFont end
 
                 if noteText and noteText ~= "" then
-                    curY = curY - 18
+                    curY = curY - 16
                     local nGo = GameObject("SecNote_" .. titleText)
                     nGo.transform:SetParent(contentGo.transform, false)
                     local nRt = nGo:AddComponent(typeof(RectTransform))
                     nRt.anchorMin, nRt.anchorMax, nRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     nRt.anchoredPosition = Vector2(smeltStartX, curY)
-                    nRt.sizeDelta = Vector2(233, 16)
+                    nRt.sizeDelta = Vector2(216, 16)
                     local nTxt = nGo:AddComponent(typeof(Text))
                     nTxt.raycastTarget = true
                     nTxt.text = noteText
@@ -17062,9 +16970,9 @@ local function CreateModUI()
 
             local function CreateSubLabel(subText)
                 if lastElementWasToggle then
-                    curY = curY - 30 -- Cách đáy hàng nút trước 8px
+                    curY = curY - 24
                 else
-                    curY = curY - 20
+                    curY = curY - 18
                 end
                 lastElementWasToggle = false
 
@@ -17073,7 +16981,7 @@ local function CreateModUI()
                 local lblRt = lblGo:AddComponent(typeof(RectTransform))
                 lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 lblRt.anchoredPosition = Vector2(smeltStartX, curY)
-                lblRt.sizeDelta = Vector2(233, 18)
+                lblRt.sizeDelta = Vector2(216, 18)
                 local lblTxt = lblGo:AddComponent(typeof(Text))
                 lblTxt.raycastTarget = true
                 lblTxt.text = subText
@@ -17083,9 +16991,9 @@ local function CreateModUI()
                 if defaultFont then lblTxt.font = defaultFont end
             end
 
-            local optW = 114
+            local optW = 106
             local col1X = smeltStartX
-            local col2X = smeltStartX + 118
+            local col2X = smeltStartX + 110
 
             -- NHÓM 1: ĐỒ ĐEO TRÁC VIỆT
             CreateSectionHeader("--- ĐỒ ĐEO TRÁC VIỆT ---", "(Giữ khi có ít nhất 1 dòng chính VÀ 1 dòng phụ)")
@@ -17151,7 +17059,14 @@ local function CreateModUI()
             curY = curY - 24
             CreateGoodOptToggle("JewelryTV_Earring", "gold5", "Vàng tăng +5.0%", col1X, curY, optW)
 
-            -- NHÓM 3: ĐỒ BỘ
+            -- NHÓM 3: ĐỒ BỘ (cột 3)
+            local bot2 = curY
+            smeltStartX = 458
+            col1X = 458
+            col2X = 568
+            curY = -22
+            isFirstSection = true
+            lastElementWasToggle = false
             CreateSectionHeader("--- ĐỒ BỘ (SET EQUIPMENT) ---", "(Chỉ giữ khi 100% dòng thuộc danh sách chọn)")
 
             CreateSubLabel("Vũ khí Bộ:")
@@ -17185,8 +17100,8 @@ local function CreateModUI()
             CreateGoodOptToggle("Set_Earring", "reflect2", "Phản DMG +2.0%", col1X, curY, optW)
             CreateGoodOptToggle("Set_Earring", "gold10", "Vàng tăng +10%", col2X, curY, optW)
 
-            curY = curY - 30
-            contentRt.sizeDelta = Vector2(0, math.abs(curY))
+            local maxBot = math.max(math.abs(bot1), math.abs(bot2), math.abs(curY))
+            contentRt.sizeDelta = Vector2(0, maxBot + 34)
 
             -- SUBTABS [ BOSS C7 ] / [ BOSS C8 ]
             local currentY = -175
@@ -17226,14 +17141,43 @@ local function CreateModUI()
                 tierTabBtns[tag] = tBtn
             end
 
-            currentY = currentY - 30
-            local gridStartY = currentY
-
             local configPool = {}
+
+            -- Danh sách cấu hình Boss (100% width) trong ScrollView riêng; thống kê neo đáy panel
+            local bossScrollGo = GameObject("AutoBossListScroll")
+            bossScrollGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.AutoBossUIList, bossScrollGo)
+            local bossScrollRt = bossScrollGo:AddComponent(typeof(RectTransform))
+            bossScrollRt.anchorMin, bossScrollRt.anchorMax, bossScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            bossScrollRt.anchoredPosition = Vector2(10, -176)
+            bossScrollRt.sizeDelta = Vector2(700, 396)
+            local bossScrollImg = bossScrollGo:AddComponent(typeof(Image))
+            bossScrollImg.color = Color(0, 0, 0, 0.01)
+            local bossScrollRect = bossScrollGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
+            bossScrollRect.horizontal = false
+            bossScrollRect.vertical = true
+            bossScrollRect.movementType = CS.UnityEngine.UI.ScrollRect.MovementType.Clamped
+            bossScrollRect.scrollSensitivity = 25
+            local bossVpGo = GameObject("Viewport")
+            bossVpGo.transform:SetParent(bossScrollGo.transform, false)
+            local bossVpRt = bossVpGo:AddComponent(typeof(RectTransform))
+            bossVpRt.anchorMin, bossVpRt.anchorMax, bossVpRt.pivot = Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
+            bossVpRt.sizeDelta = Vector2(0, 0)
+            bossVpGo:AddComponent(typeof(CS.UnityEngine.UI.RectMask2D))
+            local bossContentGo = GameObject("Content")
+            bossContentGo.transform:SetParent(bossVpGo.transform, false)
+            local bossContentRt = bossContentGo:AddComponent(typeof(RectTransform))
+            bossContentRt.anchorMin, bossContentRt.anchorMax, bossContentRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
+            bossContentRt.anchoredPosition = Vector2(0, 0)
+            bossContentRt.sizeDelta = Vector2(0, 396)
+            local bossContentImg = bossContentGo:AddComponent(typeof(Image))
+            bossContentImg.color = Color(0, 0, 0, 0.01)
+            bossScrollRect.viewport = bossVpRt
+            bossScrollRect.content = bossContentRt
 
             local function CreateConfigBtn(idx)
                 local btnGo = GameObject("AutoBossConfig_" .. idx)
-                btnGo.transform:SetParent(panelGo.transform, false)
+                btnGo.transform:SetParent(bossContentGo.transform, false)
                 table.insert(_G.AutoBossUIList, btnGo)
                 local rt = btnGo:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
@@ -17252,7 +17196,46 @@ local function CreateModUI()
                 if defaultFont then txt.font = defaultFont end
 
                 local btn = btnGo:AddComponent(typeof(Button))
-                return { go = btnGo, rt = rt, img = img, txt = txt, btn = btn }
+
+                -- Ô input giới hạn số lượng farm của boss (để trống / 0 = không giới hạn)
+                local inGo = GameObject("AutoBossLimit_" .. idx)
+                inGo.transform:SetParent(bossContentGo.transform, false)
+                local inRt = inGo:AddComponent(typeof(RectTransform))
+                inRt.anchorMin, inRt.anchorMax, inRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                local inImg = inGo:AddComponent(typeof(Image))
+                inImg.color = Color(0.15, 0.15, 0.15, 0.95)
+                local inTxtGo = GameObject("Text")
+                inTxtGo.transform:SetParent(inGo.transform, false)
+                local inTxtRt = inTxtGo:AddComponent(typeof(RectTransform))
+                inTxtRt.anchorMin, inTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                inTxtRt.offsetMin = Vector2(2, 0)
+                inTxtRt.offsetMax = Vector2(-2, 0)
+                local inTxt = inTxtGo:AddComponent(typeof(Text))
+                inTxt.fontSize = 14
+                inTxt.alignment = TextAnchor.MiddleCenter
+                inTxt.color = Color(1, 0.9, 0.4, 1)
+                if defaultFont then inTxt.font = defaultFont end
+                local inPhGo = GameObject("Placeholder")
+                inPhGo.transform:SetParent(inGo.transform, false)
+                local inPhRt = inPhGo:AddComponent(typeof(RectTransform))
+                inPhRt.anchorMin, inPhRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                inPhRt.offsetMin = Vector2(2, 0)
+                inPhRt.offsetMax = Vector2(-2, 0)
+                local inPh = inPhGo:AddComponent(typeof(Text))
+                inPh.text = "max"
+                inPh.fontSize = 12
+                inPh.alignment = TextAnchor.MiddleCenter
+                inPh.color = Color(0.5, 0.5, 0.5, 1)
+                if defaultFont then inPh.font = defaultFont end
+                local inField = inGo:AddComponent(typeof(CS.UnityEngine.UI.InputField))
+                inField.textComponent = inTxt
+                inField.placeholder = inPh
+                inField.contentType = CS.UnityEngine.UI.InputField.ContentType.IntegerNumber
+                inField.characterLimit = 4
+                inGo:SetActive(false)
+
+                return { go = btnGo, rt = rt, img = img, txt = txt, btn = btn,
+                    inGo = inGo, inRt = inRt, inField = inField }
             end
 
             local function UpdateTierTabs()
@@ -17369,7 +17352,7 @@ local function CreateModUI()
                         tBtn.img.color = Color(1, 1, 1, 0) -- Không tô màu nền, chỉ đổi màu chữ xanh/trắng
                         local rt = tBtn.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
                         if rt then
-                            rt.anchoredPosition = Vector2(startX + (tIdx - 1) * 120, gridStartY + 35)
+                            rt.anchoredPosition = Vector2(10 + (tIdx - 1) * 120, -140)
                         end
 
                         local clickTag = tag
@@ -17385,11 +17368,12 @@ local function CreateModUI()
                 -- Hide all config toggles in pool
                 for _, btnData in ipairs(configPool) do
                     btnData.go:SetActive(false)
+                    if btnData.inGo then btnData.inGo:SetActive(false) end
                 end
 
                 -- Render current tier bosses
                 local mapsConfig = GetMapsConfigByTier and GetMapsConfigByTier(_G.ModAutoBossConfigTab) or {}
-                local py = gridStartY
+                local py = -4
                 local poolIdx = 1
 
                 if mapsConfig and #mapsConfig > 0 then
@@ -17401,8 +17385,8 @@ local function CreateModUI()
                             table.insert(configPool, btnData)
                         end
                         btnData.go:SetActive(_G.ModMainTab == "AUTO_BOSS")
-                        btnData.rt.anchoredPosition = Vector2(startX, py)
-                        btnData.rt.sizeDelta = Vector2(430, 24)
+                        btnData.rt.anchoredPosition = Vector2(0, py)
+                        btnData.rt.sizeDelta = Vector2(700, 24)
 
                         local mapTotalKilled = 0
                         if _G.Mod_FarmStats and _G.Mod_FarmStats.bosses and mapCfg.bosses then
@@ -17434,7 +17418,7 @@ local function CreateModUI()
                             for c = 1, 3 do
                                 local cfg = colBosses[c][r]
                                 if cfg and not cfg.isExitBtn then
-                                    local px = startX + (c - 1) * 145
+                                    local px = (c - 1) * 235
                                     local bData = configPool[poolIdx]
                                     if not bData then
                                         bData = CreateConfigBtn(poolIdx)
@@ -17442,12 +17426,21 @@ local function CreateModUI()
                                     end
                                     bData.go:SetActive(_G.ModMainTab == "AUTO_BOSS")
                                     bData.rt.anchoredPosition = Vector2(px, py)
-                                    bData.rt.sizeDelta = Vector2(140, 38)
+                                    bData.rt.sizeDelta = Vector2(172, 38)
                                     bData.txt.alignment = TextAnchor.MiddleCenter
+                                    if bData.inGo then
+                                        bData.inGo:SetActive(_G.ModMainTab == "AUTO_BOSS")
+                                        bData.inRt.anchoredPosition = Vector2(px + 176, py)
+                                        bData.inRt.sizeDelta = Vector2(56, 38)
+                                    end
 
                                     if _G.Mod_AutoFarmBoss_Config[cfg.id] == nil then
                                         _G.Mod_AutoFarmBoss_Config[cfg.id] = CS.UnityEngine.PlayerPrefs.GetInt(
                                             "Mod_AutoBoss_" .. cfg.id, 0) == 1
+                                    end
+                                    if bData.inField then
+                                        local curLim = _G.Mod_GetBossLimit and _G.Mod_GetBossLimit(cfg.id)
+                                        bData.inField.text = curLim and tostring(curLim) or ""
                                     end
 
                                     local function updateBossBtnColor()
@@ -17460,12 +17453,18 @@ local function CreateModUI()
                                         if isTarget then
                                             nameLabel = "<color=#FF0000>=> " .. cfg.name .. "</color>"
                                         end
+                                        local maxLimit = _G.Mod_GetBossLimit and _G.Mod_GetBossLimit(cfg.id)
+                                        local isLimitReached = (maxLimit and killedCount >= maxLimit)
 
                                         if killedCount > 0 then
-                                            if _G.Mod_AutoFarmBoss_Config[cfg.id] then
+                                            if isLimitReached then
+                                                bData.img.color = Color(0.4, 0.35, 0.2, 1)
+                                                bData.txt.text = nameLabel ..
+                                                    "\n<color=#FFCC00>(" .. killedCount .. "/" .. maxLimit .. ")</color>"
+                                            elseif _G.Mod_AutoFarmBoss_Config[cfg.id] then
                                                 bData.img.color = Color(0.2, 0.5, 0.2, 1)
                                                 bData.txt.text = nameLabel ..
-                                                    "\n<color=#FFFFFF>(" .. killedCount .. ")</color>"
+                                                    "\n<color=#FFFFFF>(" .. killedCount .. (maxLimit and ("/" .. maxLimit) or "") .. ")</color>"
                                             else
                                                 bData.img.color = Color(0.3, 0.3, 0.3, 1)
                                                 bData.txt.text = nameLabel ..
@@ -17494,6 +17493,20 @@ local function CreateModUI()
                                         updateBossBtnColor()
                                     end)
 
+                                    if bData.inField then
+                                        bData.inField.onEndEdit:RemoveAllListeners()
+                                        bData.inField.onEndEdit:AddListener(function(val)
+                                            local cleanVal = string.gsub(val or "", "%s+", "")
+                                            _G.Mod_AutoFarmBoss_Limits = _G.Mod_AutoFarmBoss_Limits or {}
+                                            _G.Mod_AutoFarmBoss_Limits[cfg.id] = cleanVal
+                                            pcall(function()
+                                                CS.UnityEngine.PlayerPrefs.SetString("Mod_AutoBoss_Limit_" .. cfg.id, cleanVal)
+                                                CS.UnityEngine.PlayerPrefs.Save()
+                                            end)
+                                            updateBossBtnColor()
+                                        end)
+                                    end
+
                                     poolIdx = poolIdx + 1
                                 end
                             end
@@ -17502,6 +17515,8 @@ local function CreateModUI()
                         py = py - 10
                     end
                 end
+
+                bossContentRt.sizeDelta = Vector2(0, math.max(396, 14 - py))
 
                 -- Bottom Stats Bar
                 if not _G.Mod_FarmStatsUI then
@@ -17555,7 +17570,7 @@ local function CreateModUI()
                 end
 
                 _G.Mod_FarmStatsUI.go:SetActive(_G.ModMainTab == "AUTO_BOSS")
-                _G.Mod_FarmStatsUI.rt.anchoredPosition = Vector2(startX, py - 10)
+                _G.Mod_FarmStatsUI.rt.anchoredPosition = Vector2(10, -584)
 
                 _G.Mod_FarmStats = _G.Mod_FarmStats or { hidden = 0, bosses = {} }
                 local prevTag = currentTiers[1] or "C7"
