@@ -6522,6 +6522,9 @@ local function CreateModUI()
                         if _G.Mod_AutoFarmBoss_Enabled and st >= 3 and not isHunt then return end
                         if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon then return end
                         if _G.Mod_IsSpecialMapNow and _G.Mod_IsSpecialMapNow() then return end
+                        -- Vừa giết boss mà bật tự vào Map Ẩn: 12s đầu không xoay bãi (chờ cổng Ẩn hiện ra)
+                        if _G.Mod_AutoFarmBoss_EnterHiddenMap
+                            and (CS.UnityEngine.Time.realtimeSinceStartup - (_G.Mod_BossDeathTime or -100)) < 12 then return end
                         local me = _G.RoleManager and _G.RoleManager.me
                         if not me or me.isDead then return end
                         -- Đang đánh (có mục tiêu quái/boss còn sống) -> tuyệt đối không xoay bãi
@@ -8852,6 +8855,7 @@ local function CreateModUI()
                                 if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
 
                                 _G.Mod_AutoFarmBoss_TargetWait = 0
+                                _G.Mod_BossDeathTime = nowRealtime
                                 _G.Mod_AutoFarmBoss_State = 6
                                 _G.Mod_AutoFarmBoss_LootStartTime = nowRealtime
                                 _G.Mod_AutoFarmBoss_DidLootMove = true
@@ -8896,6 +8900,13 @@ local function CreateModUI()
                         end
 
                         if nowRealtime < lootStart + lootDuration then
+                            _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
+                            return
+                        end
+
+                        -- ƯU TIÊN MAP ẨN: bật "Tự vào Map Ẩn" thì sau khi boss chết chờ tối đa 12s cho cổng Ẩn hiện ra
+                        -- (Tip_MonsterTipUI) rồi mới rút về Lorencia, để nhánh PRIORITY 0 phía trên kịp bấm vào.
+                        if _G.Mod_AutoFarmBoss_EnterHiddenMap and (nowRealtime - (_G.Mod_BossDeathTime or -100)) < 12 then
                             _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
                             return
                         end
