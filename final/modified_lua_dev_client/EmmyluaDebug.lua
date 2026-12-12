@@ -15953,7 +15953,7 @@ local function CreateModUI()
             local hcRt = abPopup.contentRt
             hcRt.anchoredPosition = Vector2(8, -6)
             hcRt.sizeDelta = Vector2(0, 178)
-            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(580, -66, abPopup, 130, panelGo))
+            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(160, -66, abPopup, 74, panelGo))
 
             local masterToggleGo = GameObject("AutoFarmBossToggle")
             masterToggleGo.transform:SetParent(panelGo.transform, false)
@@ -15961,7 +15961,7 @@ local function CreateModUI()
             local mtRt = masterToggleGo:AddComponent(typeof(RectTransform))
             mtRt.anchorMin, mtRt.anchorMax, mtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             mtRt.anchoredPosition = Vector2(10, -66)
-            mtRt.sizeDelta = Vector2(560, 30)
+            mtRt.sizeDelta = Vector2(146, 30)
 
             local mtBg = GameObject("Bg")
             mtBg.transform:SetParent(masterToggleGo.transform, false)
@@ -16632,9 +16632,21 @@ local function CreateModUI()
             local smeltStartX = 6
             local btnW = 31
             local btnH = 22
-            local curY = -30
+            local curY = -48
             _G.Mod_PopupHeader(contentGo, "[ TÁCH ĐỒ ]", 6, -4, 216)
             _G.Mod_PopupHeader(contentGo, "[ QUY ĐỊNH DÒNG NGON ]", 232, -4, 442)
+            -- Vạch dọc ngăn khối Tách đồ (trái) và Quy định dòng ngon (phải)
+            do
+                local vdGo = GameObject("SmeltVDivider")
+                vdGo.transform:SetParent(contentGo.transform, false)
+                local vdRt = vdGo:AddComponent(typeof(RectTransform))
+                vdRt.anchorMin, vdRt.anchorMax, vdRt.pivot = Vector2(0, 0), Vector2(0, 1), Vector2(0, 1)
+                vdRt.offsetMin = Vector2(224, 6)
+                vdRt.offsetMax = Vector2(225.5, -4)
+                local vdImg = vdGo:AddComponent(typeof(Image))
+                vdImg.color = Color(0.5, 0.5, 0.5, 0.55)
+                vdImg.raycastTarget = false
+            end
 
             local title1Go = GameObject("SmeltTitle1")
             title1Go.transform:SetParent(contentGo.transform, false)
@@ -16644,10 +16656,10 @@ local function CreateModUI()
             title1Rt.sizeDelta = Vector2(216, 20)
             local title1Txt = title1Go:AddComponent(typeof(Text))
             title1Txt.raycastTarget = true
-            title1Txt.text = "TÁCH ĐỒ TRÁC VIỆT"
-            title1Txt.color = Color(1, 0.8, 0, 1)
-            title1Txt.fontSize = 14
-            title1Txt.alignment = TextAnchor.MiddleCenter
+            title1Txt.text = "--- TÁCH ĐỒ TRÁC VIỆT ---"
+            title1Txt.color = Color(1, 0.75, 0.2, 1)
+            title1Txt.fontSize = 13
+            title1Txt.alignment = TextAnchor.MiddleLeft
             if defaultFont then title1Txt.font = defaultFont end
 
             local smeltTogglePool = {}
@@ -16767,10 +16779,10 @@ local function CreateModUI()
             title2Rt.sizeDelta = Vector2(216, 20)
             local title2Txt = title2Go:AddComponent(typeof(Text))
             title2Txt.raycastTarget = true
-            title2Txt.text = "TÁCH ĐỒ BỘ & DÒNG NGON"
-            title2Txt.color = Color(1, 0.8, 0, 1)
+            title2Txt.text = "--- TÁCH ĐỒ BỘ & DÒNG NGON ---"
+            title2Txt.color = Color(1, 0.75, 0.2, 1)
             title2Txt.fontSize = 13
-            title2Txt.alignment = TextAnchor.MiddleCenter
+            title2Txt.alignment = TextAnchor.MiddleLeft
             if defaultFont then title2Txt.font = defaultFont end
 
             curY = curY - 25
@@ -16839,8 +16851,8 @@ local function CreateModUI()
             local manualSmeltRt = manualSmeltBtnGo:AddComponent(typeof(RectTransform))
             manualSmeltRt.anchorMin, manualSmeltRt.anchorMax, manualSmeltRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             manualSmeltRt.anchoredPosition = Vector2(10, -102)
-            manualSmeltRt.sizeDelta = Vector2(560, 30)
-            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(580, -102, smeltPopup, 130, panelGo))
+            manualSmeltRt.sizeDelta = Vector2(146, 30)
+            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(160, -102, smeltPopup, 74, panelGo))
 
             local manualSmeltBgImg = manualSmeltBtnGo:AddComponent(typeof(Image))
             manualSmeltBgImg.color = Color(0.8, 0.2, 0.2, 1)
@@ -16854,7 +16866,7 @@ local function CreateModUI()
             manualSmeltTxt.raycastTarget = false
             manualSmeltTxt.text = "TÁCH NGAY (THỦ CÔNG)"
             manualSmeltTxt.color = Color.white
-            manualSmeltTxt.fontSize = 14
+            manualSmeltTxt.fontSize = 12
             manualSmeltTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then manualSmeltTxt.font = defaultFont end
 
@@ -17073,15 +17085,6 @@ local function CreateModUI()
             CreateGoodOptToggle("JewelryTV_Necklace", "crit3", "Đòn TV +3.0%", col1X, curY, optW)
             CreateGoodOptToggle("JewelryTV_Necklace", "atk_lv20", "Atk +cấp/20", col2X, curY, optW)
 
-            CreateSubLabel("Khuyên tai:")
-            curY = curY - 22
-            CreateGoodOptToggle("JewelryTV_Earring", "reflect4", "Phản DMG +4.0%", col1X, curY, optW)
-            CreateGoodOptToggle("JewelryTV_Earring", "dmgred2", "ST giảm +2.0%", col2X, curY, optW)
-            curY = curY - 24
-            CreateGoodOptToggle("JewelryTV_Earring", "hp3", "HP tối đa +3.0%", col1X, curY, optW)
-            CreateGoodOptToggle("JewelryTV_Earring", "def5", "Phòng ngự +5.0%", col2X, curY, optW)
-            curY = curY - 24
-            CreateGoodOptToggle("JewelryTV_Earring", "gold5", "Vàng tăng +5.0%", col1X, curY, optW)
 
             -- NHÓM 3: ĐỒ BỘ (cột 3)
             local bot2 = curY
@@ -17123,6 +17126,18 @@ local function CreateModUI()
             curY = curY - 24
             CreateGoodOptToggle("Set_Earring", "reflect2", "Phản DMG +2.0%", col1X, curY, optW)
             CreateGoodOptToggle("Set_Earring", "gold10", "Vàng tăng +10%", col2X, curY, optW)
+
+            -- Khuyên tai Trác Việt: chuyển sang cột 3 (cột 2 đã dài, cột 3 còn thừa chỗ)
+            CreateSectionHeader("--- KHUYÊN TAI TRÁC VIỆT ---", "(Chỉ giữ khi 100% dòng thuộc danh sách chọn)")
+            CreateSubLabel("Khuyên tai:")
+            curY = curY - 22
+            CreateGoodOptToggle("JewelryTV_Earring", "reflect4", "Phản DMG +4.0%", col1X, curY, optW)
+            CreateGoodOptToggle("JewelryTV_Earring", "dmgred2", "ST giảm +2.0%", col2X, curY, optW)
+            curY = curY - 24
+            CreateGoodOptToggle("JewelryTV_Earring", "hp3", "HP tối đa +3.0%", col1X, curY, optW)
+            CreateGoodOptToggle("JewelryTV_Earring", "def5", "Phòng ngự +5.0%", col2X, curY, optW)
+            curY = curY - 24
+            CreateGoodOptToggle("JewelryTV_Earring", "gold5", "Vàng tăng +5.0%", col1X, curY, optW)
 
             local maxBot = math.max(math.abs(bot1), math.abs(bot2), math.abs(curY))
             contentRt.sizeDelta = Vector2(0, maxBot + 34)
@@ -17173,8 +17188,8 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, bossScrollGo)
             local bossScrollRt = bossScrollGo:AddComponent(typeof(RectTransform))
             bossScrollRt.anchorMin, bossScrollRt.anchorMax, bossScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            bossScrollRt.anchoredPosition = Vector2(10, -176)
-            bossScrollRt.sizeDelta = Vector2(700, 396)
+            bossScrollRt.anchoredPosition = Vector2(10, -251)
+            bossScrollRt.sizeDelta = Vector2(700, 321)
             local bossScrollImg = bossScrollGo:AddComponent(typeof(Image))
             bossScrollImg.color = Color(0, 0, 0, 0.01)
             local bossScrollRect = bossScrollGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
@@ -17376,7 +17391,7 @@ local function CreateModUI()
                         tBtn.img.color = Color(1, 1, 1, 0) -- Không tô màu nền, chỉ đổi màu chữ xanh/trắng
                         local rt = tBtn.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
                         if rt then
-                            rt.anchoredPosition = Vector2(10 + (tIdx - 1) * 120, -140)
+                            rt.anchoredPosition = Vector2(10 + (tIdx - 1) * 120, -215)
                         end
 
                         local clickTag = tag
