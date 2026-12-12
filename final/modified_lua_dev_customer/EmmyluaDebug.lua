@@ -10639,7 +10639,7 @@ local function CreateModUI()
             local vipScrollRt = vipScrollGo:AddComponent(typeof(RectTransform))
             vipScrollRt.anchorMin, vipScrollRt.anchorMax, vipScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             vipScrollRt.anchoredPosition = Vector2(10, -368)
-            vipScrollRt.sizeDelta = Vector2(700, 172)
+            vipScrollRt.sizeDelta = Vector2(700, 204)
             local vipScrollImg = vipScrollGo:AddComponent(typeof(Image))
             vipScrollImg.color = Color(0, 0, 0, 0.01)
             vipScrollGo:AddComponent(typeof(CS.UnityEngine.UI.Mask)).showMaskGraphic = false
@@ -11426,8 +11426,10 @@ local function CreateModUI()
 
                     vpy = vpy - 5
 
-                    -- Thống kê + RESET THỐNG KÊ neo đáy panel (ngoài vùng cuộn)
-                    RenderFarmStats(currentTiers, -548)
+                    -- View MAP VIP không có thống kê / RESET THỐNG KÊ: ẩn cả hai (chỉ hiện ở view thường)
+                    if _G.Mod_FarmStatsUI and _G.Mod_FarmStatsUI.go and not _G.Mod_FarmStatsUI.go:Equals(nil) then
+                        _G.Mod_FarmStatsUI.go:SetActive(false)
+                    end
 
                     vipContentRt.sizeDelta = Vector2(0, math.abs(vpy) + 20)
                     return
