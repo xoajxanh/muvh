@@ -9302,6 +9302,24 @@ local function CreateModUI()
             return popup
         end
 
+        -- Tiêu đề nhóm trong popup: "-- TEXT --" căn giữa, màu vàng
+        _G.Mod_PopupHeader = function(parentGo, text, xPos, yPos, width)
+            local hGo = GameObject("PopupHeader_" .. text)
+            hGo.transform:SetParent(parentGo.transform, false)
+            local hRt = hGo:AddComponent(typeof(RectTransform))
+            hRt.anchorMin, hRt.anchorMax, hRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            hRt.anchoredPosition = Vector2(xPos, yPos)
+            hRt.sizeDelta = Vector2(width or 400, 20)
+            local hTxt = hGo:AddComponent(typeof(Text))
+            hTxt.raycastTarget = false
+            hTxt.text = text
+            hTxt.color = Color(1, 0.85, 0.15, 1)
+            hTxt.fontSize = 14
+            hTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then hTxt.font = defaultFont end
+            return hGo
+        end
+
         _G.Mod_CreateSettingsBtn = function(xPos, yPos, popup, width, parentGo)
             local bGo = GameObject("SettingsBtn")
             bGo.transform:SetParent((parentGo or panelGo).transform, false)
@@ -9994,29 +10012,42 @@ local function CreateModUI()
             --        bổ sung bảng cấu hình trực quan cho Đồ Đeo TV, Trang Sức TV và Đồ Bộ.
             -- =========================================================================
             -- Bảng TÁCH ĐỒ + QUY ĐỊNH DÒNG NGON nằm trong popup CÀI ĐẶT TÁCH ĐỒ (2 khối trái/phải, vạch dọc giữa)
-            local smeltPopup = _G.Mod_CreateModPopup("SmeltSettings", "-- CÀI ĐẶT TÁCH ĐỒ --", 560, 548)
+            local smeltPopup = _G.Mod_CreateModPopup("SmeltSettings", "-- CÀI ĐẶT TÁCH ĐỒ --", 700, 610)
             local contentGo = smeltPopup.contentGo
             local contentRt = smeltPopup.contentRt
-            contentRt.sizeDelta = Vector2(0, 1550)
             _G.Mod_CreateSettingsBtn(279, -53, smeltPopup, 66, headerContentGo)
 
             local smeltStartX = 6
-            local btnW = 34
+            local btnW = 31
             local btnH = 22
-            local curY = -5
+            local curY = -48
+            _G.Mod_PopupHeader(contentGo, "[ TÁCH ĐỒ ]", 6, -4, 216)
+            _G.Mod_PopupHeader(contentGo, "[ QUY ĐỊNH DÒNG NGON ]", 232, -4, 442)
+            -- Vạch dọc ngăn khối Tách đồ (trái) và Quy định dòng ngon (phải)
+            do
+                local vdGo = GameObject("SmeltVDivider")
+                vdGo.transform:SetParent(contentGo.transform, false)
+                local vdRt = vdGo:AddComponent(typeof(RectTransform))
+                vdRt.anchorMin, vdRt.anchorMax, vdRt.pivot = Vector2(0, 0), Vector2(0, 1), Vector2(0, 1)
+                vdRt.offsetMin = Vector2(224, 6)
+                vdRt.offsetMax = Vector2(225.5, -4)
+                local vdImg = vdGo:AddComponent(typeof(Image))
+                vdImg.color = Color(0.5, 0.5, 0.5, 0.55)
+                vdImg.raycastTarget = false
+            end
 
             local title1Go = GameObject("SmeltTitle1")
             title1Go.transform:SetParent(contentGo.transform, false)
             local title1Rt = title1Go:AddComponent(typeof(RectTransform))
             title1Rt.anchorMin, title1Rt.anchorMax, title1Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             title1Rt.anchoredPosition = Vector2(smeltStartX, curY)
-            title1Rt.sizeDelta = Vector2(230, 20)
+            title1Rt.sizeDelta = Vector2(216, 20)
             local title1Txt = title1Go:AddComponent(typeof(Text))
             title1Txt.raycastTarget = true
-            title1Txt.text = "TÁCH ĐỒ TRÁC VIỆT"
-            title1Txt.color = Color(1, 0.8, 0, 1)
-            title1Txt.fontSize = 14
-            title1Txt.alignment = TextAnchor.MiddleCenter
+            title1Txt.text = "--- TÁCH ĐỒ TRÁC VIỆT ---"
+            title1Txt.color = Color(1, 0.75, 0.2, 1)
+            title1Txt.fontSize = 13
+            title1Txt.alignment = TextAnchor.MiddleLeft
             if defaultFont then title1Txt.font = defaultFont end
 
             local smeltTogglePool = {}
@@ -10071,7 +10102,7 @@ local function CreateModUI()
             local kgTvLblRt = kgTvLblGo:AddComponent(typeof(RectTransform))
             kgTvLblRt.anchorMin, kgTvLblRt.anchorMax, kgTvLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             kgTvLblRt.anchoredPosition = Vector2(smeltStartX, curY)
-            kgTvLblRt.sizeDelta = Vector2(85, btnH)
+            kgTvLblRt.sizeDelta = Vector2(78, btnH)
             local kgTvLblTxt = kgTvLblGo:AddComponent(typeof(Text))
             kgTvLblTxt.raycastTarget = false
             kgTvLblTxt.text = "GIỮ DÒNG NGON"
@@ -10081,7 +10112,7 @@ local function CreateModUI()
             if defaultFont then kgTvLblTxt.font = defaultFont end
 
             for colIdx = 1, 4 do
-                CreateSmeltToggle("KeepGoodTV", colIdx, smeltStartX + 88 + (colIdx - 1) * 37, curY, btnW, true)
+                CreateSmeltToggle("KeepGoodTV", colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, true)
             end
             curY = curY - 26
 
@@ -10091,19 +10122,19 @@ local function CreateModUI()
                 local lblRt = lblGo:AddComponent(typeof(RectTransform))
                 lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 lblRt.anchoredPosition = Vector2(smeltStartX, curY)
-                lblRt.sizeDelta = Vector2(85, btnH)
+                lblRt.sizeDelta = Vector2(78, btnH)
                 local lblTxt = lblGo:AddComponent(typeof(Text))
                 lblTxt.raycastTarget = false
                 lblTxt.text = lblText
                 lblTxt.color = Color.white
-                lblTxt.fontSize = 11
+                lblTxt.fontSize = 12
                 lblTxt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then lblTxt.font = defaultFont end
 
                 for colIdx = 1, 4 do
-                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 88 + (colIdx - 1) * 37, curY, btnW, false)
+                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, false)
                 end
-                curY = curY - 24
+                curY = curY - 26
             end
 
             CreateTracVietRow("NHẪN", "Ring")
@@ -10117,7 +10148,7 @@ local function CreateModUI()
             local dashRt = dashGo:AddComponent(typeof(RectTransform))
             dashRt.anchorMin, dashRt.anchorMax, dashRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             dashRt.anchoredPosition = Vector2(smeltStartX, curY)
-            dashRt.sizeDelta = Vector2(230, 15)
+            dashRt.sizeDelta = Vector2(216, 15)
             local dashTxt = dashGo:AddComponent(typeof(Text))
             dashTxt.raycastTarget = false
             dashTxt.text = "- - - - - - - - - - - - - - - - - - - - - - - - - - - -"
@@ -10133,13 +10164,13 @@ local function CreateModUI()
             local title2Rt = title2Go:AddComponent(typeof(RectTransform))
             title2Rt.anchorMin, title2Rt.anchorMax, title2Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             title2Rt.anchoredPosition = Vector2(smeltStartX, curY)
-            title2Rt.sizeDelta = Vector2(230, 20)
+            title2Rt.sizeDelta = Vector2(216, 20)
             local title2Txt = title2Go:AddComponent(typeof(Text))
             title2Txt.raycastTarget = true
-            title2Txt.text = "TÁCH ĐỒ BỘ & DÒNG NGON"
-            title2Txt.color = Color(1, 0.8, 0, 1)
+            title2Txt.text = "--- TÁCH ĐỒ BỘ & DÒNG NGON ---"
+            title2Txt.color = Color(1, 0.75, 0.2, 1)
             title2Txt.fontSize = 13
-            title2Txt.alignment = TextAnchor.MiddleCenter
+            title2Txt.alignment = TextAnchor.MiddleLeft
             if defaultFont then title2Txt.font = defaultFont end
 
             curY = curY - 25
@@ -10148,7 +10179,7 @@ local function CreateModUI()
             local kgLblRt = kgLblGo:AddComponent(typeof(RectTransform))
             kgLblRt.anchorMin, kgLblRt.anchorMax, kgLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             kgLblRt.anchoredPosition = Vector2(smeltStartX, curY)
-            kgLblRt.sizeDelta = Vector2(85, btnH)
+            kgLblRt.sizeDelta = Vector2(78, btnH)
             local kgLblTxt = kgLblGo:AddComponent(typeof(Text))
             kgLblTxt.raycastTarget = false
             kgLblTxt.text = "GIỮ DÒNG NGON"
@@ -10158,7 +10189,7 @@ local function CreateModUI()
             if defaultFont then kgLblTxt.font = defaultFont end
 
             for colIdx = 1, 4 do
-                CreateSmeltToggle("KeepGood", colIdx, smeltStartX + 88 + (colIdx - 1) * 37, curY, btnW, true)
+                CreateSmeltToggle("KeepGood", colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, true)
             end
             curY = curY - 26
 
@@ -10185,7 +10216,7 @@ local function CreateModUI()
                 local lblRt = lblGo:AddComponent(typeof(RectTransform))
                 lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 lblRt.anchoredPosition = Vector2(smeltStartX, curY)
-                lblRt.sizeDelta = Vector2(85, btnH)
+                lblRt.sizeDelta = Vector2(78, btnH)
                 local lblTxt = lblGo:AddComponent(typeof(Text))
                 lblTxt.raycastTarget = false
                 lblTxt.text = label
@@ -10195,12 +10226,13 @@ local function CreateModUI()
                 if defaultFont then lblTxt.font = defaultFont end
 
                 for colIdx = 1, 4 do
-                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 88 + (colIdx - 1) * 37, curY, btnW, false)
+                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, false)
                 end
                 curY = curY - 24
             end
 
             -- Nút TÁCH NGAY thủ công
+            local bot1 = curY
             curY = curY - 30
             local manualSmeltBtnGo = GameObject("SmeltManualBtn")
             manualSmeltBtnGo.transform:SetParent(headerContentGo.transform, false)
@@ -10246,43 +10278,16 @@ local function CreateModUI()
             -- =========================================================================
             -- [MOD FEATURE]: BẢNG CẤU HÌNH DÒNG NGON (DYNAMIC GOOD OPTIONS UI)
             -- =========================================================================
-            curY = curY - 35
-            local dash2Go = GameObject("SmeltDashLine2")
-            dash2Go.transform:SetParent(contentGo.transform, false)
-            local dash2Rt = dash2Go:AddComponent(typeof(RectTransform))
-            dash2Rt.anchorMin, dash2Rt.anchorMax, dash2Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            dash2Rt.anchoredPosition = Vector2(smeltStartX, curY)
-            dash2Rt.sizeDelta = Vector2(230, 15)
-            local dash2Txt = dash2Go:AddComponent(typeof(Text))
-            dash2Txt.raycastTarget = true
-            dash2Txt.text = "================================="
-            dash2Txt.color = Color(1, 0.8, 0, 0.8)
-            dash2Txt.fontSize = 11
-            dash2Txt.alignment = TextAnchor.MiddleCenter
-            if defaultFont then dash2Txt.font = defaultFont end
-
-            curY = curY - 18
-            local goodOptMainTitleGo = GameObject("GoodOptMainTitle")
-            goodOptMainTitleGo.transform:SetParent(contentGo.transform, false)
-            local gotRt = goodOptMainTitleGo:AddComponent(typeof(RectTransform))
-            gotRt.anchorMin, gotRt.anchorMax, gotRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            gotRt.anchoredPosition = Vector2(smeltStartX, curY)
-            gotRt.sizeDelta = Vector2(233, 22)
-            local gotTxt = goodOptMainTitleGo:AddComponent(typeof(Text))
-            gotTxt.raycastTarget = true
-            gotTxt.text = "QUY ĐỊNH DÒNG NGON"
-            gotTxt.color = Color(1, 0.85, 0.2, 1)
-            gotTxt.fontSize = 16
-            gotTxt.alignment = TextAnchor.MiddleCenter
-            if defaultFont then gotTxt.font = defaultFont end
-
-            curY = curY - 20
+            -- [GIAO DIỆN] Bố cục QUY ĐỊNH DÒNG NGON (cột 2 + 3) theo bản Client
+            -- Cột 2 + 3: QUY ĐỊNH DÒNG NGON (tiêu đề chung ở trên)
+            smeltStartX = 232
+            curY = -24
             local safetyShieldNoteGo = GameObject("SafetyShieldNote")
             safetyShieldNoteGo.transform:SetParent(contentGo.transform, false)
             local ssnRt = safetyShieldNoteGo:AddComponent(typeof(RectTransform))
             ssnRt.anchorMin, ssnRt.anchorMax, ssnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             ssnRt.anchoredPosition = Vector2(smeltStartX, curY)
-            ssnRt.sizeDelta = Vector2(233, 16)
+            ssnRt.sizeDelta = Vector2(442, 16)
             local ssnTxt = safetyShieldNoteGo:AddComponent(typeof(Text))
             ssnTxt.raycastTarget = true
             ssnTxt.text = "* Luôn giữ đồ Cường Hóa, Nâng Cấp, Skill Bộ"
@@ -10290,6 +10295,7 @@ local function CreateModUI()
             ssnTxt.fontSize = 10
             ssnTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then ssnTxt.font = defaultFont end
+            curY = -22
 
             local lastElementWasToggle = false
             local isFirstSection = true
@@ -10351,7 +10357,7 @@ local function CreateModUI()
                     curY = curY - 26
                     isFirstSection = false
                 else
-                    curY = curY - 42 -- Khoảng cách thoáng 20px so với hàng nút khối trước
+                    curY = curY - 30
                 end
                 lastElementWasToggle = false
 
@@ -10360,7 +10366,7 @@ local function CreateModUI()
                 local sRt = sGo:AddComponent(typeof(RectTransform))
                 sRt.anchorMin, sRt.anchorMax, sRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 sRt.anchoredPosition = Vector2(smeltStartX, curY)
-                sRt.sizeDelta = Vector2(233, 20)
+                sRt.sizeDelta = Vector2(216, 20)
                 local sTxt = sGo:AddComponent(typeof(Text))
                 sTxt.raycastTarget = true
                 sTxt.text = titleText
@@ -10370,13 +10376,13 @@ local function CreateModUI()
                 if defaultFont then sTxt.font = defaultFont end
 
                 if noteText and noteText ~= "" then
-                    curY = curY - 18
+                    curY = curY - 16
                     local nGo = GameObject("SecNote_" .. titleText)
                     nGo.transform:SetParent(contentGo.transform, false)
                     local nRt = nGo:AddComponent(typeof(RectTransform))
                     nRt.anchorMin, nRt.anchorMax, nRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     nRt.anchoredPosition = Vector2(smeltStartX, curY)
-                    nRt.sizeDelta = Vector2(233, 16)
+                    nRt.sizeDelta = Vector2(216, 16)
                     local nTxt = nGo:AddComponent(typeof(Text))
                     nTxt.raycastTarget = true
                     nTxt.text = noteText
@@ -10389,9 +10395,9 @@ local function CreateModUI()
 
             local function CreateSubLabel(subText)
                 if lastElementWasToggle then
-                    curY = curY - 30 -- Cách đáy hàng nút trước 8px
+                    curY = curY - 24
                 else
-                    curY = curY - 20
+                    curY = curY - 18
                 end
                 lastElementWasToggle = false
 
@@ -10400,7 +10406,7 @@ local function CreateModUI()
                 local lblRt = lblGo:AddComponent(typeof(RectTransform))
                 lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 lblRt.anchoredPosition = Vector2(smeltStartX, curY)
-                lblRt.sizeDelta = Vector2(233, 18)
+                lblRt.sizeDelta = Vector2(216, 18)
                 local lblTxt = lblGo:AddComponent(typeof(Text))
                 lblTxt.raycastTarget = true
                 lblTxt.text = subText
@@ -10410,9 +10416,9 @@ local function CreateModUI()
                 if defaultFont then lblTxt.font = defaultFont end
             end
 
-            local optW = 114
+            local optW = 106
             local col1X = smeltStartX
-            local col2X = smeltStartX + 118
+            local col2X = smeltStartX + 110
 
             -- NHÓM 1: ĐỒ ĐEO TRÁC VIỆT
             CreateSectionHeader("--- ĐỒ ĐEO TRÁC VIỆT ---", "(Giữ khi có ít nhất 1 dòng chính VÀ 1 dòng phụ)")
@@ -10468,17 +10474,15 @@ local function CreateModUI()
             CreateGoodOptToggle("JewelryTV_Necklace", "crit3", "Đòn TV +3.0%", col1X, curY, optW)
             CreateGoodOptToggle("JewelryTV_Necklace", "atk_lv20", "Atk +cấp/20", col2X, curY, optW)
 
-            CreateSubLabel("Khuyên tai:")
-            curY = curY - 22
-            CreateGoodOptToggle("JewelryTV_Earring", "reflect4", "Phản DMG +4.0%", col1X, curY, optW)
-            CreateGoodOptToggle("JewelryTV_Earring", "dmgred2", "ST giảm +2.0%", col2X, curY, optW)
-            curY = curY - 24
-            CreateGoodOptToggle("JewelryTV_Earring", "hp3", "HP tối đa +3.0%", col1X, curY, optW)
-            CreateGoodOptToggle("JewelryTV_Earring", "def5", "Phòng ngự +5.0%", col2X, curY, optW)
-            curY = curY - 24
-            CreateGoodOptToggle("JewelryTV_Earring", "gold5", "Vàng tăng +5.0%", col1X, curY, optW)
 
-            -- NHÓM 3: ĐỒ BỘ
+            -- NHÓM 3: ĐỒ BỘ (cột 3)
+            local bot2 = curY
+            smeltStartX = 458
+            col1X = 458
+            col2X = 568
+            curY = -22
+            isFirstSection = true
+            lastElementWasToggle = false
             CreateSectionHeader("--- ĐỒ BỘ (SET EQUIPMENT) ---", "(Chỉ giữ khi 100% dòng thuộc danh sách chọn)")
 
             CreateSubLabel("Vũ khí Bộ:")
@@ -10512,40 +10516,20 @@ local function CreateModUI()
             CreateGoodOptToggle("Set_Earring", "reflect2", "Phản DMG +2.0%", col1X, curY, optW)
             CreateGoodOptToggle("Set_Earring", "gold10", "Vàng tăng +10%", col2X, curY, optW)
 
-            curY = curY - 30
-            -- Chia 2 khối trong popup: khối trái = bảng tách đồ (Trác Việt + Đồ Bộ), khối phải = QUY ĐỊNH DÒNG NGON (từ vạch dash2 trở xuống)
-            do
-                local splitY = dash2Rt.anchoredPosition.y
-                local col2Dx = 280
-                local maxBot1, maxBot2 = 0, 0
-                pcall(function()
-                    for ci = 0, contentGo.transform.childCount - 1 do
-                        local ch = contentGo.transform:GetChild(ci)
-                        local crt = ch:GetComponent(typeof(RectTransform))
-                        if crt then
-                            local pos = crt.anchoredPosition
-                            if pos.y <= splitY then
-                                crt.anchoredPosition = Vector2(pos.x + col2Dx, pos.y - splitY - 4)
-                                maxBot2 = math.max(maxBot2, math.abs(pos.y - splitY - 4) + crt.sizeDelta.y)
-                            else
-                                maxBot1 = math.max(maxBot1, math.abs(pos.y) + crt.sizeDelta.y)
-                            end
-                        end
-                    end
-                end)
-                dash2Go:SetActive(false)
-                -- Vạch dọc giữa 2 khối
-                local vdGo = GameObject("SmeltPopupDivider")
-                vdGo.transform:SetParent(contentGo.transform, false)
-                local vdRt = vdGo:AddComponent(typeof(RectTransform))
-                vdRt.anchorMin, vdRt.anchorMax, vdRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                vdRt.anchoredPosition = Vector2(266, -4)
-                vdRt.sizeDelta = Vector2(2, math.max(maxBot1, maxBot2, 480))
-                local vdImg = vdGo:AddComponent(typeof(Image))
-                vdImg.color = Color(0.4, 0.4, 0.4, 1)
-                vdImg.raycastTarget = false
-                contentRt.sizeDelta = Vector2(0, math.max(maxBot1, maxBot2, 480) + 20)
-            end
+            -- Khuyên tai Trác Việt: chuyển sang cột 3 (cột 2 đã dài, cột 3 còn thừa chỗ)
+            CreateSectionHeader("--- KHUYÊN TAI TRÁC VIỆT ---", "(Chỉ giữ khi 100% dòng thuộc danh sách chọn)")
+            CreateSubLabel("Khuyên tai:")
+            curY = curY - 22
+            CreateGoodOptToggle("JewelryTV_Earring", "reflect4", "Phản DMG +4.0%", col1X, curY, optW)
+            CreateGoodOptToggle("JewelryTV_Earring", "dmgred2", "ST giảm +2.0%", col2X, curY, optW)
+            curY = curY - 24
+            CreateGoodOptToggle("JewelryTV_Earring", "hp3", "HP tối đa +3.0%", col1X, curY, optW)
+            CreateGoodOptToggle("JewelryTV_Earring", "def5", "Phòng ngự +5.0%", col2X, curY, optW)
+            curY = curY - 24
+            CreateGoodOptToggle("JewelryTV_Earring", "gold5", "Vàng tăng +5.0%", col1X, curY, optW)
+
+            local maxBot = math.max(math.abs(bot1), math.abs(bot2), math.abs(curY))
+            contentRt.sizeDelta = Vector2(0, maxBot + 34)
 
             -- =========================================================================
             -- CỘT TRÁI (2/3 WIDTH): BOSS TIER TABS & BOSS BUTTONS GRID & FOOTER STATS
