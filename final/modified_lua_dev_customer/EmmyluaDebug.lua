@@ -5676,6 +5676,26 @@ local function CreateModUI()
                                     _G.FloatingWordUtility.QuickMsg(string.format("[VIP] line thô: %s | sống K1:%d K2:%d K3:%d | ứng viên K1:%d K2:%d K3:%d",
                                         table.concat(raws, ","), aliveCh[1], aliveCh[2], aliveCh[3], candCh[1], candCh[2], candCh[3]))
                                 end
+                                -- Chi tiết 1 boss VIP đầu tiên có dữ liệu: count / số mốc hồi sinh theo từng line thô + hàm đếm line của game (VIP map: virMap)
+                                local mid1, bid1, bd1
+                                for mid, bosses in pairs(_G.Mod_MapBosses or {}) do
+                                    if not bd1 and _G.Mod_IsVipMapId and _G.Mod_IsVipMapId[mid] then
+                                        for bid, bd in pairs(bosses) do mid1, bid1, bd1 = mid, bid, bd break end
+                                    end
+                                end
+                                if bd1 then
+                                    local parts = {}
+                                    for _, ln in ipairs(bd1.lineNums or {}) do
+                                        parts[#parts + 1] = string.format("L%s:c%s/d%d", tostring(ln), tostring(bd1.aliveCount[ln]), #(bd1.deadTimes[ln] or {}))
+                                    end
+                                    local lcn = "?"
+                                    pcall(function()
+                                        if _G.MonsterData and _G.MonsterData.GetLineNumByMapID then lcn = tostring(_G.MonsterData.GetLineNumByMapID(mid1, bid1)) end
+                                    end)
+                                    if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                                        _G.FloatingWordUtility.QuickMsg(string.format("[VIP] map %s boss %s: %s | GetLineNum=%s", tostring(mid1), tostring(bid1), table.concat(parts, " "), lcn))
+                                    end
+                                end
                             end)
                         end
 
