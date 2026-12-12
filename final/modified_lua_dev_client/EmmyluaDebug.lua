@@ -604,6 +604,11 @@ _G.Mod_SaveCombatPreset = function(kind)
         if src and _G.Mod_CombatOverrideMap and _G.Mod_CombatOverrideMap[src] then
             _G.Mod_AcquireCombatPreset(src, kind, true)
         end
+        -- Auto Boss đang bật giữ nguồn AUTO_BOSS (bản chụp bộ Boss cũ, đè lên DEFAULT_BOSS): nạp lại ngay bộ vừa lưu
+        -- để kỹ năng/thông số mới có hiệu lực tức thì, không phải tắt bật Auto Boss.
+        if kind == "BOSS" and _G.Mod_CombatOverrideMap and _G.Mod_CombatOverrideMap["AUTO_BOSS"] then
+            _G.Mod_AcquireCombatPreset("AUTO_BOSS", "BOSS", true)
+        end
         if kind == "BOSS" and _G.Mod_ResolveContextPreset then _G.Mod_ResolveContextPreset() end
     end)
     if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
@@ -1094,6 +1099,74 @@ local function CreateModUI()
             end
             return bestRole, bestCfg, bestMapCfg
         end
+        -- Phân loại map cho TỰ ĐỘNG NHẶT: "hidden" (Map Ẩn) | "dungeon" (HL/QTQ do mod tự chạy) | "kun" (Kundun) | "other"
+        _G.Mod_GetPickMapCategory = function()
+            local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+            if m == 240001 then return "hidden" end
+            if m == 250001 or m == 250002 or (string.match(tostring(m), "^270") ~= nil) then return "kun" end
+            if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon or _G.Mod_DungeonSettingsApplied then return "dungeon" end
+            return "other"
+        end
+        -- Đang ở trong phó bản (Luyện Ngục...) của game
+        _G.Mod_InDungeonNow = function()
+            return (_G.TranScriptData and (_G.TranScriptData.InTranscript or (_G.TranScriptData.IsInTranscript and _G.TranScriptData.IsInTranscript()))) and true or false
+        end
+        -- Auto Boss tiếp cận bằng CHẠY BỘ (theo tọa độ Minimap) khi: tắt Dùng dịch chuyển, hoặc boss nằm ngay trong
+        -- phó bản mình đang đứng (không thể dùng cổng dịch chuyển từ bên trong phó bản - chỉ nhích tại chỗ rồi bị rút về Lorencia).
+        _G.Mod_AutoBoss_WalkHere = function(target, curMapId)
+            if _G.Mod_AutoFarmBoss_UseTeleport == false then return true end
+            return (target and target.mapCfg and curMapId == target.mapCfg.mapId and _G.Mod_InDungeonNow()) and true or false
+        end
+        -- Bỏ mục tiêu Auto Boss đang kẹt (State 3/4): chặn boss đó ignoreSec giây, xóa target, chọn lại (State 2)
+        _G.Mod_AutoBoss_GiveUpTarget = function(target, why, ignoreSec)
+            local nowRt = CS.UnityEngine.Time.realtimeSinceStartup
+            local nowSec = _G.Time.GetServerSecondTime and _G.Time.GetServerSecondTime() or os.time()
+            if target and target.cfg and target.mapCfg then
+                _G.Mod_AutoFarmBoss_Ignore = _G.Mod_AutoFarmBoss_Ignore or {}
+                _G.Mod_AutoFarmBoss_Ignore[target.cfg.id .. "_" .. target.mapCfg.mapId] = nowSec + (ignoreSec or 120)
+                if CS.UnityEngine.Debug then pcall(function() end) end
+            end
+            pcall(function()
+                local me = _G.RoleManager and _G.RoleManager.me
+                if me then
+                    if me.SetAutoFight then me:SetAutoFight("None") end
+                    me.TargetAvatar = nil
+                end
+            end)
+            _G.Mod_AutoFarmBoss_PreferMapId = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or nil
+            _G.Mod_AutoFarmBoss_Target = nil
+            _G.Mod_AutoFarmBoss_TargetWait = 0
+            _G.Mod_AutoFarmBoss_BossWait = 0
+            _G.Mod_AutoFarmBoss_NextReqTime = 0
+            _G.Mod_AutoFarmBoss_State = 2
+            _G.Mod_AutoFarmBoss_WaitTime = nowRt + 0.5
+            if _G.ModRefreshAutoBossConfigUI then pcall(_G.ModRefreshAutoBossConfigUI) end
+        end
+        -- Quét quái quanh vị trí đứng: có boss khả thi (trong danh sách, còn sống, không bị KS) trong tầm nhìn thì nhận làm
+        -- mục tiêu và vào đánh luôn (State 5) thay vì bay/chạy tới tọa độ. Trả về true nếu đã nhận.
+        _G.Mod_AutoBoss_TryAdoptVisible = function()
+            local vRole, vCfg, vMap
+            pcall(function() vRole, vCfg, vMap = _G.Mod_FindViableBossHere(nil, false) end)
+            if not (vRole and vCfg and vMap) then return false end
+            local nowRt = CS.UnityEngine.Time.realtimeSinceStartup
+            LogMsg("Thấy boss trong tầm nhìn: " .. tostring(vCfg.name) .. " - đánh luôn.")
+            _G.Mod_AutoFarmBoss_Target = {
+                cfg = vCfg, mapCfg = vMap,
+                line = (_G.SceneData and (_G.SceneData.line or _G.SceneData.cline)) or 1,
+                isAlive = true, wait = 0
+            }
+            pcall(function()
+                local m = _G.RoleManager.me
+                if m.SetTarget then m:SetTarget(vRole) end
+                m.TargetAvatar = vRole
+            end)
+            _G.Mod_AutoFarmBoss_PreferMapId = nil
+            _G.Mod_AutoFarmBoss_TargetWait = 0
+            _G.Mod_AutoFarmBoss_State = 5
+            _G.Mod_AutoFarmBoss_WaitTime = nowRt + 0.3
+            if _G.ModRefreshAutoBossConfigUI then pcall(_G.ModRefreshAutoBossConfigUI) end
+            return true
+        end
         _G.Mod_IsKundunMapNow = function()
             local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
             return m == 250001 or m == 250002 or (string.match(tostring(m), "^270") ~= nil)
@@ -1108,8 +1181,6 @@ local function CreateModUI()
             end
             if (now - (_G.Mod_SceneChangeAt or -100)) < 6 then return true end
             if not (_G.RoleManager and _G.RoleManager.me) then return true end
-            if _G.UIManager and _G.UIManager.IsVisible
-                and (_G.UIManager.IsVisible("Loading_LoadingUI") or _G.UIManager.IsVisible("Loading_WaitingUI")) then return true end
             return false
         end
         -- Map Ẩn / phó bản / đang hiện cổng Map Ẩn: các vòng nền (xoay bãi, hút đồ tự động) KHÔNG được can thiệp
@@ -1541,16 +1612,22 @@ local function CreateModUI()
         -- TỰ ĐỘNG NHẶT ngoài map Kundun: cứ 1s hút đồ dưới đất 1 lần (không phụ thuộc còn quái hay không),
         -- đủ 3 lần hút thì tách đồ túi 1 lần (túi đầy Game tự tách).
         _G.Mod_StartAutoPickSweepLoop = function()
+            local function why(msg)
+                local t = CS.UnityEngine.Time.realtimeSinceStartup
+                if t - (_G.Mod_SweepWhyAt or -100) >= 10 then
+                    _G.Mod_SweepWhyAt = t
+                    LogMsg("[NHẶT] Vòng hút đang tạm dừng: " .. msg)
+                end
+            end
             _G.Mod_StartTrackedTimer("AutoPickSweepLoop", 1, -1, function()
                 pcall(function()
                     if not _G.AutoPick_Enabled then return end
-                    if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
-                    if _G.Mod_IsKundunMapNow and _G.Mod_IsKundunMapNow() then return end
-                    if _G.Mod_IsSceneTransitioning and _G.Mod_IsSceneTransitioning() then return end
-                    local sm = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
-                    local inHidden = (sm == 240001)
-                    if not inHidden and _G.Mod_IsSpecialMapNow and _G.Mod_IsSpecialMapNow() then return end
-                    if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon then return end
+                    if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return why("chưa xác thực") end
+                    local cat = _G.Mod_GetPickMapCategory()
+                    if cat == "kun" then return end
+                    if _G.Mod_IsSceneTransitioning and _G.Mod_IsSceneTransitioning() then return why("đang chuyển map") end
+                    if cat == "dungeon" then return end -- HL/QTQ: luồng phó bản tự nhặt
+                    local inHidden = (cat == "hidden")
                     local me = _G.RoleManager and _G.RoleManager.me
                     if not me or me.isDead then return end
                     if not _G.Mod_SweepGroundItems then return end
@@ -3523,21 +3600,20 @@ local function CreateModUI()
             local s = _G.Mod_Config_Reincarnation_Secondary or (p > 1 and (p - 1) or 1)
 
             local tiers = {}
-            if _G.Mod_IsAdmin then
-                if s >= 4 and s < (p - 3) then
-                    table.insert(tiers, "C" .. tostring(s))
+            -- Mọi tài khoản đều thấy 4 chuyển (p-3 .. p); chuyển phụ s nằm ngoài khoảng đó vẫn được thêm ở đầu
+            if s >= 4 and s < (p - 3) then
+                table.insert(tiers, "C" .. tostring(s))
+            end
+            -- Secret command /morekun1../morekun3: dời cửa sổ 4 chuyển lên N chuyển (vd morekun1: x-2..x+1, morekun2: x-1..x+2)
+            local shift = 0
+            if _G.Mod_HasSecretCommand then
+                for n = 3, 1, -1 do
+                    if _G.Mod_HasSecretCommand("/morekun" .. n) then shift = n break end
                 end
-                for i = p - 3, p do
-                    if i >= 3 then
-                        table.insert(tiers, "C" .. tostring(i))
-                    end
-                end
-            else
-                if s >= 4 then
-                    table.insert(tiers, "C" .. tostring(s))
-                end
-                if p >= 4 and p ~= s then
-                    table.insert(tiers, "C" .. tostring(p))
+            end
+            for i = p - 3 + shift, p + shift do
+                if i >= 3 and i <= 15 then
+                    table.insert(tiers, "C" .. tostring(i))
                 end
             end
             if #tiers == 0 then
@@ -3575,7 +3651,15 @@ local function CreateModUI()
         _G.Mod_SelectPrimaryTierTabs = function()
             pcall(function()
                 local kt = GetKundunTiers()
-                if kt and #kt > 0 then _G.ModKundunBossTab = kt[#kt] end
+                if kt and #kt > 0 then
+                    -- Mặc định chọn chuyển chính (phần tử cuối); khi có /morekunN thì chuyển chính nằm lệch trong danh sách
+                    local pTier = _G.Mod_Config_Reincarnation_Primary or (GetPlayerReincarnationLevel and GetPlayerReincarnationLevel()) or nil
+                    local pick = kt[#kt]
+                    if pTier then
+                        for _, t in ipairs(kt) do if t == "C" .. tostring(pTier) then pick = t end end
+                    end
+                    _G.ModKundunBossTab = pick
+                end
                 local at = GetAvailableTiers()
                 if at and #at > 0 then
                     _G.ModAutoBossConfigTab = at[#at]
@@ -5638,6 +5722,23 @@ local function CreateModUI()
                 local k = (_G.Mod_FarmStats and _G.Mod_FarmStats.bosses and _G.Mod_FarmStats.bosses[id]) or 0
                 return k >= m
             end
+            -- GIỚI HẠN SỐ MAP ẨN SẼ MỞ (PlayerPrefs Mod_AutoBoss_HiddenLimit; trống/0 = không giới hạn).
+            -- Số map Ẩn đã vào (Mod_FarmStats.hidden) >= giới hạn thì không vào Ẩn nữa cho tới khi RESET THỐNG KÊ.
+            _G.Mod_GetHiddenLimit = function()
+                if _G.Mod_AutoBoss_HiddenLimit == nil then
+                    local v = ""
+                    pcall(function() v = CS.UnityEngine.PlayerPrefs.GetString("Mod_AutoBoss_HiddenLimit", "") end)
+                    _G.Mod_AutoBoss_HiddenLimit = v or ""
+                end
+                local m = tonumber(_G.Mod_AutoBoss_HiddenLimit)
+                if m and m > 0 then return m end
+                return nil
+            end
+            _G.Mod_IsHiddenLimitReached = function()
+                local m = _G.Mod_GetHiddenLimit()
+                if not m then return false end
+                return ((_G.Mod_FarmStats and _G.Mod_FarmStats.hidden) or 0) >= m
+            end
             _G.Mod_AutoFarmBoss_NextReqTime = _G.Mod_AutoFarmBoss_NextReqTime or 0
             _G.Mod_AutoFarmBoss_WaitTime = _G.Mod_AutoFarmBoss_WaitTime or 0
 
@@ -6646,7 +6747,7 @@ local function CreateModUI()
                         if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon then return end
                         if _G.Mod_IsSpecialMapNow and _G.Mod_IsSpecialMapNow() then return end
                         -- Vừa giết boss mà bật tự vào Map Ẩn: 12s đầu không xoay bãi (chờ cổng Ẩn hiện ra)
-                        if _G.Mod_AutoFarmBoss_EnterHiddenMap
+                        if _G.Mod_AutoFarmBoss_EnterHiddenMap and not _G.Mod_IsHiddenLimitReached()
                             and (CS.UnityEngine.Time.realtimeSinceStartup - (_G.Mod_BossDeathTime or -100)) < 12 then return end
                         local me = _G.RoleManager and _G.RoleManager.me
                         if not me or me.isDead then return end
@@ -6911,7 +7012,10 @@ local function CreateModUI()
 
                             local tipUi = _G.UIManager.GetUiByName and _G.UIManager.GetUiByName("Tip_MonsterTipUI")
                             if tipUi and tipUi.DimensionalCracksData then
-                                if _G.Mod_AutoFarmBoss_EnterHiddenMap then
+                                if _G.Mod_AutoFarmBoss_EnterHiddenMap and _G.Mod_IsHiddenLimitReached() then
+                                    LogMsg("[BOSS ẨN] Đã đạt giới hạn số Map Ẩn (" .. tostring(_G.Mod_GetHiddenLimit()) .. ") - không vào Ẩn nữa. Reset thống kê để vào lại.")
+                                    if _G.UIManager.Hide then _G.UIManager.Hide("Tip_MonsterTipUI") end
+                                elseif _G.Mod_AutoFarmBoss_EnterHiddenMap then
                                     -- =========================================================================
                                     -- [MOD FEATURE]: MẶC ĐỊNH VÀO MAP ẨN BẰNG VÀNG & TÙY CHỌN VÀO ẨN BẰNG KIM CƯƠNG (CLIENT)
                                     -- Mô tả: Mặc định costType = 1 (Vàng/Thường), khi bật nút VÀO ẨN KC mới dùng costType = 2 (Kim Cương).
@@ -7146,6 +7250,13 @@ local function CreateModUI()
                     -- STATE 0: BOOT & COMBAT CHECK
                     if _G.Mod_AutoFarmBoss_State == 0 then
                         local isAutoHunt = _G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive()
+                        -- Vừa bật Auto Boss: ưu tiên boss còn sống ở CHÍNH map đang đứng; không có mới đi map khác (qua Lorencia)
+                        do
+                            local cm0 = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+                            if cm0 ~= 0 and cm0 ~= 1001 and not isAutoHunt then
+                                _G.Mod_AutoFarmBoss_PreferMapId = cm0
+                            end
+                        end
                         if isAutoHunt then
                             LogMsg("[Auto Hunt] Bắt đầu tuần tra điểm Boss...")
                             _G.Mod_AutoFarmBoss_State = 2
@@ -7325,6 +7436,31 @@ local function CreateModUI()
                         -- STATE 2: FETCH DATA & FIND TARGET
                     elseif _G.Mod_AutoFarmBoss_State == 2 then
                         local isAutoHunt = _G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive()
+                        -- Có boss khả thi (trong danh sách farm, còn sống, không bị KS) đang hiện ngay trong tầm nhìn: đánh luôn,
+                        -- không chờ vòng xin/đồng bộ dữ liệu server (có thể trễ hàng chục giây khiến nhân vật đứng yên cạnh boss).
+                        if not isAutoHunt then
+                            local vRole, vCfg, vMap = nil, nil, nil
+                            pcall(function() vRole, vCfg, vMap = _G.Mod_FindViableBossHere(nil, false) end)
+                            if vRole and vCfg and vMap then
+                                LogMsg("Thấy boss trong tầm nhìn: " .. tostring(vCfg.name) .. " - đánh luôn.")
+                                _G.Mod_AutoFarmBoss_Target = {
+                                    cfg = vCfg, mapCfg = vMap,
+                                    line = (_G.SceneData and (_G.SceneData.line or _G.SceneData.cline)) or 1,
+                                    isAlive = true, wait = 0
+                                }
+                                pcall(function()
+                                    local m = _G.RoleManager.me
+                                    if m.SetTarget then m:SetTarget(vRole) end
+                                    m.TargetAvatar = vRole
+                                end)
+                                _G.Mod_AutoFarmBoss_PreferMapId = nil
+                                _G.Mod_AutoFarmBoss_TargetWait = 0
+                                _G.Mod_AutoFarmBoss_State = 5
+                                _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.3
+                                if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
+                                return
+                            end
+                        end
                         if not isAutoHunt then
                             if currentSec > (_G.Mod_AutoFarmBoss_NextReqTime or 0) then
                                 LogMsg("Gửi yêu cầu lấy Data Boss từ Server...")
@@ -7338,7 +7474,7 @@ local function CreateModUI()
                                 end
                                 _G.Mod_AutoFarmBoss_NextReqTime = currentSec + 15
                                 _G.Mod_AutoFarmBoss_ReqSentTime = currentSec
-                                _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 2.0
+                                _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
                                 return
                             end
 
@@ -7350,7 +7486,7 @@ local function CreateModUI()
                             local timeSinceReq = currentSec - (_G.Mod_AutoFarmBoss_ReqSentTime or 0)
                             local dataFresh = (_G.Mod_MapBosses_UpdateTime and _G.Mod_MapBosses_UpdateTime >= (_G.Mod_AutoFarmBoss_ReqSentTime or 0))
 
-                            if not dataFresh and timeSinceReq < 10 then
+                            if not dataFresh and timeSinceReq < 3 then
                                 _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
                                 return
                             elseif not dataFresh then
@@ -7763,6 +7899,7 @@ local function CreateModUI()
                     end
 
                     _G.Mod_AutoFarmBoss_PreferMapId = nil
+                    if bestBoss then _G.Mod_AutoFarmBoss_NoBossSince = nil end
                     if bestBoss then
                             _G.Mod_AutoFarmBoss_Target = bestBoss
                             if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
@@ -7811,7 +7948,7 @@ local function CreateModUI()
                                 local hasMultiple = (bestBoss.cfg.spots and #bestBoss.cfg.spots > 1) or (bestBoss.cfg.transferIds and #bestBoss.cfg.transferIds > 1)
                                 _G.Mod_AutoFarmBoss_ReqIconSentMap = nil
                                 _G.Mod_AutoFarmBoss_DidUseStone = false
-                                if isAutoHunt or (not useTeleport) or hasMultiple or isCallFlag or currentMapId ~= bestBoss.mapCfg.mapId or currentLine ~= bestBoss.line then
+                                if isAutoHunt or (not useTeleport) or hasMultiple or isCallFlag or currentMapId ~= bestBoss.mapCfg.mapId or currentLine ~= bestBoss.line or _G.Mod_AutoBoss_WalkHere(bestBoss, currentMapId) then
                                     _G.Mod_AutoFarmBoss_State = 3
                                     _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + (isAutoHunt and 0.2 or 1.0)
                                 else
@@ -7829,6 +7966,12 @@ local function CreateModUI()
                                     return
                                 end
 
+                                if bestBoss.wait and bestBoss.wait > 5 and _G.Mod_InDungeonNow() and currentMapId ~= 1001 then
+                                    LogMsg("Boss kế tiếp chưa hồi sinh, đang trong phó bản. Thoát phó bản...")
+                                    _G.Mod_AutoFarmBoss_State = 1
+                                    _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
+                                    return
+                                end
                                 if bestBoss.wait and bestBoss.wait > 5 and _G.Mod_TrainCoord and _G.Mod_TrainCoord ~= "" then
                                     local isStillReturning, isChangingMap = Mod_PerformAutoTrainAndSmelt()
                                     if isChangingMap then
@@ -7849,6 +7992,13 @@ local function CreateModUI()
                             if isAutoHunt then
                                 _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
                                 return
+                            elseif _G.Mod_InDungeonNow() and currentMapId ~= 1001 then
+                                -- Đang trong phó bản (Trang Sức/Luyện Ngục...) mà hết boss: phải thoát phó bản trước (State 1),
+                                -- không thể dùng bay về bãi train từ bên trong phó bản (sẽ đứng im mãi).
+                                LogMsg("Hết boss trong phó bản. Thoát phó bản...")
+                                _G.Mod_AutoFarmBoss_State = 1
+                                _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
+                                return
                             elseif _G.Mod_TrainCoord and _G.Mod_TrainCoord ~= "" then
                                 local isStillReturning, isChangingMap = Mod_PerformAutoTrainAndSmelt()
                                 if isChangingMap then
@@ -7863,10 +8013,14 @@ local function CreateModUI()
                                 _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 5.0
                                 Mod_PerformSmeltItems()
                             else
-                                if currentSec - (_G.Mod_AutoFarmBoss_ReqSentTime or 0) < 15 then
+                                -- (ReqSentTime bị làm mới mỗi 15s nên không dùng được để đếm; dùng mốc riêng: sau 3s mà vẫn
+                                -- không có boss nào thì rút về Lorencia, tránh đứng chờ mãi ở bãi boss)
+                                _G.Mod_AutoFarmBoss_NoBossSince = _G.Mod_AutoFarmBoss_NoBossSince or nowRealtime
+                                if nowRealtime - _G.Mod_AutoFarmBoss_NoBossSince < 3 then
                                     LogMsg("Không có Boss quanh đây. Chờ check lại...")
-                                    _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 5.0
+                                    _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
                                 else
+                                    _G.Mod_AutoFarmBoss_NoBossSince = nil
                                     LogMsg("Hoàn toàn không có Boss! Rút về Lorencia")
                                     _G.Mod_AutoFarmBoss_State = 1
                                     _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
@@ -7879,6 +8033,11 @@ local function CreateModUI()
                         local target = _G.Mod_AutoFarmBoss_Target
                         if not target then
                             _G.Mod_AutoFarmBoss_State = 1
+                            return
+                        end
+                        target.s4Since = nil
+                        -- Trước khi bay/chạy tới tọa độ: quét quái quanh chỗ đứng, có boss khả thi ngay đó thì đánh luôn
+                        if not (_G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive()) and _G.Mod_AutoBoss_TryAdoptVisible() then
                             return
                         end
 
@@ -7937,9 +8096,10 @@ local function CreateModUI()
                         --        ở Map Hoang Dã và cách Boss > 50m, khi <= 50m thì chạy bộ tiếp cận Boss.
                         --        Khi DÙNG DỊCH CHUYỂN bật -> Dịch chuyển trực tiếp (ReqCallFlag / Cổng Boss).
                         -- =========================================================================
-                        if _G.Mod_AutoFarmBoss_UseTeleport == false then
+                        if _G.Mod_AutoBoss_WalkHere(target, currentMapId) then
                             local currentLine = _G.SceneData and (_G.SceneData.line or _G.SceneData.cline or _G.SceneData.lineIndex) or 1
-                            if currentMapId ~= target.mapCfg.mapId or (target.line and currentLine ~= target.line) then
+                            local inDgHere = _G.Mod_InDungeonNow() and currentMapId == target.mapCfg.mapId
+                            if currentMapId ~= target.mapCfg.mapId or ((not inDgHere) and target.line and currentLine ~= target.line) then
                                 LogMsg(string.format("Đang di chuyển tới Map Boss: %s, Line %d...",
                                     GetMapName(target.mapCfg.mapId), target.line or 1))
                                 _G.Mod_AutoFarmBoss_ReqIconSentMap = nil
@@ -8041,6 +8201,25 @@ local function CreateModUI()
                                 target.currentPos = alivePos or
                                     (_G.GetBossPosition and _G.GetBossPosition(target.cfg.id, target.mapCfg.mapId)) or
                                     (target.cfg.spots and target.cfg.spots[1] and { x = target.cfg.spots[1].x, y = target.cfg.spots[1].y })
+                            end
+                            -- Boss nằm ngay trong phó bản đang đứng (vd Luyện Ngục) + bật Dùng dịch chuyển: ReqCallFlag bay thẳng tới
+                            -- tọa độ boss (hàm bay được mọi nơi), không dùng cổng dịch chuyển (chỉ nhích tại chỗ).
+                            if _G.Mod_AutoFarmBoss_UseTeleport ~= false and target.currentPos and currentMapId == target.mapCfg.mapId
+                                and _G.Mod_InDungeonNow() and _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag then
+                                local lineNow = (_G.SceneData and (_G.SceneData.line or _G.SceneData.cline)) or target.line or 1
+                                LogMsg(string.format("[ReqCallFlag] Bay tới Boss %s trong map %s (%d, %d), line %s...",
+                                    tostring(target.cfg.name or ""), GetMapName(currentMapId), target.currentPos.x, target.currentPos.y, tostring(lineNow)))
+                                _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
+                                    mapId = target.mapCfg.mapId, line = lineNow, x = target.currentPos.x, y = target.currentPos.y
+                                })
+                                _G.Mod_AutoFarmBoss_State = 4
+                                _G.Mod_AutoFarmBoss_TargetWait = 0
+                                _G.Mod_AutoFarmBoss_BossWait = 0
+                                _G.Mod_AutoFarmBoss_DidJiggle = false
+                                _G.Mod_AutoFarmBoss_LastForceMoveTime = nowRealtime
+                                _G.Mod_AutoFarmBoss_LastTargetPos = { x = target.currentPos.x, y = target.currentPos.y }
+                                _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.5
+                                return
                             end
                             if false then
                             local fallbackPos = nil
@@ -8220,6 +8399,18 @@ local function CreateModUI()
                             return
                         end
 
+                        -- Chốt chống kẹt: ở State 4 quá 30s mà chưa vào đánh (State 5) -> bỏ target này, chọn lại
+                        if not target.s4Since and not (_G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive())
+                            and _G.Mod_AutoBoss_TryAdoptVisible() then
+                            return
+                        end
+                        target.s4Since = target.s4Since or nowRealtime
+                        if nowRealtime - target.s4Since > 30 then
+                            LogMsg(string.format("Kẹt ở bước áp sát %s quá 30s. Bỏ qua 2 phút, chọn lại boss.", tostring(target.cfg.name or "")))
+                            _G.Mod_AutoBoss_GiveUpTarget(target, "stuck", 120)
+                            return
+                        end
+
                         if currentMapId ~= target.mapCfg.mapId then
                             _G.Mod_AutoFarmBoss_TargetWait = (_G.Mod_AutoFarmBoss_TargetWait or 0) + 1
                             if _G.Mod_AutoFarmBoss_TargetWait > 3 then
@@ -8243,9 +8434,9 @@ local function CreateModUI()
                         --        đến khi khoảng cách tới Boss <= 2.0m mới bật AutoFight và sang State 5.
                         -- =========================================================================
                         local isAutoHuntEarly = _G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive()
-                        if not isAutoHuntEarly and _G.Mod_AutoFarmBoss_UseTeleport == false then
+                        if not isAutoHuntEarly and _G.Mod_AutoBoss_WalkHere(target, currentMapId) then
                             local currentLine = _G.SceneData and (_G.SceneData.line or _G.SceneData.cline or _G.SceneData.lineIndex) or 1
-                            if target.line and currentLine ~= target.line then
+                            if target.line and currentLine ~= target.line and not (_G.Mod_InDungeonNow() and currentMapId == target.mapCfg.mapId) then
                                 LogMsg(string.format("Sai Line (Hiện tại: %s, Cần: %s). Đang chuyển sang Line %d...",
                                     tostring(currentLine), tostring(target.line), target.line))
                                 -- =========================================================================
@@ -8325,6 +8516,18 @@ local function CreateModUI()
                                 end
                             end
 
+                            -- Thấy boss ngay trước mặt nhưng chưa có tọa độ mục tiêu (Minimap không trả về): lấy luôn tọa độ của chính boss,
+                            -- nếu không dist = 9999 và nhân vật đứng im dưới chân boss mà không vào đánh.
+                            if bossRoleObj and not target.currentPos then
+                                target.currentPos = { x = 0, y = 0 }
+                                local bx0 = bossRoleObj.serverCoord and bossRoleObj.serverCoord.x or (bossRoleObj.cellPos and bossRoleObj.cellPos.x) or (bossRoleObj.data and bossRoleObj.data.x)
+                                local by0 = bossRoleObj.serverCoord and bossRoleObj.serverCoord.y or (bossRoleObj.cellPos and bossRoleObj.cellPos.y) or (bossRoleObj.data and bossRoleObj.data.y)
+                                if bx0 and by0 then
+                                    target.currentPos = { x = tonumber(bx0) or 0, y = tonumber(by0) or 0 }
+                                else
+                                    target.currentPos = nil
+                                end
+                            end
                             if bossRoleObj and target.currentPos then
                                 local bx = bossRoleObj.serverCoord and bossRoleObj.serverCoord.x or (bossRoleObj.cellPos and bossRoleObj.cellPos.x) or (bossRoleObj.data and bossRoleObj.data.x)
                                 local by = bossRoleObj.serverCoord and bossRoleObj.serverCoord.y or (bossRoleObj.cellPos and bossRoleObj.cellPos.y) or (bossRoleObj.data and bossRoleObj.data.y)
@@ -8340,6 +8543,13 @@ local function CreateModUI()
                                 local dx = px - targetPos.x
                                 local dy = py - targetPos.y
                                 dist = math.sqrt(dx * dx + dy * dy)
+                            end
+
+                            -- Không có tọa độ boss để đi tới và cũng không thấy boss: bỏ sau 6s (đừng đứng chờ vô hạn)
+                            if dist >= 9999 and not foundBoss and (nowRealtime - (target.s4Since or nowRealtime)) > 6 then
+                                LogMsg(string.format("Không có tọa độ/không thấy boss %s. Bỏ qua 2 phút, chọn lại boss.", tostring(target.cfg.name or "")))
+                                _G.Mod_AutoBoss_GiveUpTarget(target, "nopos", 120)
+                                return
                             end
 
                             -- ĐIỀU KIỆN 1: CÒN CÁCH TỌA ĐỘ BOSS > 2M -> TIẾP TỤC CHẠY BỘ
@@ -8509,9 +8719,9 @@ local function CreateModUI()
 
                             -- end block
                             _G.Mod_AutoFarmBoss_BossWait = (_G.Mod_AutoFarmBoss_BossWait or 0) + 1
-                            if _G.Mod_AutoFarmBoss_BossWait <= 20 then
+                            if _G.Mod_AutoFarmBoss_BossWait <= 8 then
                                 if _G.Mod_AutoFarmBoss_BossWait % 5 == 1 then
-                                    LogMsg(string.format("[ĐÓN ĐẦU] Đã tới tọa độ %s (cách %.1fm), đang chờ Boss %s xuất hiện (%ds/20s)...",
+                                    LogMsg(string.format("[ĐÓN ĐẦU] Đã tới tọa độ %s (cách %.1fm), đang chờ Boss %s xuất hiện (%ds/8s)...",
                                         target.currentPos and string.format("(%d, %d)", target.currentPos.x, target.currentPos.y) or "",
                                         dist,
                                         target.cfg.name or "",
@@ -8519,7 +8729,7 @@ local function CreateModUI()
                                 end
                                 _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
                             else
-                                LogMsg(string.format("Đã đứng chờ 20s tại tọa độ %s nhưng Boss không xuất hiện. Bỏ qua 120s và trở về State 1...",
+                                LogMsg(string.format("Đã đứng chờ 8s tại tọa độ %s nhưng Boss không xuất hiện. Bỏ qua 120s và trở về State 1...",
                                     target.currentPos and string.format("(%d, %d)", target.currentPos.x, target.currentPos.y) or ""))
                                 _G.Mod_AutoFarmBoss_BossWait = 0
                                 _G.Mod_AutoFarmBoss_Ignore[target.cfg.id .. "_" .. target.mapCfg.mapId] = currentSec + 120
@@ -8966,6 +9176,37 @@ local function CreateModUI()
                                             local hpPct = math.max(0.01, rawPct)
                                             LogMsg(string.format("Đang đánh %s - HP: %.2f%%", d.name or target.cfg.name,
                                                 hpPct))
+
+                                            -- Chốt chặn: boss đang bị người khác đánh (không đủ điều kiện) hoặc đứng nhìn không ai trừ máu -> bỏ, chọn boss khác
+                                            do
+                                                local meNow = _G.RoleManager and _G.RoleManager.me
+                                                local ownerId = d and d.owner
+                                                local skipTh = _G.Mod_AutoBoss_SkipHpPct or 90
+                                                local isKS = ownerId and tostring(ownerId) ~= "0"
+                                                    and meNow and tostring(ownerId) ~= tostring(meNow.id) and hpPct < skipTh
+                                                if target.stallHp ~= role.hp then
+                                                    target.stallHp = role.hp
+                                                    target.stallAt = nowRealtime
+                                                end
+                                                local stalled = (nowRealtime - (target.stallAt or nowRealtime)) > 12
+                                                if isKS or stalled then
+                                                    LogMsg(string.format("%s %s (HP %.1f%%, owner=%s). Bỏ qua 6 phút, chọn boss khác.",
+                                                        isKS and "Boss đang bị người khác đánh:" or "Boss không giảm máu 12s:",
+                                                        tostring(target.cfg.name or ""), hpPct, tostring(ownerId)))
+                                                    _G.Mod_AutoFarmBoss_Ignore[target.cfg.id .. "_" .. target.mapCfg.mapId] = currentSec + 360
+                                                    if meNow then
+                                                        if meNow.SetAutoFight then meNow:SetAutoFight("None") end
+                                                        meNow.TargetAvatar = nil
+                                                    end
+                                                    _G.Mod_AutoFarmBoss_PreferMapId = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or nil
+                                                    _G.Mod_AutoFarmBoss_Target = nil
+                                                    _G.Mod_AutoFarmBoss_TargetWait = 0
+                                                    _G.Mod_AutoFarmBoss_State = 2
+                                                    _G.Mod_AutoFarmBoss_NextReqTime = 0
+                                                    _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
+                                                    return
+                                                end
+                                            end
                                         end
                                         break
                                     end
@@ -9036,6 +9277,9 @@ local function CreateModUI()
                                 if bossIsDead or target.sawAlive then
                                     _G.Mod_FarmStats.bosses[target.cfg.id] = (_G.Mod_FarmStats.bosses[target.cfg.id] or 0) +
                                         1
+                                    -- Dữ liệu server có thể còn báo boss này "sống" thêm vài giây: chặn chọn lại ngay 15s
+                                    local igK = target.cfg.id .. "_" .. target.mapCfg.mapId
+                                    _G.Mod_AutoFarmBoss_Ignore[igK] = math.max(_G.Mod_AutoFarmBoss_Ignore[igK] or 0, currentSec + 15)
                                 end
                                 if _G.Mod_SaveFarmStats then _G.Mod_SaveFarmStats() end
                                 if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
@@ -9057,7 +9301,12 @@ local function CreateModUI()
 
                         -- STATE 6: LOOT WAIT
                     elseif _G.Mod_AutoFarmBoss_State == 6 then
-                        local lootDuration = 5.0 -- 5 giây chờ nhặt đồ cho Client
+                        -- Thời gian chờ nhặt đồ sau khi boss chết: dùng chung biến Mod_AutoBoss_LootWait với "CHỜ NHẶT ĐỒ MAP ẨN"
+                        local lootDuration = tonumber(_G.Mod_AutoBoss_LootWait)
+                        if not lootDuration then
+                            pcall(function() lootDuration = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_LootWait", 5) end)
+                        end
+                        lootDuration = math.max(1, tonumber(lootDuration) or 5)
                         local lootStart = _G.Mod_AutoFarmBoss_LootStartTime or nowRealtime
 
                         -- Duy trì ngắt di chuyển & chặn game tự ý bật lại Auto Fight kéo về đầu map
@@ -9092,7 +9341,7 @@ local function CreateModUI()
 
                         -- ƯU TIÊN MAP ẨN: bật "Tự vào Map Ẩn" thì sau khi boss chết chờ tối đa 12s cho cổng Ẩn hiện ra
                         -- (Tip_MonsterTipUI) rồi mới rút về Lorencia, để nhánh PRIORITY 0 phía trên kịp bấm vào.
-                        if _G.Mod_AutoFarmBoss_EnterHiddenMap and (nowRealtime - (_G.Mod_BossDeathTime or -100)) < 12 then
+                        if _G.Mod_AutoFarmBoss_EnterHiddenMap and not _G.Mod_IsHiddenLimitReached() and (nowRealtime - (_G.Mod_BossDeathTime or -100)) < 12 then
                             _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
                             return
                         end
@@ -15801,12 +16050,38 @@ local function CreateModUI()
                 rt.anchoredPosition = Vector2(4 + (i - 1) * 170, kRowY)
                 rt.sizeDelta = Vector2(168, 22)
                 local txt = rowGo:AddComponent(typeof(Text))
-                txt.raycastTarget = false
+                txt.raycastTarget = true
                 txt.color = Color.white
                 txt.fontSize = 14
                 txt.alignment = TextAnchor.MiddleLeft
                 if defaultFont then txt.font = defaultFont end
                 txt.text = ""
+
+                -- Dạng link: gạch chân + bấm để ReqCallFlag vào map tương ứng (Thánh Cốt 250001, Phù Văn 270001; x=50,y=75)
+                local ulGo = GameObject("Underline")
+                ulGo.transform:SetParent(rowGo.transform, false)
+                local ulRt = ulGo:AddComponent(typeof(RectTransform))
+                ulRt.anchorMin, ulRt.anchorMax, ulRt.pivot = Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)
+                ulRt.anchoredPosition = Vector2(0, 2)
+                ulRt.sizeDelta = Vector2(0, 1)
+                local ulImg = ulGo:AddComponent(typeof(Image))
+                ulImg.color = Color(1, 1, 1, 0.85)
+                ulImg.raycastTarget = false
+                local rowBtn = rowGo:AddComponent(typeof(Button))
+                rowBtn.targetGraphic = txt
+                local rowIdx = i
+                rowBtn.onClick:AddListener(function()
+                    pcall(function()
+                        local mapId = _G.KundunRowMap and _G.KundunRowMap[rowIdx]
+                        if not mapId then return end
+                        if _G.NetManager and _G.NetManager.Send and _G.MapMessage and _G.MapMessage.ReqCallFlag then
+                            _G.NetManager.Send(_G.MapMessage.ReqCallFlag, { mapId = mapId, line = 1, x = 50, y = 75 })
+                            if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg("Đang dịch chuyển vào map " .. tostring(mapId)) end
+                        end
+                    end)
+                end)
+                _G.KundunRowUnderline = _G.KundunRowUnderline or {}
+                _G.KundunRowUnderline[i] = ulRt
 
                 table.insert(_G.KundunUILabelPool, txt)
             end
@@ -16081,6 +16356,8 @@ local function CreateModUI()
                                     end
                                 end
 
+                                _G.KundunRowMap = _G.KundunRowMap or {}
+                                _G.KundunRowMap[i] = (cfg.bossType == 17) and 270001 or 250001
                                 local threshold = (cfg.bossType == 17) and 15 or 5
                                 local isGreen = (cfg.limit - count <= threshold)
 
@@ -16092,6 +16369,9 @@ local function CreateModUI()
                                     txt.text = cfg.name ..
                                         string.format(" %s%d / %d</color> (%d)", colorTag, count, cfg.limit, rCount)
                                 end
+                                -- Gạch chân đúng độ dài chữ
+                                local ul = _G.KundunRowUnderline and _G.KundunRowUnderline[i]
+                                if ul then ul.sizeDelta = Vector2(math.min(168, txt.preferredWidth), 1) end
                             else
                                 txt.gameObject:SetActive(false)
                             end
@@ -16257,11 +16537,11 @@ local function CreateModUI()
             local function UpdateUseTeleportToggle()
                 if _G.Mod_AutoFarmBoss_UseTeleport then
                     utBgImg.color = Color(0.2, 0.4, 0.6, 1)
-                    utTxt.text = "DÙNG DỊCH CHUYỂN: BẬT"
+                    utTxt.text = "DÙNG DỊCH CHUYỂN"
                     utTxt.color = Color.white
                 else
                     utBgImg.color = Color(0.3, 0.3, 0.3, 1)
-                    utTxt.text = "DÙNG DỊCH CHUYỂN: TẮT"
+                    utTxt.text = "DÙNG DỊCH CHUYỂN"
                     utTxt.color = Color(0.8, 0.8, 0.8, 1)
                 end
             end
@@ -16291,7 +16571,7 @@ local function CreateModUI()
             htRt.anchorMin, htRt.anchorMax, htRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             hiddenToggleGo.transform:SetParent(headerContentGo.transform, false)
             htRt.anchoredPosition = Vector2(0, -48)
-            htRt.sizeDelta = Vector2(196, 32)
+            htRt.sizeDelta = Vector2(140, 32)
 
             local htBg = GameObject("Bg")
             htBg.transform:SetParent(hiddenToggleGo.transform, false)
@@ -16307,7 +16587,7 @@ local function CreateModUI()
             htTxtRt.sizeDelta = Vector2(0, 0)
             local htTxt = htTxtGo:AddComponent(typeof(Text))
             htTxt.raycastTarget = false
-            htTxt.fontSize = 14
+            htTxt.fontSize = 13
             htTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then htTxt.font = defaultFont end
 
@@ -16316,11 +16596,11 @@ local function CreateModUI()
             local function UpdateHiddenToggle()
                 if _G.Mod_AutoFarmBoss_EnterHiddenMap then
                     htBgImg.color = Color(0.2, 0.4, 0.6, 1)
-                    htTxt.text = "TỰ VÀO MAP ẨN: BẬT"
+                    htTxt.text = "TỰ VÀO MAP ẨN"
                     htTxt.color = Color.white
                 else
                     htBgImg.color = Color(0.3, 0.3, 0.3, 1)
-                    htTxt.text = "TỰ VÀO MAP ẨN: TẮT"
+                    htTxt.text = "TỰ VÀO MAP ẨN"
                     htTxt.color = Color(0.8, 0.8, 0.8, 1)
                 end
             end
@@ -16377,11 +16657,11 @@ local function CreateModUI()
             local function UpdateDiamondToggle()
                 if _G.Mod_AutoFarmBoss_EnterHiddenMap_Diamond then
                     dtBgImg.color = Color(0.5, 0.2, 0.6, 1)
-                    dtTxt.text = "VÀO ẨN KC: BẬT"
+                    dtTxt.text = "VÀO ẨN KC"
                     dtTxt.color = Color.white
                 else
                     dtBgImg.color = Color(0.3, 0.3, 0.3, 1)
-                    dtTxt.text = "VÀO ẨN KC: TẮT"
+                    dtTxt.text = "VÀO ẨN KC"
                     dtTxt.color = Color(0.8, 0.8, 0.8, 1)
                 end
             end
@@ -16425,7 +16705,7 @@ local function CreateModUI()
             lwLblRt.sizeDelta = Vector2(220, 16)
             local lwLblTxt = lootWaitLblGo:AddComponent(typeof(Text))
             lwLblTxt.raycastTarget = false
-            lwLblTxt.text = "CHỜ NHẶT ĐỒ MAP ẨN:"
+            lwLblTxt.text = "CHỜ NHẶT ĐỒ (BOSS CHẾT / MAP ẨN):"
             lwLblTxt.color = Color(1, 0.85, 0.4, 1)
             lwLblTxt.fontSize = 11
             lwLblTxt.alignment = TextAnchor.MiddleLeft
@@ -16499,6 +16779,52 @@ local function CreateModUI()
                 end)
                 UpdateLootWaitLabel()
             end
+            -- Ô SỐ MAP ẨN TỐI ĐA (cột phải, dưới CHỜ NHẶT ĐỒ): trống/0 = không giới hạn
+            do
+                local inGo = GameObject("HiddenLimitInput")
+                inGo.transform:SetParent(headerContentGo.transform, false)
+                table.insert(_G.AutoBossUIList, inGo)
+                local irt = inGo:AddComponent(typeof(RectTransform))
+                irt.anchorMin, irt.anchorMax, irt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                irt.anchoredPosition = Vector2(146, -48)
+                irt.sizeDelta = Vector2(50, 32)
+                local ibg = inGo:AddComponent(typeof(Image))
+                ibg.color = Color(0.15, 0.15, 0.15, 0.95)
+                local itGo = GameObject("Text")
+                itGo.transform:SetParent(inGo.transform, false)
+                itGo:AddComponent(typeof(RectTransform))
+                local itx = itGo:AddComponent(typeof(Text))
+                itx.color = Color(1, 0.9, 0.4, 1)
+                if defaultFont then itx.font = defaultFont end
+                local phGo = GameObject("Placeholder")
+                phGo.transform:SetParent(inGo.transform, false)
+                phGo:AddComponent(typeof(RectTransform))
+                local phx = phGo:AddComponent(typeof(Text))
+                phx.text = "∞"
+                phx.fontStyle = CS.UnityEngine.FontStyle.Italic
+                phx.color = Color(0.6, 0.6, 0.6, 0.7)
+                if defaultFont then phx.font = defaultFont end
+                _G.Mod_StyleInputText(itx, phx)
+                itx.alignment = TextAnchor.MiddleCenter
+                phx.alignment = TextAnchor.MiddleCenter
+                itx.rectTransform.offsetMin, itx.rectTransform.offsetMax = Vector2(2, 0), Vector2(-2, 0)
+                phx.rectTransform.offsetMin, phx.rectTransform.offsetMax = Vector2(2, 0), Vector2(-2, 0)
+                local inf = inGo:AddComponent(typeof(CS.UnityEngine.UI.InputField))
+                inf.textComponent = itx
+                inf.placeholder = phx
+                inf.contentType = CS.UnityEngine.UI.InputField.ContentType.IntegerNumber
+                inf.characterLimit = 3
+                _G.Mod_GetHiddenLimit()
+                inf.text = tostring(_G.Mod_AutoBoss_HiddenLimit or "")
+                inf.onEndEdit:AddListener(function(val)
+                    local clean = string.gsub(val or "", "%s+", "")
+                    _G.Mod_AutoBoss_HiddenLimit = clean
+                    pcall(function()
+                        CS.UnityEngine.PlayerPrefs.SetString("Mod_AutoBoss_HiddenLimit", clean)
+                        CS.UnityEngine.PlayerPrefs.Save()
+                    end)
+                end)
+            end
             lootMinusBtn.onClick:AddListener(function() SetLootWait((_G.Mod_AutoBoss_LootWait or 5) - 1) end)
             lootPlusBtn.onClick:AddListener(function() SetLootWait((_G.Mod_AutoBoss_LootWait or 5) + 1) end)
 
@@ -16540,11 +16866,11 @@ local function CreateModUI()
             local function UpdateMapAnExpToggle()
                 if _G.Mod_MapAn_UseExpCard then
                     meBgImg.color = Color(0.2, 0.4, 0.6, 1)
-                    meTxt.text = "THẺ EXP KHI VÀO ẨN: BẬT"
+                    meTxt.text = "THẺ EXP KHI VÀO ẨN"
                     meTxt.color = Color.white
                 else
                     meBgImg.color = Color(0.3, 0.3, 0.3, 1)
-                    meTxt.text = "THẺ EXP KHI VÀO ẨN: TẮT"
+                    meTxt.text = "THẺ EXP KHI VÀO ẨN"
                     meTxt.color = Color(0.8, 0.8, 0.8, 1)
                 end
             end
@@ -19034,7 +19360,7 @@ local function CreateModUI()
                     end)
                 end)
 
-                curY = curY - (RP - 2)
+                curY = curY - RP
 
                 -- 3. NÚT AUTO QUẢNG TRƯỜNG QUỶ
                 CreateToggle("AUTO QTQ", "Mod_AutoDemonPlaza_Enabled", btnX, curY, 82, nil, contentGo, BH, 12)
@@ -19358,7 +19684,6 @@ local function CreateModUI()
                     local presetA = isMultiUI and "MODE1" or "PVP"
                     local presetB = isMultiUI and "MODE2" or "PVE"
                     CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", COL.multi)
-                    curY = curY - 5
                     local halfW = math.floor((btnW - 8) / 2)
 
                     -- Nút 1: GHI NHỚ PRESET PVP (Màu đỏ cam)
@@ -19434,7 +19759,6 @@ local function CreateModUI()
                 --        Label (0) = chưa lưu, (1) = đã lưu. Lưu theo UID nhân vật.
                 -- =========================================================================
                 CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN", COL.preset)
-                curY = curY - 5
                 _G.Mod_CombatPresetBtnTxt = {}
                 _G.Mod_CombatPresetBtnImg = _G.Mod_CombatPresetBtnImg or {}
                 do
