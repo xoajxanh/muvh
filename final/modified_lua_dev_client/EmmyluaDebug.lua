@@ -241,6 +241,7 @@ _G.Mod_RestartAllBackgroundLoops = function()
     if _G.Mod_StartTrainRotateLoop then pcall(_G.Mod_StartTrainRotateLoop) end
     if _G.Mod_StartAutoCongTranDiaLoop then pcall(_G.Mod_StartAutoCongTranDiaLoop) end
     if _G.Mod_StartContextPresetLoop then pcall(_G.Mod_StartContextPresetLoop) end
+    if _G.Mod_StartAutoNhiepHonLoop then pcall(_G.Mod_StartAutoNhiepHonLoop) end
     if _G.Mod_StartSmoothCameraLoop then pcall(_G.Mod_StartSmoothCameraLoop) end
     if _G.Mod_StartSpeedAnimLockLoop then pcall(_G.Mod_StartSpeedAnimLockLoop) end
     if _G.Mod_StartMainUpdateLoop then pcall(_G.Mod_StartMainUpdateLoop) end
@@ -941,12 +942,8 @@ local function CreateModUI()
             end)
             if _G.Mod_TowerCheck_PhaNgu_Enabled == nil then _G.Mod_TowerCheck_PhaNgu_Enabled = true end
         end
-        if _G.Mod_TowerCheck_NhiepHon_Enabled == nil then
-            pcall(function()
-                _G.Mod_TowerCheck_NhiepHon_Enabled = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_TowerCheck_NhiepHon_Enabled", 1) == 1)
-            end)
-            if _G.Mod_TowerCheck_NhiepHon_Enabled == nil then _G.Mod_TowerCheck_NhiepHon_Enabled = true end
-        end
+        -- Nhiếp Hồn không còn là tùy chọn của Auto Tháp (đã chuyển sang HỖ TRỢ SUM: AUTO NHIẾP HỒN)
+        _G.Mod_TowerCheck_NhiepHon_Enabled = false
         if _G.Mod_AutoBuff_Enabled == nil then
             pcall(function()
                 _G.Mod_AutoBuff_Enabled = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBuff_Enabled", 0) == 1)
@@ -1389,6 +1386,60 @@ local function CreateModUI()
             end)
         end
         _G.Mod_StartContextPresetLoop()
+
+        -- [MOD FEATURE]: AUTO NHIẾP HỒN (Triệu Hồi Sư) - máu <= X% thì tự dùng Nhiếp Hồn Chú (dùng mọi nơi, không chỉ trong Tháp)
+        if _G.Mod_AutoNhiepHon_Enabled == nil then
+            pcall(function() _G.Mod_AutoNhiepHon_Enabled = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoNhiepHon_Enabled", 0) == 1 end)
+            if _G.Mod_AutoNhiepHon_Enabled == nil then _G.Mod_AutoNhiepHon_Enabled = false end
+        end
+        if _G.Mod_AutoNhiepHon_Pct == nil then
+            pcall(function() _G.Mod_AutoNhiepHon_Pct = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoNhiepHon_Pct", 35) end)
+            if not _G.Mod_AutoNhiepHon_Pct or _G.Mod_AutoNhiepHon_Pct < 1 or _G.Mod_AutoNhiepHon_Pct > 99 then _G.Mod_AutoNhiepHon_Pct = 35 end
+        end
+        _G.Mod_StartAutoNhiepHonLoop = function()
+            _G.Mod_StartTrackedTimer("AutoNhiepHonLoop", 0.5, -1, function()
+                pcall(function()
+                    if not _G.Mod_AutoNhiepHon_Enabled then return end
+                    local me = _G.RoleManager and _G.RoleManager.me
+                    if not me or me.isDead then return end
+                    local meSkills = me.skills or (_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.skills)
+                    if not (meSkills and meSkills[26020100]) then return end
+                    local maxHp = me.maxHp or (me.data and me.data.maxHp) or (_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.maxHp) or 0
+                    local curHp = me.hp or (me.data and me.data.hp) or (_G.ViewData and _G.ViewData.meData and _G.ViewData.meData.hp) or 0
+                    if maxHp <= 0 or curHp <= 0 then return end
+                    local hpPct = (curHp / maxHp) * 100
+                    if hpPct > (_G.Mod_AutoNhiepHon_Pct or 35) then return end
+                    local nowReal = CS.UnityEngine.Time.realtimeSinceStartup
+                    if (nowReal - (_G.Mod_LastNhiepHonCastTime or 0)) < 1.5 then return end
+                    local cdData = me.cd and (me.cd[26020100] or me.cd[26020101])
+                    if cdData then
+                        local serverTime = (_G.Time and _G.Time.GetServerTime and _G.Time.GetServerTime()) or 0
+                        if cdData.endTime and cdData.endTime > serverTime then return end
+                    end
+                    _G.Mod_LastNhiepHonCastTime = nowReal
+                    local tgtRole = me.TargetAvatar or me.curTarget or (me.data and me.data.lockTarget)
+                    if not tgtRole or tgtRole.isDead or (tgtRole.hp and tgtRole.hp <= 0) then
+                        tgtRole = nil
+                        local monsterRoles = _G.RoleManager and _G.RoleManager.GetRolesByType and _G.RoleManager.GetRolesByType(2)
+                        if monsterRoles then
+                            for _, r in pairs(monsterRoles) do
+                                if r and not r.isDead and r.hp and r.hp > 0 and not r.isSummon then
+                                    tgtRole = r
+                                    break
+                                end
+                            end
+                        end
+                    end
+                    if tgtRole and _G.Mod_CastSkillByGroup then
+                        _G.Mod_CastSkillByGroup(26020100, 26020101, tgtRole, false)
+                        if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                            _G.FloatingWordUtility.QuickMsg(string.format("[NHIẾP HỒN] Máu %.0f%% <= %d%% -> Dùng Nhiếp Hồn Chú!", hpPct, _G.Mod_AutoNhiepHon_Pct or 35))
+                        end
+                    end
+                end)
+            end)
+        end
+        _G.Mod_StartAutoNhiepHonLoop()
 
         _G.Mod_RemoveBitMatIfNeeded = function()
             if _G.Mod_AutoRemoveBitMat == nil then
@@ -13021,7 +13072,7 @@ local function CreateModUI()
                 _G.Mod_TowerCheck_ElfDefBuff_Enabled = true
                 _G.Mod_TowerCheck_DkHpBuff_Enabled = true
                 _G.Mod_TowerCheck_PhaNgu_Enabled = true
-                _G.Mod_TowerCheck_NhiepHon_Enabled = true
+                _G.Mod_TowerCheck_NhiepHon_Enabled = false
                 _G.Mod_AutoBuff_Enabled = false
                 _G.Mod_AutoAOE_Enabled = false
                 _G.Mod_AutoChallengeTower_Count = 0
@@ -14794,10 +14845,10 @@ local function CreateModUI()
             return hGo
         end
 
-        _G.Mod_CreateSettingsBtn = function(xPos, yPos, popup, width)
+        _G.Mod_CreateSettingsBtn = function(xPos, yPos, popup, width, parentGo)
             local bGo = GameObject("SettingsBtn")
-            bGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.NangCaoUIList, bGo)
+            bGo.transform:SetParent((parentGo or panelGo).transform, false)
+            if not parentGo then table.insert(_G.NangCaoUIList, bGo) end
             local bRt = bGo:AddComponent(typeof(RectTransform))
             bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             bRt.anchoredPosition = Vector2(xPos, yPos)
@@ -17481,6 +17532,44 @@ local function CreateModUI()
             ChucNangTitleTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then ChucNangTitleTxt.font = defaultFont end
 
+            -- Nút đổi bố cục Hỗ trợ (bố cục 1 / 2), ghim mép phải cùng dòng với tiêu đề
+            if _G.Mod_HoTroView == nil then
+                pcall(function() _G.Mod_HoTroView = CS.UnityEngine.PlayerPrefs.GetInt("Mod_HoTroView", 1) end)
+                if _G.Mod_HoTroView ~= 2 then _G.Mod_HoTroView = 1 end
+            end
+            local viewBtnGo = GameObject("HoTroViewSwitchBtn")
+            viewBtnGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.NangCaoUIList, viewBtnGo)
+            local vbRt = viewBtnGo:AddComponent(typeof(RectTransform))
+            vbRt.anchorMin, vbRt.anchorMax, vbRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            vbRt.anchoredPosition = Vector2(560, -223)
+            vbRt.sizeDelta = Vector2(150, 26)
+            local vbImg = viewBtnGo:AddComponent(typeof(Image))
+            vbImg.color = Color(0.18, 0.32, 0.5, 1)
+            local vbTxtGo = GameObject("Text")
+            vbTxtGo.transform:SetParent(viewBtnGo.transform, false)
+            local vbTxtRt = vbTxtGo:AddComponent(typeof(RectTransform))
+            vbTxtRt.anchorMin, vbTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            vbTxtRt.sizeDelta = Vector2(0, 0)
+            local vbTxt = vbTxtGo:AddComponent(typeof(Text))
+            vbTxt.raycastTarget = false
+            vbTxt.color = Color.white
+            vbTxt.fontSize = 13
+            vbTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then vbTxt.font = defaultFont end
+            local function UpdateViewBtnText() vbTxt.text = "ĐỔI BỐ CỤC  [" .. tostring(_G.Mod_HoTroView) .. "/2]" end
+            UpdateViewBtnText()
+            local vbBtn = viewBtnGo:AddComponent(typeof(Button))
+            vbBtn.onClick:AddListener(function()
+                _G.Mod_HoTroView = (_G.Mod_HoTroView == 2) and 1 or 2
+                pcall(function()
+                    CS.UnityEngine.PlayerPrefs.SetInt("Mod_HoTroView", _G.Mod_HoTroView)
+                    CS.UnityEngine.PlayerPrefs.Save()
+                end)
+                UpdateViewBtnText()
+                if _G.ModRebuildKundunHoTroContent then pcall(_G.ModRebuildKundunHoTroContent) end
+            end)
+
             -- 3. KHUNG CUỘN SCROLLVIEW CHO CHỨC NĂNG HỖ TRỢ (X = 430, Width = 285, Height = 465, Y = -95)
             local scrollGo = GameObject("ChucNangHoTroScrollView")
             scrollGo.transform:SetParent(panelGo.transform, false)
@@ -17542,6 +17631,11 @@ local function CreateModUI()
                 local btnX = colX[1]
                 local btnW = 260
                 local curY = -5
+                -- Bố cục: 1 = [PVP | Cơ bản, Sum | Phó bản, Multi, Preset]; 2 = [PVP, Sum | Cơ bản, Multi, Preset | Phó bản, Tháp]
+                local view2 = (_G.Mod_HoTroView == 2)
+                local COL = view2
+                    and { pmt = 3, pvp = 1, sum = 1, basic = 2, multi = 2, preset = 2, phoban = 3 }
+                    or { pmt = 1, pvp = 1, sum = 2, basic = 2, multi = 3, preset = 3, phoban = 3 }
 
                 -- =========================================================================
                 -- [MOD FEATURE]: PHÂN CHIA KHỐI CHỨC NĂNG HỖ TRỢ VỚI TIÊU ĐỀ MÀU VÀNG
@@ -17591,45 +17685,44 @@ local function CreateModUI()
 
                 -- =========================================================================
                 -- KHỐI 1: PHONG MA THÁP (Chỉ hiển thị khi có lệnh bí mật /autothap)
+                -- Đóng gói thành hàm: bố cục 1 gọi tại đây (cột 1), bố cục 2 gọi sau AUTO PHÓ BẢN (cột 3)
                 -- =========================================================================
+                local function BuildTowerGroup()
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autothap") then
-                    CreateSectionHeader("PHONG MA THÁP", 1)
+                    CreateSectionHeader("PHONG MA THÁP", COL.pmt)
 
-                    CreateToggle("AUTO THÁP", "Mod_AutoChallengeTower_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                    curY = curY - 45
+                    -- AUTO THÁP + nút CÀI ĐẶT (mở popup chứa các tùy chọn còn lại của Tháp)
+                    local towerToggleW = btnW - 110 - 6
+                    CreateToggle("AUTO THÁP", "Mod_AutoChallengeTower_Enabled", btnX, curY, towerToggleW, nil, contentGo, 30)
 
                     local loadBlueColor = Color(0.2, 0.6, 1, 1)
-                    CreateToggle("TIẾP CẬN BOSS THÁP", "Mod_AutoApproachTowerBoss", btnX, curY, btnW, nil, contentGo, 35, nil, loadBlueColor)
-                    curY = curY - 40
-
-                    -- =========================================================================
-                    -- [MOD FEATURE]: CỤM CHECK SKILL THÁP (MÀU XANH LOAD, BUFF CÔNG & BUFF THỦ)
-                    -- Mô tả: Nút CHECK SKILL THÁP & 4 option con hiển thị màu xanh Load (0.2, 0.6, 1, 1) khi selected.
-                    --        Chia tách 2 Buff Elf thành Buff Công (Sức Mạnh Chiến Thần) và Buff Thủ (Ánh Sáng Thủ Hộ).
-                    -- =========================================================================
-                    CreateToggle("CHECK SKILL THÁP", "Mod_AutoTower_CheckSkill_Enabled", btnX, curY, btnW, nil, contentGo, 35, nil, loadBlueColor)
-                    curY = curY - 40
-
-                    -- Các Options con bên dưới CHECK SKILL THÁP chia thành 2 hàng cân đối (W = 125px)
-                    local optW = 125
-                    local optGap = 10
-                    -- Hàng 1: CỰC HẠN & THÁNH HỒN GAI
-                    local _, txtLimit = CreateToggle("CỰC HẠN", "Mod_TowerCheck_Limit_Enabled", btnX, curY, optW, nil, contentGo, 30, 11, loadBlueColor)
-                    local _, txtAngel = CreateToggle("THÁNH HỒN GAI", "Mod_TowerCheck_AngelSpike_Enabled", btnX + optW + optGap, curY, optW, nil, contentGo, 30, 11, loadBlueColor)
-                    curY = curY - 35
-
-                    -- Hàng 2: BUFF CÔNG & BUFF THỦ
-                    local _, txtElfAtk = CreateToggle("BUFF CÔNG", "Mod_TowerCheck_ElfAtkBuff_Enabled", btnX, curY, optW, nil, contentGo, 30, 11, loadBlueColor)
-                    local _, txtElfDef = CreateToggle("BUFF THỦ", "Mod_TowerCheck_ElfDefBuff_Enabled", btnX + optW + optGap, curY, optW, nil, contentGo, 30, 11, loadBlueColor)
-                    curY = curY - 35
-
-                    -- Hàng 3: BUFF MÁU (để trống ô bên phải)
-                    local _, txtDkHp = CreateToggle("BUFF MÁU", "Mod_TowerCheck_DkHpBuff_Enabled", btnX, curY, optW, nil, contentGo, 30, 11, loadBlueColor)
-                    curY = curY - 35
-
-                    -- Hàng 4: PHÁ NGỰ & NHIẾP HỒN (<35%)
-                    local _, txtPhaNgu = CreateToggle("PHÁ NGỰ", "Mod_TowerCheck_PhaNgu_Enabled", btnX, curY, optW, nil, contentGo, 30, 11, loadBlueColor)
-                    local _, txtNhiepHon = CreateToggle("NHIẾP HỒN (<35%)", "Mod_TowerCheck_NhiepHon_Enabled", btnX + optW + optGap, curY, optW, nil, contentGo, 30, 11, loadBlueColor)
+                    -- Popup + các nút bên trong chỉ tạo 1 lần (Rebuild nhiều lần không tạo lại)
+                    if not _G.Mod_TowerPopup or not _G.Mod_TowerPopupRefs then
+                        local tp = _G.Mod_CreateModPopup("TowerPopup", "[ CÀI ĐẶT AUTO THÁP ]", 420, 260)
+                        tp.contentRt.sizeDelta = Vector2(0, 200)
+                        local pc = tp.contentGo
+                        local refs = {}
+                        CreateToggle("TIẾP CẬN BOSS THÁP", "Mod_AutoApproachTowerBoss", 10, -8, 385, nil, pc, 30, nil, loadBlueColor)
+                        CreateToggle("CHECK SKILL THÁP", "Mod_AutoTower_CheckSkill_Enabled", 10, -46, 385, nil, pc, 30, nil, loadBlueColor)
+                        local pW, pG = 190, 5
+                        local _a, _b
+                        _a, refs.txtLimit = CreateToggle("CỰC HẠN", "Mod_TowerCheck_Limit_Enabled", 10, -90, pW, nil, pc, 30, 13, loadBlueColor)
+                        _a, refs.txtAngel = CreateToggle("THÁNH HỒN GAI", "Mod_TowerCheck_AngelSpike_Enabled", 10 + pW + pG, -90, pW, nil, pc, 30, 13, loadBlueColor)
+                        _a, refs.txtElfAtk = CreateToggle("BUFF CÔNG", "Mod_TowerCheck_ElfAtkBuff_Enabled", 10, -126, pW, nil, pc, 30, 13, loadBlueColor)
+                        _a, refs.txtElfDef = CreateToggle("BUFF THỦ", "Mod_TowerCheck_ElfDefBuff_Enabled", 10 + pW + pG, -126, pW, nil, pc, 30, 13, loadBlueColor)
+                        _a, refs.txtDkHp = CreateToggle("BUFF MÁU", "Mod_TowerCheck_DkHpBuff_Enabled", 10, -162, pW, nil, pc, 30, 13, loadBlueColor)
+                        _a, refs.txtPhaNgu = CreateToggle("PHÁ NGỰ", "Mod_TowerCheck_PhaNgu_Enabled", 10 + pW + pG, -162, pW, nil, pc, 30, 13, loadBlueColor)
+                        _G.Mod_TowerPopup = tp
+                        _G.Mod_TowerPopupRefs = refs
+                    end
+                    local txtLimit = _G.Mod_TowerPopupRefs.txtLimit
+                    local txtAngel = _G.Mod_TowerPopupRefs.txtAngel
+                    local txtElfAtk = _G.Mod_TowerPopupRefs.txtElfAtk
+                    local txtElfDef = _G.Mod_TowerPopupRefs.txtElfDef
+                    local txtDkHp = _G.Mod_TowerPopupRefs.txtDkHp
+                    local txtPhaNgu = _G.Mod_TowerPopupRefs.txtPhaNgu
+                    local txtNhiepHon = nil -- Nhiếp Hồn đã chuyển sang HỖ TRỢ SUM (AUTO NHIẾP HỒN)
+                    _G.Mod_CreateSettingsBtn(btnX + towerToggleW + 6, curY, _G.Mod_TowerPopup, 110, contentGo)
                     curY = curY - 40
 
                     -- =========================================================================
@@ -17771,6 +17864,8 @@ local function CreateModUI()
                     curY = curY - 5
                     CreateSectionSeparator()
                 end
+                end
+                if not view2 then BuildTowerGroup() end
 
                 -- =========================================================================
                 -- KHỐI 3: HỖ TRỢ PVP
@@ -17778,18 +17873,18 @@ local function CreateModUI()
                 -- =========================================================================
                 -- HỖ TRỢ SUM: AUTO CỔNG TRẬN ĐỊA (nhân vật là Sum)
                 -- =========================================================================
-                CreateSectionHeader("HỖ TRỢ PVP", 1)
+                CreateSectionHeader("HỖ TRỢ PVP", COL.pvp)
 
                 -- Nút AUTO HUNT (chỉ hiển thị khi có lệnh bí mật /autohunt)
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autohunt") then
-                    CreateToggle("AUTO HUNT", "Mod_AutoHunt_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                    curY = curY - 45
+                    CreateToggle("AUTO HUNT", "Mod_AutoHunt_Enabled", btnX, curY, btnW, nil, contentGo, 30)
+                    curY = curY - 40
                 end
 
                 -- Nút AUTO AOE (Chỉ hiển thị khi có lệnh bí mật /autoaoe)
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autoaoe") then
-                    CreateToggle("AUTO AOE", "Mod_AutoAOE_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                    curY = curY - 45
+                    CreateToggle("AUTO AOE", "Mod_AutoAOE_Enabled", btnX, curY, btnW, nil, contentGo, 30)
+                    curY = curY - 40
                 end
 
                 -- Nút AUTO BUFF & Ô nhập danh sách mục tiêu (Chỉ hiển thị khi có lệnh bí mật /autobuff)
@@ -17797,7 +17892,7 @@ local function CreateModUI()
                     local autoBuffW = 100
                     local targetInputW = 150
                     local spacingGap = 10
-                    CreateToggle("AUTO BUFF", "Mod_AutoBuff_Enabled", btnX, curY, autoBuffW, nil, contentGo, 35)
+                    CreateToggle("AUTO BUFF", "Mod_AutoBuff_Enabled", btnX, curY, autoBuffW, nil, contentGo, 30)
 
                     -- Ô InputField nhập danh sách tên nhận buff (cách nhau dấu ;)
                     local buffTgtGo = GameObject("AutoBuffTargetsInput")
@@ -17805,7 +17900,7 @@ local function CreateModUI()
                     local buffRt = buffTgtGo:AddComponent(typeof(RectTransform))
                     buffRt.anchorMin, buffRt.anchorMax, buffRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     buffRt.anchoredPosition = Vector2(btnX + autoBuffW + spacingGap, curY)
-                    buffRt.sizeDelta = Vector2(targetInputW, 35)
+                    buffRt.sizeDelta = Vector2(targetInputW, 30)
 
                     local buffBg = GameObject("Bg")
                     buffBg.transform:SetParent(buffTgtGo.transform, false)
@@ -17858,7 +17953,7 @@ local function CreateModUI()
                         end)
                     end)
 
-                    curY = curY - 45
+                    curY = curY - 40
                 end
 
                 -- =========================================================================
@@ -17866,8 +17961,8 @@ local function CreateModUI()
                 -- Mô tả: Nút AUTO PK GUILD chỉ hiển thị khi có secret command /pkmodeguild trong hệ thống lệnh bí mật.
                 -- =========================================================================
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/pkmodeguild") then
-                    CreateToggle("AUTO PK GUILD", "Mod_AutoGuildPK_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                    curY = curY - 45
+                    CreateToggle("AUTO PK GUILD", "Mod_AutoGuildPK_Enabled", btnX, curY, btnW, nil, contentGo, 30)
+                    curY = curY - 40
                 end
 
                 -- Nút Radio Hồi Sinh: HS FREE & HS KC (Chỉ 1 trong 2 được bật)
@@ -17899,7 +17994,7 @@ local function CreateModUI()
                     local freeRt = hsFreeGo:AddComponent(typeof(RectTransform))
                     freeRt.anchorMin, freeRt.anchorMax, freeRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     freeRt.anchoredPosition = Vector2(xPos, yPos)
-                    freeRt.sizeDelta = Vector2(w, 35)
+                    freeRt.sizeDelta = Vector2(w, 30)
 
                     local freeBg = GameObject("Bg")
                     freeBg.transform:SetParent(hsFreeGo.transform, false)
@@ -17928,7 +18023,7 @@ local function CreateModUI()
                     local kcRt = hsKcGo:AddComponent(typeof(RectTransform))
                     kcRt.anchorMin, kcRt.anchorMax, kcRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     kcRt.anchoredPosition = Vector2(xPos + w + spacing, yPos)
-                    kcRt.sizeDelta = Vector2(w, 35)
+                    kcRt.sizeDelta = Vector2(w, 30)
 
                     local kcBg = GameObject("Bg")
                     kcBg.transform:SetParent(hsKcGo.transform, false)
@@ -18009,7 +18104,7 @@ local function CreateModUI()
                 end
 
                 CreateResurrectRadioGroup(btnX, curY, 125)
-                curY = curY - 45
+                curY = curY - 40
 
                 -- Cài đặt DELAY QUÉT PK
                 local function CreatePKDelayControl(xPos, yPos)
@@ -18019,7 +18114,7 @@ local function CreateModUI()
                     local rt = go:AddComponent(typeof(RectTransform))
                     rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     rt.anchoredPosition = Vector2(xPos, yPos)
-                    rt.sizeDelta = Vector2(btnW, 35)
+                    rt.sizeDelta = Vector2(btnW, 30)
 
                     local bg = GameObject("Bg")
                     bg.transform:SetParent(go.transform, false)
@@ -18059,7 +18154,7 @@ local function CreateModUI()
                         local bRt = btnGo:AddComponent(typeof(RectTransform))
                         bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(1, 0.5), Vector2(1, 0.5), Vector2(1, 0.5)
                         bRt.anchoredPosition = Vector2(offsetX, 0)
-                        bRt.sizeDelta = Vector2(width, 28)
+                        bRt.sizeDelta = Vector2(width, 30)
                         local bImg = btnGo:AddComponent(typeof(Image))
                         bImg.color = btnColor
 
@@ -18102,7 +18197,7 @@ local function CreateModUI()
                 end
 
                 CreatePKDelayControl(btnX, curY)
-                curY = curY - 45
+                curY = curY - 40
 
                 -- Toggle KHÓA MỤC TIÊU
                 local tGoLock = GameObject("Mod_LockTarget_Enabled_Toggle")
@@ -18203,8 +18298,8 @@ local function CreateModUI()
                 end)
 
                 curY = curY - 40
-                CreateToggle("TỰ QUAY LẠI X#Y", "Mod_AutoReturnPos_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                curY = curY - 45
+                CreateToggle("TỰ QUAY LẠI X#Y", "Mod_AutoReturnPos_Enabled", btnX, curY, btnW, nil, contentGo, 30)
+                curY = curY - 40
 
                 -- Cài đặt DELAY QUAY LẠI
                 local function CreateReturnPosDelayControl(xPos, yPos)
@@ -18214,7 +18309,7 @@ local function CreateModUI()
                     local rt = go:AddComponent(typeof(RectTransform))
                     rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     rt.anchoredPosition = Vector2(xPos, yPos)
-                    rt.sizeDelta = Vector2(btnW, 35)
+                    rt.sizeDelta = Vector2(btnW, 30)
 
                     local bg = GameObject("Bg")
                     bg.transform:SetParent(go.transform, false)
@@ -18257,7 +18352,7 @@ local function CreateModUI()
                         local bRt = btnGo:AddComponent(typeof(RectTransform))
                         bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(1, 0.5), Vector2(1, 0.5), Vector2(1, 0.5)
                         bRt.anchoredPosition = Vector2(offsetX, 0)
-                        bRt.sizeDelta = Vector2(width, 28)
+                        bRt.sizeDelta = Vector2(width, 30)
                         local bImg = btnGo:AddComponent(typeof(Image))
                         bImg.color = btnColor
 
@@ -18302,7 +18397,7 @@ local function CreateModUI()
                 end
 
                 CreateReturnPosDelayControl(btnX, curY)
-                curY = curY - 45
+                curY = curY - 40
 
                 -- Nút LẤY VỊ TRÍ (Đưa lên trước ô nhập tọa độ, width = 140px, ở bên trái)
                 local getReturnPosBtnGo = GameObject("GetReturnPosBtn")
@@ -18422,7 +18517,7 @@ local function CreateModUI()
                 -- =========================================================================
                 -- [MOD FEATURE]: AUTO PHÓ BẢN (HUYẾT LÂU & QUẢNG TRƯỜNG QUỶ) - GIAO DIỆN
                 -- =========================================================================
-                CreateSectionHeader("AUTO PHÓ BẢN", 3)
+                CreateSectionHeader("AUTO PHÓ BẢN", COL.phoban)
 
                 -- 1. NÚT AUTO HUYẾT LÂU
                 CreateToggle("AUTO HL", "Mod_AutoBloodCastle_Enabled", btnX, curY, 70, nil, contentGo, 30, 12)
@@ -18658,26 +18753,28 @@ local function CreateModUI()
                 curY = curY - 38
 
                 -- 5. NÚT TỰ DÙNG THẺ EXP
-                CreateToggle("TỰ DÙNG THẺ EXP", "Mod_AutoUseExpCard_Enabled", btnX, curY, btnW, nil, contentGo, 35)
-                curY = curY - 45
+                CreateToggle("TỰ DÙNG THẺ EXP", "Mod_AutoUseExpCard_Enabled", btnX, curY, btnW, nil, contentGo, 30)
+                curY = curY - 40
 
                 curY = curY - 5
                 CreateSectionSeparator()
 
 
+                if view2 then BuildTowerGroup() end
+
                 -- =========================================================================
                 -- KHỐI: HỖ TRỢ CHUNG
                 -- =========================================================================
-                CreateSectionHeader("HỖ TRỢ CƠ BẢN", 2)
+                CreateSectionHeader("HỖ TRỢ CƠ BẢN", COL.basic)
 
                 local basicHalfW = math.floor((btnW - 6) / 2)
-                CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, basicHalfW, nil, contentGo, 35, 11)
-                CreateToggle("MỞ RƯƠNG VÀNG", "Mod_AutoOpenGoldenChest_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, 35, 11)
-                curY = curY - 45
+                CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, basicHalfW, nil, contentGo, 30, 11)
+                CreateToggle("MỞ RƯƠNG VÀNG", "Mod_AutoOpenGoldenChest_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, 30, 11)
+                curY = curY - 40
 
-                CreateToggle("TÌM HỎA LONG", "Mod_FindHoaLong_Enabled", btnX, curY, basicHalfW, nil, contentGo, 35, 11)
-                CreateToggle("AUTO KIM PHIẾU", "Mod_AutoKimPhieu_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, 35, 11)
-                curY = curY - 45
+                CreateToggle("TÌM HỎA LONG", "Mod_FindHoaLong_Enabled", btnX, curY, basicHalfW, nil, contentGo, 30, 11)
+                CreateToggle("AUTO KIM PHIẾU", "Mod_AutoKimPhieu_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, 30, 11)
+                curY = curY - 40
 
                 -- =========================================================================
                 -- [MOD FEATURE]: CHẶN CHAT THEO TÊN (BLOCK CHAT BY NAME) - GIAO DIỆN
@@ -18788,7 +18885,7 @@ local function CreateModUI()
                     end
                 end)
 
-                curY = curY - 45
+                curY = curY - 40
 
                 curY = curY - 5
                 CreateSectionSeparator()
@@ -18796,7 +18893,7 @@ local function CreateModUI()
                 -- HỖ TRỢ SUM: cột 2, dưới HỖ TRỢ CƠ BẢN (nhân vật là Sum)
                 local isSumChar = _G.Mod_IsSummonerCareer and _G.Mod_IsSummonerCareer()
                 if isSumChar then
-                    CreateSectionHeader("HỖ TRỢ SUM", 2)
+                    CreateSectionHeader("HỖ TRỢ SUM", COL.sum)
                     if _G.Mod_AutoCongTranDia == nil then
                         _G.Mod_AutoCongTranDia = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoCongTranDia", 0) == 1
                     end
@@ -18804,9 +18901,51 @@ local function CreateModUI()
                         _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
                     end
                     local halfW = math.floor((btnW - 6) / 2)
-                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 35, 11)
-                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 35, 11)
-                    curY = curY - 45
+                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 30, 11)
+                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 30, 11)
+                    curY = curY - 40
+
+                    -- AUTO NHIẾP HỒN + ô nhập % máu (mặc định 35): máu <= % thì tự dùng Nhiếp Hồn Chú
+                    local nhW = btnW - 80 - 6
+                    CreateToggle("AUTO NHIẾP HỒN", "Mod_AutoNhiepHon_Enabled", btnX, curY, nhW, nil, contentGo, 30, 13)
+                    local nhGo = GameObject("NhiepHonPctInput")
+                    nhGo.transform:SetParent(contentGo.transform, false)
+                    local nhRt = nhGo:AddComponent(typeof(RectTransform))
+                    nhRt.anchorMin, nhRt.anchorMax, nhRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                    nhRt.anchoredPosition = Vector2(btnX + nhW + 6, curY)
+                    nhRt.sizeDelta = Vector2(80, 30)
+                    local nhBgGo = GameObject("Bg")
+                    nhBgGo.transform:SetParent(nhGo.transform, false)
+                    local nhBgRt = nhBgGo:AddComponent(typeof(RectTransform))
+                    nhBgRt.anchorMin, nhBgRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                    nhBgRt.sizeDelta = Vector2(0, 0)
+                    local nhBgImg = nhBgGo:AddComponent(typeof(Image))
+                    nhBgImg.color = Color(0.1, 0.1, 0.1, 1)
+                    local nhTxtGo = GameObject("Text")
+                    nhTxtGo.transform:SetParent(nhGo.transform, false)
+                    local nhTxtRt = nhTxtGo:AddComponent(typeof(RectTransform))
+                    nhTxtRt.anchorMin, nhTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                    nhTxtRt.offsetMin, nhTxtRt.offsetMax = Vector2(5, 0), Vector2(-5, 0)
+                    local nhTxt = nhTxtGo:AddComponent(typeof(Text))
+                    nhTxt.color, nhTxt.fontSize = Color.white, 15
+                    nhTxt.alignment = TextAnchor.MiddleCenter
+                    if defaultFont then nhTxt.font = defaultFont end
+                    local nhField = nhGo:AddComponent(typeof(CS.UnityEngine.UI.InputField))
+                    nhField.textComponent = nhTxt
+                    nhField.characterLimit = 2
+                    nhField.contentType = CS.UnityEngine.UI.InputField.ContentType.IntegerNumber
+                    nhField.text = tostring(_G.Mod_AutoNhiepHon_Pct or 35)
+                    nhField.onValueChanged:AddListener(function(val)
+                        local n = tonumber(val)
+                        if n and n >= 1 and n <= 99 then
+                            _G.Mod_AutoNhiepHon_Pct = math.floor(n)
+                            pcall(function()
+                                CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoNhiepHon_Pct", _G.Mod_AutoNhiepHon_Pct)
+                                CS.UnityEngine.PlayerPrefs.Save()
+                            end)
+                        end
+                    end)
+                    curY = curY - 40
                     curY = curY - 5
                     CreateSectionSeparator()
                 end
@@ -18818,7 +18957,7 @@ local function CreateModUI()
                     local isMultiUI = _G.Mod_IsMultiModeActive and _G.Mod_IsMultiModeActive()
                     local presetA = isMultiUI and "MODE1" or "PVP"
                     local presetB = isMultiUI and "MODE2" or "PVE"
-                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", 3)
+                    CreateSectionHeader(isMultiUI and "CHẾ ĐỘ MULTI (MODE1 | MODE2)" or "TRIỆU HỒI SƯ (SUM)", COL.multi)
                     curY = curY - 5
                     local halfW = math.floor((btnW - 8) / 2)
 
@@ -18828,7 +18967,7 @@ local function CreateModUI()
                     local savePvpRt = savePvpBtnGo:AddComponent(typeof(RectTransform))
                     savePvpRt.anchorMin, savePvpRt.anchorMax, savePvpRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     savePvpRt.anchoredPosition = Vector2(btnX, curY)
-                    savePvpRt.sizeDelta = Vector2(halfW, 35)
+                    savePvpRt.sizeDelta = Vector2(halfW, 30)
 
                     local savePvpImg = savePvpBtnGo:AddComponent(typeof(Image))
                     savePvpImg.color = Color(0.72, 0.28, 0.18, 1)
@@ -18859,7 +18998,7 @@ local function CreateModUI()
                     local savePveRt = savePveBtnGo:AddComponent(typeof(RectTransform))
                     savePveRt.anchorMin, savePveRt.anchorMax, savePveRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     savePveRt.anchoredPosition = Vector2(btnX + halfW + 8, curY)
-                    savePveRt.sizeDelta = Vector2(halfW, 35)
+                    savePveRt.sizeDelta = Vector2(halfW, 30)
 
                     local savePveImg = savePveBtnGo:AddComponent(typeof(Image))
                     savePveImg.color = Color(0.18, 0.48, 0.72, 1)
@@ -18884,7 +19023,7 @@ local function CreateModUI()
                         end
                     end)
 
-                    curY = curY - 45
+                    curY = curY - 40
                     curY = curY - 5
                     CreateSectionSeparator()
                 end
@@ -18894,7 +19033,7 @@ local function CreateModUI()
                 -- Mô tả: Ghi nhớ Tốc chạy, Tầm đánh, Phát hiện địch và bộ skill tự đánh hiện tại cho từng chức năng.
                 --        Label (0) = chưa lưu, (1) = đã lưu. Lưu theo UID nhân vật.
                 -- =========================================================================
-                CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN", 3)
+                CreateSectionHeader("BỘ CÀI ĐẶT DÙNG SẴN", COL.preset)
                 curY = curY - 5
                 _G.Mod_CombatPresetBtnTxt = {}
                 _G.Mod_CombatPresetBtnImg = _G.Mod_CombatPresetBtnImg or {}
@@ -18909,7 +19048,7 @@ local function CreateModUI()
                         local pRt = pGo:AddComponent(typeof(RectTransform))
                         pRt.anchorMin, pRt.anchorMax, pRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                         pRt.anchoredPosition = Vector2(btnX + (i - 1) * (presetW + gap), curY)
-                        pRt.sizeDelta = Vector2(presetW, 35)
+                        pRt.sizeDelta = Vector2(presetW, 30)
                         local pImg = pGo:AddComponent(typeof(Image))
                         local hasPreset = _G.Mod_GetCombatPreset and _G.Mod_GetCombatPreset(kind) ~= nil
                         pImg.color = hasPreset and (_G.Mod_CombatPresetColors[kind] or grayColor) or grayColor
