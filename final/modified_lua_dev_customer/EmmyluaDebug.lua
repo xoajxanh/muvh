@@ -3413,11 +3413,8 @@ local function CreateModUI()
         -- Quy đổi line THÔ (SceneData.line trong dữ liệu boss) sang số KÊNH hiển thị (1..cline) giống game: cline = line % mapTbl.cline
         -- (bằng 0 thì = mapTbl.cline). Mod_VipChannels (Kênh 1/2/3 ở tab MAP VIP) lưu theo KÊNH, không phải line thô.
         _G.Mod_VipChannelOf = function(lineNum, mapId)
+            -- Luôn quy về 3 kênh (nút Kênh 1/2/3), cùng cách game sắp xếp line: line % 3, 0 -> 3
             local cline = 3
-            pcall(function()
-                local t = _G.ClientTable and _G.ClientTable.cfg_Map_mapManager and _G.ClientTable.cfg_Map_mapManager:TryGetValue(mapId)
-                if t and tonumber(t.cline) and tonumber(t.cline) > 0 then cline = tonumber(t.cline) end
-            end)
             local ln = tonumber(lineNum) or 1
             local ch = ln % cline
             if ch == 0 then ch = cline end
@@ -5648,6 +5645,38 @@ local function CreateModUI()
                             for tIdx, tTag in ipairs(GetAvailableTiers()) do
                                 CheckConfig(GetMapsConfigByTier(tTag), tIdx)
                             end
+                        end
+
+                        -- Chẩn đoán MAP VIP: line thô có trong dữ liệu, số boss sống theo kênh, số ứng viên theo kênh (mỗi 15s)
+                        if _G.ModAutoBossMapVip and (nowRealtime - (_G.Mod_VipDiagAt or -100)) >= 15 then
+                            _G.Mod_VipDiagAt = nowRealtime
+                            pcall(function()
+                                local rawSet, aliveCh, candCh = {}, { 0, 0, 0 }, { 0, 0, 0 }
+                                for mid, bosses in pairs(_G.Mod_MapBosses or {}) do
+                                    if _G.Mod_IsVipMapId and _G.Mod_IsVipMapId[mid] then
+                                        for _, bd in pairs(bosses) do
+                                            for _, ln in ipairs(bd.lineNums or {}) do
+                                                rawSet[ln] = true
+                                                if (bd.aliveCount[ln] or 0) > 0 then
+                                                    local c = _G.Mod_VipChannelOf(ln, mid)
+                                                    aliveCh[c] = aliveCh[c] + (bd.aliveCount[ln] or 0)
+                                                end
+                                            end
+                                        end
+                                    end
+                                end
+                                for _, cd in ipairs(candidates) do
+                                    local c = _G.Mod_VipChannelOf(cd.obj.line, cd.mapId)
+                                    candCh[c] = candCh[c] + 1
+                                end
+                                local raws = {}
+                                for ln in pairs(rawSet) do raws[#raws + 1] = ln end
+                                table.sort(raws)
+                                if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                                    _G.FloatingWordUtility.QuickMsg(string.format("[VIP] line thô: %s | sống K1:%d K2:%d K3:%d | ứng viên K1:%d K2:%d K3:%d",
+                                        table.concat(raws, ","), aliveCh[1], aliveCh[2], aliveCh[3], candCh[1], candCh[2], candCh[3]))
+                                end
+                            end)
                         end
 
                         if #candidates > 0 then
@@ -11317,7 +11346,17 @@ local function CreateModUI()
                         local chBtn = vipChannelBtns[ch]
                         chBtn.go:SetActive(true)
                         local chOn = _G.Mod_VipChannels[ch]
-                        chBtn.txt.text = "<color=" .. (chOn and "#00FF00" or "#777777") .. ">Kênh " .. ch .. "</color>"
+                        -- Đang đánh/đi tới kênh nào thì nhãn kênh đó đỏ "=>" giống boss mục tiêu bên dưới
+                        local curCh = nil
+                        local tg = _G.Mod_AutoFarmBoss_Target
+                        if _G.Mod_IsVipBossOn() and tg and tg.mapCfg and tg.line and _G.Mod_IsVipMapId and _G.Mod_IsVipMapId[tg.mapCfg.mapId] then
+                            curCh = _G.Mod_VipChannelOf(tg.line, tg.mapCfg.mapId)
+                        end
+                        if curCh == ch then
+                            chBtn.txt.text = "<color=#FF0000>=> Kênh " .. ch .. "</color>"
+                        else
+                            chBtn.txt.text = "<color=" .. (chOn and "#00FF00" or "#777777") .. ">Kênh " .. ch .. "</color>"
+                        end
                         chBtn.img.color = chOn and Color(0.15, 0.4, 0.15, 1) or Color(0.2, 0.2, 0.2, 0.8)
                         chBtn.btn.onClick:RemoveAllListeners()
                         local clickCh = ch
