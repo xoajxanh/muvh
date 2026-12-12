@@ -15265,7 +15265,7 @@ local function CreateModUI()
             txtRtPa1.sizeDelta = Vector2(0, 0)
             local txtPa1 = txtGoPa1:AddComponent(typeof(Text))
             txtPa1.raycastTarget = false
-            txtPa1.fontSize = 11
+            txtPa1.fontSize = 14
             txtPa1.alignment = TextAnchor.MiddleCenter
             txtPa1.text = "NHẶT NHANH"
             if defaultFont then txtPa1.font = defaultFont end
@@ -15293,7 +15293,7 @@ local function CreateModUI()
             txtRtPa2.sizeDelta = Vector2(0, 0)
             local txtPa2 = txtGoPa2:AddComponent(typeof(Text))
             txtPa2.raycastTarget = false
-            txtPa2.fontSize = 11
+            txtPa2.fontSize = 14
             txtPa2.alignment = TextAnchor.MiddleCenter
             txtPa2.text = "NHẶT GẦN"
             if defaultFont then txtPa2.font = defaultFont end
@@ -15953,7 +15953,7 @@ local function CreateModUI()
             local hcRt = abPopup.contentRt
             hcRt.anchoredPosition = Vector2(10, -6)
             hcRt.sizeDelta = Vector2(0, 178)
-            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(160, -66, abPopup, 74, panelGo))
+            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(174, -66, abPopup, 60, panelGo))
 
             local masterToggleGo = GameObject("AutoFarmBossToggle")
             masterToggleGo.transform:SetParent(panelGo.transform, false)
@@ -15961,7 +15961,7 @@ local function CreateModUI()
             local mtRt = masterToggleGo:AddComponent(typeof(RectTransform))
             mtRt.anchorMin, mtRt.anchorMax, mtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             mtRt.anchoredPosition = Vector2(10, -66)
-            mtRt.sizeDelta = Vector2(146, 30)
+            mtRt.sizeDelta = Vector2(160, 30)
 
             local mtBg = GameObject("Bg")
             mtBg.transform:SetParent(masterToggleGo.transform, false)
@@ -15977,7 +15977,7 @@ local function CreateModUI()
             mtTxtRt.sizeDelta = Vector2(0, 0)
             local mtTxt = mtTxtGo:AddComponent(typeof(Text))
             mtTxt.raycastTarget = false
-            mtTxt.fontSize = 15
+            mtTxt.fontSize = 13
             mtTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then mtTxt.font = defaultFont end
 
@@ -16499,6 +16499,12 @@ local function CreateModUI()
                     local curMap = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or me.mapId or 0
                     local newSeg = (curMap ~= 0) and string.format("%d#%d#%d", curMap, curX, curY) or string.format("%d#%d", curX, curY)
                     local old = string.gsub(_G.Mod_TrainCoord or "", "%s+", "")
+                    for seg in string.gmatch(old, "[^;]+") do
+                        if seg == newSeg then
+                            if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg("Vị trí này đã có trong danh sách: " .. newSeg) end
+                            return
+                        end
+                    end
                     local coordStr = (old ~= "") and (old .. ";" .. newSeg) or newSeg
                     ApplyTrainCoord(coordStr, "Đã thêm vị trí train: ")
                 end)
@@ -16851,8 +16857,8 @@ local function CreateModUI()
             local manualSmeltRt = manualSmeltBtnGo:AddComponent(typeof(RectTransform))
             manualSmeltRt.anchorMin, manualSmeltRt.anchorMax, manualSmeltRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             manualSmeltRt.anchoredPosition = Vector2(10, -102)
-            manualSmeltRt.sizeDelta = Vector2(146, 30)
-            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(160, -102, smeltPopup, 74, panelGo))
+            manualSmeltRt.sizeDelta = Vector2(160, 30)
+            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(174, -102, smeltPopup, 60, panelGo))
 
             local manualSmeltBgImg = manualSmeltBtnGo:AddComponent(typeof(Image))
             manualSmeltBgImg.color = Color(0.8, 0.2, 0.2, 1)
@@ -16866,7 +16872,7 @@ local function CreateModUI()
             manualSmeltTxt.raycastTarget = false
             manualSmeltTxt.text = "TÁCH NGAY (THỦ CÔNG)"
             manualSmeltTxt.color = Color.white
-            manualSmeltTxt.fontSize = 12
+            manualSmeltTxt.fontSize = 13
             manualSmeltTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then manualSmeltTxt.font = defaultFont end
 
@@ -17141,6 +17147,25 @@ local function CreateModUI()
 
             local maxBot = math.max(math.abs(bot1), math.abs(bot2), math.abs(curY))
             contentRt.sizeDelta = Vector2(0, maxBot + 34)
+
+            -- Vạch ngăn cách phần cấu hình (trên) và tab cấu hình boss (dưới)
+            do
+                local sepGo = GameObject("AutoBossSectionSeparator")
+                sepGo.transform:SetParent(panelGo.transform, false)
+                table.insert(_G.AutoBossUIList, sepGo)
+                local sepRt = sepGo:AddComponent(typeof(RectTransform))
+                sepRt.anchorMin, sepRt.anchorMax, sepRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                sepRt.anchoredPosition = Vector2(10, -190)
+                sepRt.sizeDelta = Vector2(700, 16)
+                local sepTxt = sepGo:AddComponent(typeof(Text))
+                sepTxt.raycastTarget = false
+                sepTxt.text = string.rep("- ", 100)
+                sepTxt.color = Color(0.6, 0.6, 0.6, 0.5)
+                sepTxt.fontSize = 11
+                sepTxt.alignment = TextAnchor.MiddleCenter
+                sepTxt.horizontalOverflow = CS.UnityEngine.HorizontalWrapMode.Overflow
+                if defaultFont then sepTxt.font = defaultFont end
+            end
 
             -- SUBTABS [ BOSS C7 ] / [ BOSS C8 ]
             local currentY = -175
