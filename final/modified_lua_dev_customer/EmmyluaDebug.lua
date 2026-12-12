@@ -10778,10 +10778,10 @@ local function CreateModUI()
             local function UpdateVipToggle()
                 if _G.Mod_IsVipBossOn() then
                     vipAutoBtn.img.color = Color(0.2, 0.6, 0.2, 1)
-                    vipAutoBtn.txt.text = "AUTO BOSS VIP: ON"
+                    vipAutoBtn.txt.text = "AUTO BOSS VIP"
                 else
                     vipAutoBtn.img.color = Color(0.5, 0.2, 0.2, 1)
-                    vipAutoBtn.txt.text = "AUTO BOSS VIP: OFF"
+                    vipAutoBtn.txt.text = "AUTO BOSS VIP"
                 end
             end
             _G.Mod_UpdateVipToggle = UpdateVipToggle
@@ -10892,11 +10892,36 @@ local function CreateModUI()
             currentY = currentY - 30
             local gridStartY = currentY
 
+            -- Danh sách cấu hình boss (view thường) trong ScrollView 100% width; thống kê + RESET neo đáy panel
+            local bossScrollGo = GameObject("AutoBossListScroll")
+            bossScrollGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.AutoBossUIList, bossScrollGo)
+            local bossScrollRt = bossScrollGo:AddComponent(typeof(RectTransform))
+            bossScrollRt.anchorMin, bossScrollRt.anchorMax, bossScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            bossScrollRt.anchoredPosition = Vector2(10, -224)
+            bossScrollRt.sizeDelta = Vector2(700, 316)
+            local bossScrollImg = bossScrollGo:AddComponent(typeof(Image))
+            bossScrollImg.color = Color(0, 0, 0, 0.01)
+            bossScrollGo:AddComponent(typeof(CS.UnityEngine.UI.Mask)).showMaskGraphic = false
+            local bossContentGo = GameObject("AutoBossListContent")
+            bossContentGo.transform:SetParent(bossScrollGo.transform, false)
+            local bossContentRt = bossContentGo:AddComponent(typeof(RectTransform))
+            bossContentRt.anchorMin, bossContentRt.anchorMax, bossContentRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
+            bossContentRt.anchoredPosition = Vector2(0, 0)
+            bossContentRt.sizeDelta = Vector2(0, 400)
+            local bossScrollRect = bossScrollGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
+            bossScrollRect.content = bossContentRt
+            bossScrollRect.horizontal = false
+            bossScrollRect.vertical = true
+            bossScrollRect.movementType = CS.UnityEngine.UI.ScrollRect.MovementType.Clamped
+            bossScrollRect.scrollSensitivity = 25
+            bossScrollRect.viewport = bossScrollRt
+
             local configPool = {}
 
             local function CreateConfigBtn(idx)
                 local btnGo = GameObject("AutoBossConfig_" .. idx)
-                btnGo.transform:SetParent(panelGo.transform, false)
+                btnGo.transform:SetParent(bossContentGo.transform, false)
                 table.insert(_G.AutoBossUIList, btnGo)
                 local rt = btnGo:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
@@ -10921,7 +10946,7 @@ local function CreateModUI()
                 -- Mô tả: Ô InputField nhập số lượng tối đa muốn farm của boss, lưu vào PlayerPrefs.
                 -- =========================================================================
                 local inGo = GameObject("AutoBossLimit_" .. idx)
-                inGo.transform:SetParent(panelGo.transform, false)
+                inGo.transform:SetParent(bossContentGo.transform, false)
                 table.insert(_G.AutoBossUIList, inGo)
                 local inRt = inGo:AddComponent(typeof(RectTransform))
                 inRt.anchorMin, inRt.anchorMax, inRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
@@ -11219,6 +11244,7 @@ local function CreateModUI()
                 for _, vd in ipairs(vipTierBtns) do vd.btn.go:SetActive(false) end
                 for ch = 1, 3 do vipChannelBtns[ch].go:SetActive(false) end
                 vipScrollGo:SetActive(false)
+                bossScrollGo:SetActive(false)
                 vipAutoBtn.go:SetActive(false)
                 vipPosMinusBtn.go:SetActive(false)
                 vipPosPlusBtn.go:SetActive(false)
@@ -11417,7 +11443,7 @@ local function CreateModUI()
                     vpy = vpy - 5
 
                     -- Thống kê + RESET THỐNG KÊ neo đáy panel (ngoài vùng cuộn)
-                    RenderFarmStats(currentTiers, -552)
+                    RenderFarmStats(currentTiers, -548)
 
                     vipContentRt.sizeDelta = Vector2(0, math.abs(vpy) + 20)
                     return
@@ -11425,8 +11451,9 @@ local function CreateModUI()
 
                 -- Render current tier bosses
                 local mapsConfig = GetMapsConfigByTier and GetMapsConfigByTier(_G.ModAutoBossConfigTab) or {}
-                local py = gridStartY
+                local py = 0
                 local poolIdx = 1
+                bossScrollGo:SetActive(_G.ModMainTab == "AUTO_BOSS")
 
                 if mapsConfig and #mapsConfig > 0 then
                     for _, mapCfg in ipairs(mapsConfig) do
@@ -11438,8 +11465,8 @@ local function CreateModUI()
                         end
                         btnData.go:SetActive(_G.ModMainTab == "AUTO_BOSS")
                         if btnData.inGo then btnData.inGo:SetActive(false) end
-                        btnData.rt.anchoredPosition = Vector2(startX, py)
-                        btnData.rt.sizeDelta = Vector2(430, 24)
+                        btnData.rt.anchoredPosition = Vector2(0, py)
+                        btnData.rt.sizeDelta = Vector2(690, 24)
 
                         local mapTotalKilled = 0
                         if _G.Mod_FarmStats and _G.Mod_FarmStats.bosses and mapCfg.bosses then
@@ -11471,7 +11498,7 @@ local function CreateModUI()
                             for c = 1, 3 do
                                 local cfg = colBosses[c][r]
                                 if cfg and not cfg.isExitBtn then
-                                    local px = startX + (c - 1) * 145
+                                    local px = 2 + (c - 1) * 232
                                     local bData = configPool[poolIdx]
                                     if not bData then
                                         bData = CreateConfigBtn(poolIdx)
@@ -11480,9 +11507,9 @@ local function CreateModUI()
                                     bData.go:SetActive(_G.ModMainTab == "AUTO_BOSS")
                                     if bData.inGo then bData.inGo:SetActive(_G.ModMainTab == "AUTO_BOSS") end
                                     bData.rt.anchoredPosition = Vector2(px, py)
-                                    bData.rt.sizeDelta = Vector2(96, 38)
+                                    bData.rt.sizeDelta = Vector2(184, 38)
                                     if bData.inRt then
-                                        bData.inRt.anchoredPosition = Vector2(px + 100, py)
+                                        bData.inRt.anchoredPosition = Vector2(px + 188, py)
                                         bData.inRt.sizeDelta = Vector2(40, 38)
                                     end
                                     bData.txt.alignment = TextAnchor.MiddleCenter
@@ -11574,8 +11601,9 @@ local function CreateModUI()
                     end
                 end
 
+                bossContentRt.sizeDelta = Vector2(0, math.max(math.abs(py) + 10, 300))
                 -- Thanh thống kê + nút RESET THỐNG KÊ neo đáy panel (không trôi theo danh sách boss)
-                RenderFarmStats(currentTiers, -552)
+                RenderFarmStats(currentTiers, -548)
             end
 
             _G.ModRefreshAutoBossConfigUI = function()
