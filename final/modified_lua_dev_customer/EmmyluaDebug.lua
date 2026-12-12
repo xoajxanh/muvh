@@ -3270,6 +3270,7 @@ local function CreateModUI()
             if _G.Mod_AutoFarmBoss_Enabled then _G.Mod_AutoBoss_Stop() end
             _G.ModAutoBossMapVip = (vip == true)
             _G.Mod_VipAtFarm = false
+            if vip == true and _G.Mod_VipGoldReset then pcall(_G.Mod_VipGoldReset) end -- ghi mốc vàng lúc bắt đầu Auto Boss VIP
             _G.Mod_AutoFarmBoss_Enabled = true
             _G.Mod_AutoFarmBoss_State = 0
             _G.Mod_AutoFarmBoss_Target = nil
@@ -3351,6 +3352,45 @@ local function CreateModUI()
             end
             return false
         end
+
+        -- =========================================================================
+        -- [MOD FEATURE]: THỐNG KÊ VÀNG CỦA AUTO BOSS MAP VIP (cày vàng)
+        -- Mô tả: Lúc bấm AUTO BOSS VIP ghi mốc Vàng (1000020) và Vàng khóa (1000021) của nhân vật; cứ 10s lấy lại và trừ mốc
+        --        để ra lượng đã tăng. Hiển thị ở đáy trái view MAP VIP.
+        -- =========================================================================
+        _G.Mod_VipGold = { baseFree = nil, baseBind = nil, free = 0, bind = 0 }
+        _G.Mod_ReadGold = function()
+            local ci = _G.BagInfoData and _G.BagInfoData.CoinInfos
+            if not ci then return nil end
+            return tonumber(ci[1000020]) or 0, tonumber(ci[1000021]) or 0
+        end
+        _G.Mod_FormatSigned = function(n)
+            local sign = (n >= 0) and "+" or "-"
+            local str = tostring(math.floor(math.abs(n)))
+            str = (str:reverse():gsub("(%d%d%d)", "%1.")):reverse()
+            if string.sub(str, 1, 1) == "." then str = string.sub(str, 2) end
+            return sign .. str
+        end
+        _G.Mod_VipGoldRefresh = function()
+            local f, b = _G.Mod_ReadGold()
+            if not f then return end
+            local g = _G.Mod_VipGold
+            if g.baseFree == nil then g.baseFree, g.baseBind = f, b end
+            g.free = f - g.baseFree
+            g.bind = b - g.baseBind
+            if _G.Mod_VipGoldUpdateUI then pcall(_G.Mod_VipGoldUpdateUI) end
+        end
+        _G.Mod_VipGoldReset = function()
+            local g = _G.Mod_VipGold
+            g.baseFree, g.baseBind, g.free, g.bind = nil, nil, 0, 0
+            _G.Mod_VipGoldRefresh()
+            if _G.Mod_VipGoldUpdateUI then pcall(_G.Mod_VipGoldUpdateUI) end
+        end
+        _G.Mod_StartTrackedTimer("VipGoldStats", 10, -1, function()
+            pcall(function()
+                if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then _G.Mod_VipGoldRefresh() end
+            end)
+        end)
 
         -- Khóa bỏ qua boss: MAP VIP tách theo từng kênh (cùng boss kênh khác vẫn đánh được)
         _G.Mod_IgnoreKey = function(cfg, mapCfg, line)
@@ -10598,7 +10638,7 @@ local function CreateModUI()
             local vipScrollRt = vipScrollGo:AddComponent(typeof(RectTransform))
             vipScrollRt.anchorMin, vipScrollRt.anchorMax, vipScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             vipScrollRt.anchoredPosition = Vector2(10, -394)
-            vipScrollRt.sizeDelta = Vector2(700, 178)
+            vipScrollRt.sizeDelta = Vector2(700, 148)
             local vipScrollImg = vipScrollGo:AddComponent(typeof(Image))
             vipScrollImg.color = Color(0, 0, 0, 0.01)
             vipScrollGo:AddComponent(typeof(CS.UnityEngine.UI.Mask)).showMaskGraphic = false
@@ -10737,6 +10777,28 @@ local function CreateModUI()
                 end
                 _G.Mod_AutoBoss_RefreshToggles()
             end)
+
+            -- Thống kê vàng của Auto Boss VIP (neo đáy trái, giống thanh thống kê của map thường)
+            local vipGoldGo = GameObject("VipGoldStats")
+            vipGoldGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.AutoBossUIList, vipGoldGo)
+            local vipGoldRt = vipGoldGo:AddComponent(typeof(RectTransform))
+            vipGoldRt.anchorMin, vipGoldRt.anchorMax, vipGoldRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            vipGoldRt.anchoredPosition = Vector2(10, -550)
+            vipGoldRt.sizeDelta = Vector2(700, 22)
+            local vipGoldTxt = vipGoldGo:AddComponent(typeof(Text))
+            vipGoldTxt.raycastTarget = false
+            vipGoldTxt.fontSize = 14
+            vipGoldTxt.alignment = TextAnchor.MiddleLeft
+            vipGoldTxt.horizontalOverflow = CS.UnityEngine.HorizontalWrapMode.Overflow
+            if defaultFont then vipGoldTxt.font = defaultFont end
+            vipGoldGo:SetActive(false)
+            _G.Mod_VipGoldUpdateUI = function()
+                local g = _G.Mod_VipGold
+                vipGoldTxt.text = "<color=#FFFFFF>THỐNG KÊ:</color>  <color=#FFD700>Vàng " .. _G.Mod_FormatSigned(g.free)
+                    .. "</color>   <color=#66CCFF>Vàng khóa " .. _G.Mod_FormatSigned(g.bind) .. "</color>"
+            end
+            _G.Mod_VipGoldUpdateUI()
 
             local function ApplyVipSpots(coordStr, msg)
                 _G.Mod_VipFarm_ReturnCoord = coordStr
@@ -11189,6 +11251,7 @@ local function CreateModUI()
                 vipScrollGo:SetActive(false)
                 bossScrollGo:SetActive(false)
                 vipAutoBtn.go:SetActive(false)
+                vipGoldGo:SetActive(false)
                 vipPosMinusBtn.go:SetActive(false)
                 vipPosPlusBtn.go:SetActive(false)
                 vipFarmInputGo:SetActive(false)
@@ -11202,6 +11265,8 @@ local function CreateModUI()
                 if vipOn then
                     if not _G.ModAutoBossVipTier then _G.ModAutoBossVipTier = "vip1" end
                     vipAutoBtn.go:SetActive(true)
+                    vipGoldGo:SetActive(true)
+                    if _G.Mod_IsVipBossOn() and _G.Mod_VipGoldRefresh then _G.Mod_VipGoldRefresh() end
                     vipPosMinusBtn.go:SetActive(true)
                     vipPosPlusBtn.go:SetActive(true)
                     vipFarmInputGo:SetActive(true)
