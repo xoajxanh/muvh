@@ -3359,6 +3359,20 @@ local function CreateModUI()
             return k
         end
 
+        -- Quy đổi line THÔ (SceneData.line trong dữ liệu boss) sang số KÊNH hiển thị (1..cline) giống game: cline = line % mapTbl.cline
+        -- (bằng 0 thì = mapTbl.cline). Mod_VipChannels (Kênh 1/2/3 ở tab MAP VIP) lưu theo KÊNH, không phải line thô.
+        _G.Mod_VipChannelOf = function(lineNum, mapId)
+            local cline = 3
+            pcall(function()
+                local t = _G.ClientTable and _G.ClientTable.cfg_Map_mapManager and _G.ClientTable.cfg_Map_mapManager:TryGetValue(mapId)
+                if t and tonumber(t.cline) and tonumber(t.cline) > 0 then cline = tonumber(t.cline) end
+            end)
+            local ln = tonumber(lineNum) or 1
+            local ch = ln % cline
+            if ch == 0 then ch = cline end
+            return ch
+        end
+
         -- Bãi farm VIP đa điểm: "mapId#x#y;mapId#x#y" (hỗ trợ dạng cũ "mapId;x#y;x#y")
         _G.Mod_VipParseSpots = function(str)
             local lead, spots = nil, {}
@@ -5504,7 +5518,7 @@ local function CreateModUI()
                                                                 finalScore = finalScore + 5000
                                                             end
                                                             table.insert(candidates, {
-                                                                name = cfg.name .. (isVipCfg and (" [K" .. tostring(bestLine) .. "]") or ""),
+                                                                name = cfg.name .. (isVipCfg and (" [K" .. tostring(_G.Mod_VipChannelOf(bestLine, mapCfg.mapId)) .. "/L" .. tostring(bestLine) .. "]") or ""),
                                                                 id = cfg.id,
                                                                 score = finalScore,
                                                                 isAlive = isAlive,
@@ -5521,7 +5535,7 @@ local function CreateModUI()
                                                             -- Mô tả: Mỗi (boss, kênh) tự chấm điểm / tự bỏ qua riêng, hạ xong kênh này đánh tiếp kênh kia.
                                                             -- =========================================================================
                                                             for _, lineNum in ipairs(bossData.lineNums) do
-                                                                local chAllowed = (not _G.Mod_VipChannels) or _G.Mod_VipChannels[lineNum]
+                                                                local chAllowed = (not _G.Mod_VipChannels) or _G.Mod_VipChannels[_G.Mod_VipChannelOf(lineNum, mapCfg.mapId)]
                                                                 if chAllowed and currentSec > (_G.Mod_AutoFarmBoss_Ignore[_G.Mod_IgnoreKey(cfg, mapCfg, lineNum)] or 0) then
                                                                     local totalAlive = bossData.aliveCount[lineNum] or 0
                                                                     if totalAlive > 0 then
