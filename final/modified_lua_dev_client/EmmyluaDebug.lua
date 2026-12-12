@@ -2630,6 +2630,71 @@ local function CreateModUI()
             return positions
         end
 
+        -- =========================================================================
+        -- [MOD FEATURE]: BỎ QUA THEO VỊ TRÍ (BOSS CÓ 2 ĐIỂM SỐNG, 1 ĐIỂM BỊ KS / KHÔNG ĐỦ ĐIỀU KIỆN)
+        -- Mô tả: Boss không đủ điều kiện đánh (bị người khác đánh/KS) chỉ bị bỏ qua đúng vị trí đó 6 phút. Nếu cùng boss
+        --        còn điểm sống khác trên Minimap thì bay sang đánh điểm đó, không bỏ cả boss.
+        -- =========================================================================
+        _G.Mod_AutoFarmBoss_IgnorePos = _G.Mod_AutoFarmBoss_IgnorePos or {}
+        _G.Mod_IsPosIgnored = function(bossId, mapId, x, y)
+            local list = _G.Mod_AutoFarmBoss_IgnorePos[tostring(bossId) .. "_" .. tostring(mapId)]
+            if not list or not x or not y then return false end
+            local nowSec = _G.Time and _G.Time.GetServerSecondTime and _G.Time.GetServerSecondTime() or os.time()
+            local hit = false
+            for i = #list, 1, -1 do
+                local e = list[i]
+                if e.t <= nowSec then
+                    table.remove(list, i)
+                elseif math.abs(e.x - x) <= 6 and math.abs(e.y - y) <= 6 then
+                    hit = true
+                end
+            end
+            return hit
+        end
+        -- Gọi khi boss không đủ điều kiện đánh. Trả về true nếu đã chuyển sang điểm sống khác của cùng boss.
+        _G.Mod_AutoBoss_HandleKS = function(target, role)
+            if not (target and target.cfg and target.mapCfg) then return false end
+            local nowRt = CS.UnityEngine.Time.realtimeSinceStartup
+            local nowSec = _G.Time and _G.Time.GetServerSecondTime and _G.Time.GetServerSecondTime() or os.time()
+            local rx, ry
+            if role then
+                rx = role.serverCoord and role.serverCoord.x or (role.cellPos and role.cellPos.x) or (role.data and role.data.x)
+                ry = role.serverCoord and role.serverCoord.y or (role.cellPos and role.cellPos.y) or (role.data and role.data.y)
+            end
+            if not (rx and ry) then
+                local me = _G.RoleManager and _G.RoleManager.me
+                rx = me and (me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x))
+                ry = me and (me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y))
+            end
+            if not (rx and ry) then return false end
+            local key = tostring(target.cfg.id) .. "_" .. tostring(target.mapCfg.mapId)
+            _G.Mod_AutoFarmBoss_IgnorePos[key] = _G.Mod_AutoFarmBoss_IgnorePos[key] or {}
+            table.insert(_G.Mod_AutoFarmBoss_IgnorePos[key], { x = tonumber(rx), y = tonumber(ry), t = nowSec + 360 })
+            local alivePos = _G.GetAliveBossPosition and _G.GetAliveBossPosition(target.cfg.id, target.mapCfg.mapId)
+            if not alivePos then return false end
+            LogMsg(string.format("Boss %s bị KS tại (%d,%d) - còn điểm sống khác (%d,%d), chuyển sang đánh điểm đó!",
+                tostring(target.cfg.name or ""), tonumber(rx), tonumber(ry), alivePos.x, alivePos.y))
+            target.currentPos = { x = alivePos.x, y = alivePos.y }
+            target.currentPosX, target.currentPosY = alivePos.x, alivePos.y
+            target.cfg.posX, target.cfg.posY = alivePos.x, alivePos.y
+            target.triedSecondSpot = false
+            target.secondSpotPos = nil
+            target.stallHp, target.stallAt = nil, nil
+            pcall(function()
+                local me = _G.RoleManager and _G.RoleManager.me
+                if me then
+                    if me.SetAutoFight then me:SetAutoFight("None") end
+                    me.TargetAvatar = nil
+                end
+            end)
+            _G.Mod_AutoFarmBoss_TargetWait = 0
+            _G.Mod_AutoFarmBoss_BossWait = 0
+            _G.Mod_AutoFarmBoss_DidJiggle = false
+            _G.Mod_AutoFarmBoss_State = 3
+            _G.Mod_AutoFarmBoss_WaitTime = nowRt + 0.3
+            return true
+        end
+
         _G.GetAliveBossPosition = function(bossId, mapId)
             if not bossId then return nil, 0, 0 end
             local candidatePositions = {}
@@ -2646,7 +2711,7 @@ local function CreateModUI()
                                     local posObj = { x = px, y = py, id = v.id }
                                     table.insert(candidatePositions, posObj)
                                     local st = _G.Mod_BossStateMap[v.id]
-                                    if st == 1 then
+                                    if st == 1 and not _G.Mod_IsPosIgnored(bossId, mapId, px, py) then
                                         table.insert(alivePositions, posObj)
                                     end
                                 end
@@ -2689,7 +2754,10 @@ local function CreateModUI()
 
             local all = _G.GetAllBossPositions(bossId, mapId)
             if all and #all > 0 then
-                return all[1], 1, 1
+                for _, ap in ipairs(all) do
+                    if not _G.Mod_IsPosIgnored(bossId, mapId, ap.x, ap.y) then return ap, 1, 1 end
+                end
+                return nil, 0, #all
             end
 
             return nil, 0, 0
@@ -3406,7 +3474,29 @@ local function CreateModUI()
             pcall(function() _G.ModMainTab = CS.UnityEngine.PlayerPrefs.GetString("ModMainTab", "CO_BAN") end)
             if not _G.ModMainTab or _G.ModMainTab == "" then _G.ModMainTab = "CO_BAN" end
         end
-        _G.CoBanUIList = {}
+        -- TAB CƠ BẢN: mọi phần tử được gom vào 1 khung "CoBanRoot" phóng 1.08x và dịch trái, để nội dung tràn ra sát mép panel
+        -- (trước đây lọt thỏm giữa, chừa lề trái ~45 / phải ~50). Tọa độ gốc của từng phần tử giữ nguyên; phần tử thêm sau
+        -- (danh sách boss...) cũng tự được đưa vào khung khi chèn vào CoBanUIList.
+        do
+            local rootGo = GameObject("CoBanRoot")
+            rootGo.transform:SetParent(panelGo.transform, false)
+            local rootRt = rootGo:AddComponent(typeof(RectTransform))
+            rootRt.anchorMin, rootRt.anchorMax, rootRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            rootRt.sizeDelta = Vector2(720, 580)
+            rootRt.anchoredPosition = Vector2(-33, 0)
+            rootRt.localScale = CS.UnityEngine.Vector3(1.08, 1.08, 1)
+            _G.Mod_CoBanRoot = rootGo
+            _G.CoBanUIList = setmetatable({}, {
+                __newindex = function(t, k, v)
+                    rawset(t, k, v)
+                    pcall(function()
+                        if v and not v:Equals(nil) and v.transform.parent == panelGo.transform then
+                            v.transform:SetParent(rootGo.transform, false)
+                        end
+                    end)
+                end
+            })
+        end
         _G.NangCaoUIList = {}
         _G.AutoBossUIList = {}
         _G.AdminUIList = {}
@@ -3430,7 +3520,13 @@ local function CreateModUI()
             end
 
             for _, go in ipairs(_G.CoBanUIList) do
-                if go and not go:Equals(nil) then go:SetActive(isCharInGame and _G.ModMainTab == "CO_BAN") end
+                if go and not go:Equals(nil) then
+                    -- phần tử nào còn nằm ngoài khung CoBanRoot (SetParent sau lúc chèn) thì đưa vào
+                    if _G.Mod_CoBanRoot and go.transform.parent == panelGo.transform then
+                        go.transform:SetParent(_G.Mod_CoBanRoot.transform, false)
+                    end
+                    go:SetActive(isCharInGame and _G.ModMainTab == "CO_BAN")
+                end
             end
             for _, go in ipairs(_G.NangCaoUIList) do
                 if go and not go:Equals(nil) then go:SetActive(isCharInGame and _G.ModMainTab == "NANG_CAO") end
@@ -6995,17 +7091,20 @@ local function CreateModUI()
                             if _G.Mod_StopBossDeathRushAndJiggle then
                                 _G.Mod_StopBossDeathRushAndJiggle("Cổng Map Ẩn xuất hiện")
                             end
+                            -- Mốc thời gian lúc cổng Map Ẩn HIỆN RA (realtime)
+                            _G.Mod_MapAn_UI_SeenTime = nowRealtime
                         end
 
-                        if _G.Mod_AutoFarmBoss_State == 5 or _G.Mod_AutoFarmBoss_State == 6 then
+                        -- Chờ đúng thời gian "CHỜ NHẶT ĐỒ" đã cấu hình (dùng chung với nhặt đồ boss chết / Map Ẩn) tính từ lúc thấy cổng,
+                        -- hết thời gian là vào Ẩn luôn, bất kể FSM đang ở State nào.
+                        local hiddenWaitT = math.max(1, tonumber(_G.Mod_AutoBoss_LootWait) or 5)
+                        local st0 = _G.Mod_AutoFarmBoss_State
+                        if nowRealtime < (_G.Mod_MapAn_UI_SeenTime or nowRealtime) + hiddenWaitT
+                            and (st0 == 5 or st0 == 6) then
                             -- Do nothing, let the state machine run below so it can finish picking up items
                         else
-                            if not _G.Mod_MapAn_UI_SeenTime then
-                                _G.Mod_MapAn_UI_SeenTime = currentSec
-                            end
-
-                            if currentSec < _G.Mod_MapAn_UI_SeenTime + 3 then
-                                return -- Chờ 3 giây trước khi click vào, TẠM DỪNG các state khác
+                            if nowRealtime < (_G.Mod_MapAn_UI_SeenTime or nowRealtime) + hiddenWaitT then
+                                return -- Đang chờ nhặt đồ trước khi vào Ẩn, TẠM DỪNG các state khác
                             end
 
                             _G.Mod_MapAn_UI_SeenTime = nil
@@ -8651,6 +8750,8 @@ local function CreateModUI()
                                         _G.RoleManager.me.TargetAvatar = bossRoleObj
                                     end
                                 else
+                                    -- Còn điểm sống khác của cùng boss: chỉ bỏ điểm này, sang điểm kia
+                                    if _G.Mod_AutoBoss_HandleKS(target, bossRoleObj) then return end
                                     local skipThresh = _G.Mod_AutoBoss_SkipHpPct or 90
                                     LogMsg(string.format("Boss bị Ks (HP < %d%%). Bỏ qua 6 phút", skipThresh))
                                     _G.Mod_AutoFarmBoss_Ignore[target.cfg.id .. "_" .. target.mapCfg.mapId] = currentSec + 360
@@ -8886,6 +8987,8 @@ local function CreateModUI()
                                 _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
                                 LogMsg("Đủ điều kiện, Bật Auto Fight")
                             else
+                                -- Còn điểm sống khác của cùng boss: chỉ bỏ điểm này, sang điểm kia
+                                if _G.Mod_AutoBoss_HandleKS(target, nil) then return end
                                 local skipThresh = _G.Mod_AutoBoss_SkipHpPct or 90
                                 LogMsg(string.format("Boss bị Ks (HP < %d%%). Bỏ qua 6 phút", skipThresh))
                                 _G.Mod_AutoFarmBoss_Ignore[target.cfg.id .. "_" .. target.mapCfg.mapId] = currentSec +
@@ -9189,6 +9292,8 @@ local function CreateModUI()
                                                     target.stallAt = nowRealtime
                                                 end
                                                 local stalled = (nowRealtime - (target.stallAt or nowRealtime)) > 12
+                                                -- Boss bị KS nhưng còn điểm sống khác của cùng boss: bỏ điểm này, sang điểm kia
+                                                if isKS and _G.Mod_AutoBoss_HandleKS(target, role) then return end
                                                 if isKS or stalled then
                                                     LogMsg(string.format("%s %s (HP %.1f%%, owner=%s). Bỏ qua 6 phút, chọn boss khác.",
                                                         isKS and "Boss đang bị người khác đánh:" or "Boss không giảm máu 12s:",
