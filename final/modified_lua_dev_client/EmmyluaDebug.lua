@@ -1034,6 +1034,14 @@ local function CreateModUI()
             local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
             return m == 250001 or m == 250002 or (string.match(tostring(m), "^270") ~= nil)
         end
+        -- Map Ẩn / phó bản / đang hiện cổng Map Ẩn: các vòng nền (xoay bãi, hút đồ tự động) KHÔNG được can thiệp
+        _G.Mod_IsSpecialMapNow = function()
+            local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+            if m == 240001 then return true end
+            if _G.TranScriptData and _G.TranScriptData.InTranscript then return true end
+            if _G.UIManager and _G.UIManager.IsVisible and _G.UIManager.IsVisible("Tip_MonsterTipUI") then return true end
+            return false
+        end
         _G.Mod_IsDisableVisualsActive = function()
             return (_G.Mod_DisableVisuals == true) or (_G.AutoPick_Enabled == true and _G.Mod_IsKundunMapNow())
         end
@@ -1459,6 +1467,8 @@ local function CreateModUI()
                     if not _G.AutoPick_Enabled then return end
                     if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
                     if _G.Mod_IsKundunMapNow and _G.Mod_IsKundunMapNow() then return end
+                    if _G.Mod_IsSpecialMapNow and _G.Mod_IsSpecialMapNow() then return end
+                    if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon then return end
                     local me = _G.RoleManager and _G.RoleManager.me
                     if not me or me.isDead then return end
                     if not _G.Mod_SweepGroundItems then return end
@@ -6511,6 +6521,7 @@ local function CreateModUI()
                         local st = _G.Mod_AutoFarmBoss_State or 0
                         if _G.Mod_AutoFarmBoss_Enabled and st >= 3 and not isHunt then return end
                         if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon then return end
+                        if _G.Mod_IsSpecialMapNow and _G.Mod_IsSpecialMapNow() then return end
                         local me = _G.RoleManager and _G.RoleManager.me
                         if not me or me.isDead then return end
                         -- Đang đánh (có mục tiêu quái/boss còn sống) -> tuyệt đối không xoay bãi
@@ -6557,7 +6568,9 @@ local function CreateModUI()
                         local now = CS.UnityEngine.Time.realtimeSinceStartup
                         if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
                         _G.Mod_LastTrainRotateTime = now
-                        if _G.Mod_SweepGroundItems then
+                        -- Khi TỰ ĐỘNG NHẶT đang chạy vòng hút/tách riêng (ngoài map Kundun) thì không hút/tách trùng ở đây
+                        local apLoopOn = _G.AutoPick_Enabled and not (_G.Mod_IsKundunMapNow and _G.Mod_IsKundunMapNow())
+                        if _G.Mod_SweepGroundItems and not apLoopOn then
                             pcall(_G.Mod_SweepGroundItems, { allowMove = false })
                         end
 
@@ -6570,7 +6583,7 @@ local function CreateModUI()
                                 mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
                             _G.Mod_TrainRotateTarget = { x = nxt.x, y = nxt.y, t = now }
-                            if _G.Mod_PerformBagRecycle and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
+                            if _G.Mod_PerformBagRecycle and not apLoopOn and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
                                 _G.Mod_LastRotateRecycleTime = now
                                 _G.Mod_StartTrackedTimer("TrainRecycleAfterTele", 1.5, 1, function()
                                     pcall(_G.Mod_PerformBagRecycle)
