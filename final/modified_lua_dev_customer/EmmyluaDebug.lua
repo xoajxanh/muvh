@@ -9279,13 +9279,13 @@ local function CreateModUI()
             return hGo
         end
 
-        _G.Mod_CreateSettingsBtn = function(xPos, yPos, popup, width, parentGo)
+        _G.Mod_CreateSettingsBtn = function(xPos, yPos, popup, width, parentGo, height)
             local bGo = GameObject("SettingsBtn")
             bGo.transform:SetParent((parentGo or panelGo).transform, false)
             local bRt = bGo:AddComponent(typeof(RectTransform))
             bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             bRt.anchoredPosition = Vector2(xPos, yPos)
-            bRt.sizeDelta = Vector2(width or 110, 30)
+            bRt.sizeDelta = Vector2(width or 110, height or 30)
             local bImg = bGo:AddComponent(typeof(Image))
             bImg.color = Color(0.18, 0.32, 0.5, 1)
             local bTxtGo = GameObject("Text")
@@ -10571,8 +10571,8 @@ local function CreateModUI()
                     local vbrt = vBtn.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
                     local col = (vi - 1) % 8
                     local row = math.floor((vi - 1) / 8)
-                    vbrt.anchoredPosition = Vector2(10 + col * 88, -282 - row * 28)
-                    vbrt.sizeDelta = Vector2(84, 24)
+                    vbrt.anchoredPosition = Vector2(10 + col * 88, -322 - row * 34)
+                    vbrt.sizeDelta = Vector2(84, 30)
                 end
                 vipTierBtns[vi] = { btn = vBtn, tag = vTag }
             end
@@ -10585,8 +10585,8 @@ local function CreateModUI()
                 chBtn.txt.alignment = TextAnchor.MiddleCenter
                 do
                     local chrt = chBtn.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
-                    chrt.anchoredPosition = Vector2(10 + (ch - 1) * 232, -338)
-                    chrt.sizeDelta = Vector2(228, 24)
+                    chrt.anchoredPosition = Vector2(10 + (ch - 1) * 117, -276)
+                    chrt.sizeDelta = Vector2(111, 30)
                 end
                 vipChannelBtns[ch] = chBtn
             end
@@ -10597,8 +10597,8 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, vipScrollGo)
             local vipScrollRt = vipScrollGo:AddComponent(typeof(RectTransform))
             vipScrollRt.anchorMin, vipScrollRt.anchorMax, vipScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            vipScrollRt.anchoredPosition = Vector2(10, -368)
-            vipScrollRt.sizeDelta = Vector2(700, 204)
+            vipScrollRt.anchoredPosition = Vector2(10, -394)
+            vipScrollRt.sizeDelta = Vector2(700, 178)
             local vipScrollImg = vipScrollGo:AddComponent(typeof(Image))
             vipScrollImg.color = Color(0, 0, 0, 0.01)
             vipScrollGo:AddComponent(typeof(CS.UnityEngine.UI.Mask)).showMaskGraphic = false
@@ -10637,8 +10637,8 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, vipFarmInputGo)
             local vipFarmInputRt = vipFarmInputGo:AddComponent(typeof(RectTransform))
             vipFarmInputRt.anchorMin, vipFarmInputRt.anchorMax, vipFarmInputRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            vipFarmInputRt.anchoredPosition = Vector2(10, -252)
-            vipFarmInputRt.sizeDelta = Vector2(700, 26)
+            vipFarmInputRt.anchoredPosition = Vector2(365, -276)
+            vipFarmInputRt.sizeDelta = Vector2(345, 30)
             local vipFarmInputImg = vipFarmInputGo:AddComponent(typeof(Image))
             vipFarmInputImg.color = Color(0.15, 0.15, 0.15, 0.95)
             local vipFarmInputTxtGo = GameObject("Text")
@@ -10713,11 +10713,11 @@ local function CreateModUI()
                 b.txt.text = label
                 b.img.color = color
                 local brt = b.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
-                brt.anchoredPosition = Vector2(x, -222)
-                brt.sizeDelta = Vector2(w, 26)
+                brt.anchoredPosition = Vector2(x, -234)
+                brt.sizeDelta = Vector2(w, 32)
                 return b
             end
-            local vipAutoBtn = MakeVipHeaderBtn("AUTO BOSS VIP", "VIP_AUTO", 10, 220, Color(0.5, 0.2, 0.2, 1))
+            local vipAutoBtn = MakeVipHeaderBtn("AUTO BOSS VIP", "VIP_AUTO", 10, 345, Color(0.5, 0.2, 0.2, 1))
             local function UpdateVipToggle()
                 if _G.Mod_IsVipBossOn() then
                     vipAutoBtn.img.color = Color(0.2, 0.6, 0.2, 1)
@@ -10747,13 +10747,13 @@ local function CreateModUI()
                     if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg(msg .. (coordStr ~= "" and coordStr or "(trống)")) end
                 end)
             end
-            local vipPosMinusBtn = MakeVipHeaderBtn("- VỊ TRÍ", "VIP_POS_MINUS", 235, 235, Color(0.6, 0.25, 0.25, 1))
+            local vipPosMinusBtn = MakeVipHeaderBtn("- VỊ TRÍ", "VIP_POS_MINUS", 365, 170, Color(0.6, 0.25, 0.25, 1))
             vipPosMinusBtn.btn.onClick:AddListener(function()
                 local spots = _G.Mod_VipParseSpots(_G.Mod_VipFarm_ReturnCoord or "")
                 if #spots > 0 then table.remove(spots) end
                 ApplyVipSpots(_G.Mod_VipSerializeSpots(spots), "Đã bớt vị trí farm VIP: ")
             end)
-            local vipPosPlusBtn = MakeVipHeaderBtn("+ VỊ TRÍ", "VIP_POS_PLUS", 475, 235, Color(0.2, 0.5, 0.7, 1))
+            local vipPosPlusBtn = MakeVipHeaderBtn("+ VỊ TRÍ", "VIP_POS_PLUS", 540, 170, Color(0.2, 0.5, 0.7, 1))
             vipPosPlusBtn.btn.onClick:AddListener(function()
                 pcall(function()
                     local me = _G.RoleManager and _G.RoleManager.me
@@ -11229,8 +11229,8 @@ local function CreateModUI()
                         if vbrt then
                             local col = (vi - 1) % 8
                             local row = math.floor((vi - 1) / 8)
-                            vbrt.anchoredPosition = Vector2(10 + col * 88, -282 - row * 28)
-                            vbrt.sizeDelta = Vector2(84, 24)
+                            vbrt.anchoredPosition = Vector2(10 + col * 88, -322 - row * 34)
+                            vbrt.sizeDelta = Vector2(84, 30)
                         end
                     end
 
@@ -11251,7 +11251,7 @@ local function CreateModUI()
                             UpdateTierTabs()
                         end)
                         local chrt = chBtn.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
-                        if chrt then chrt.anchoredPosition = Vector2(10 + (ch - 1) * 232, -338); chrt.sizeDelta = Vector2(228, 24) end
+                        if chrt then chrt.anchoredPosition = Vector2(10 + (ch - 1) * 117, -276); chrt.sizeDelta = Vector2(111, 30) end
                     end
 
                     vipScrollGo:SetActive(true)
@@ -11574,7 +11574,9 @@ local function CreateModUI()
                     while hTr.childCount > 0 do
                         hTr:GetChild(0):SetParent(notifPopup.contentGo.transform, false)
                     end
-                    _G.Mod_CreateSettingsBtn(ui.btnX, ui.btnY, notifPopup, 66)
+                    -- Cao 35 bằng nút THÔNG BÁO XUẤT HIỆN; đăng ký NangCaoUIList để chỉ hiện ở tab Nâng Cao
+                    local kSetBtn = _G.Mod_CreateSettingsBtn(ui.btnX, ui.btnY, notifPopup, 66, nil, 35)
+                    table.insert(_G.NangCaoUIList, kSetBtn)
                 end
             end
 
