@@ -9365,8 +9365,8 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, headerScrollGo)
             local hsRt = headerScrollGo:AddComponent(typeof(RectTransform))
             hsRt.anchorMin, hsRt.anchorMax, hsRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            hsRt.anchoredPosition = Vector2(startX, -64)
-            hsRt.sizeDelta = Vector2(690, 90)
+            hsRt.anchoredPosition = Vector2(10, -64)
+            hsRt.sizeDelta = Vector2(700, 90)
 
             local hsImg = headerScrollGo:AddComponent(typeof(Image))
             hsImg.color = Color(0, 0, 0, 0.01)
@@ -9700,7 +9700,7 @@ local function CreateModUI()
             local trainRt = trainTgtGo:AddComponent(typeof(RectTransform))
             trainRt.anchorMin, trainRt.anchorMax, trainRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             trainRt.anchoredPosition = Vector2(365, -17)
-            trainRt.sizeDelta = Vector2(150, 30)
+            trainRt.sizeDelta = Vector2(155, 30)
 
             local trainBg = GameObject("Bg")
             trainBg.transform:SetParent(trainTgtGo.transform, false)
@@ -9761,8 +9761,8 @@ local function CreateModUI()
             getPosBtnGo.transform:SetParent(headerContentGo.transform, false)
             local getPosRt = getPosBtnGo:AddComponent(typeof(RectTransform))
             getPosRt.anchorMin, getPosRt.anchorMax, getPosRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            getPosRt.anchoredPosition = Vector2(520, -17)
-            getPosRt.sizeDelta = Vector2(170, 30)
+            getPosRt.anchoredPosition = Vector2(525, -17)
+            getPosRt.sizeDelta = Vector2(175, 30)
 
             local getPosBg = GameObject("Bg")
             getPosBg.transform:SetParent(getPosBtnGo.transform, false)
@@ -12362,7 +12362,9 @@ local function CreateModUI()
         CreateKundunUI()
 
         -- Main Tab Buttons
-        local width = 220
+        -- 3 tab chính: lề trái = lề phải = 10 (3 x 226 + 2 x 11 = 700)
+        local width = 226
+        local tabGap = 11
 
         local tabCoBanGo = GameObject("TabCoBanBtn")
         _G.tabCoBanGo = tabCoBanGo
@@ -12388,7 +12390,7 @@ local function CreateModUI()
         tabNangCaoGo.transform:SetParent(panelGo.transform, false)
         local tabNangCaoRt = tabNangCaoGo:AddComponent(typeof(RectTransform))
         tabNangCaoRt.anchorMin, tabNangCaoRt.anchorMax, tabNangCaoRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-        tabNangCaoRt.anchoredPosition = Vector2(10 + width + 10, -10)
+        tabNangCaoRt.anchoredPosition = Vector2(10 + width + tabGap, -10)
         tabNangCaoRt.sizeDelta = Vector2(width, 40)
         local tabNangCaoImg = tabNangCaoGo:AddComponent(typeof(Image))
 
@@ -12409,7 +12411,7 @@ local function CreateModUI()
         local tabAutoBossRt = tabAutoBossGo:AddComponent(typeof(RectTransform))
         tabAutoBossRt.anchorMin, tabAutoBossRt.anchorMax, tabAutoBossRt.pivot = Vector2(0, 1), Vector2(0, 1),
             Vector2(0, 1)
-        tabAutoBossRt.anchoredPosition = Vector2(10 + (width + 10) * 2, -10)
+        tabAutoBossRt.anchoredPosition = Vector2(10 + (width + tabGap) * 2, -10)
         tabAutoBossRt.sizeDelta = Vector2(width, 40)
         local tabAutoBossImg = tabAutoBossGo:AddComponent(typeof(Image))
 
