@@ -8726,6 +8726,35 @@ local function CreateModUI()
 
                         local foundBoss = false
                         local bossIsDead = false
+                        -- Nhiều con cùng loại (vd Hoang Dã 1/2/3 cùng id): ưu tiên con đang là mục tiêu hiện tại
+                        -- (người chơi tự bấm chuyển sang), nếu không có thì con gần nhất. Không ép quay về con đầu danh sách.
+                        local preferRole = nil
+                        pcall(function()
+                            local me0 = _G.RoleManager and _G.RoleManager.me
+                            local roles0 = _G.RoleManager and _G.RoleManager.GetRolesByType and _G.RoleManager.GetRolesByType(2)
+                            if not (me0 and roles0) then return end
+                            local mx0 = me0.serverCoord and me0.serverCoord.x or (me0.cellPos and me0.cellPos.x) or 0
+                            local my0 = me0.serverCoord and me0.serverCoord.y or (me0.cellPos and me0.cellPos.y) or 0
+                            local bestD0 = 1e9
+                            for _, r0 in pairs(roles0) do
+                                local d0 = r0.data
+                                local id0 = d0 and (d0.configId or d0.monsterId or d0.templateId) or "none"
+                                local both0 = (tonumber(id0) ~= nil and tonumber(target.cfg.id) ~= nil)
+                                local m0
+                                if both0 then
+                                    m0 = (tonumber(id0) == tonumber(target.cfg.id))
+                                else
+                                    m0 = (d0 and d0.name and target.cfg.name and string.find(string.lower(d0.name), string.lower(target.cfg.name), 1, true)) and true or false
+                                end
+                                if m0 and not (r0.isDead or (r0.hp and r0.hp <= 0)) then
+                                    if me0.TargetAvatar == r0 then preferRole = r0; return end
+                                    local rx0 = r0.serverCoord and r0.serverCoord.x or (r0.cellPos and r0.cellPos.x) or (d0 and d0.x) or 0
+                                    local ry0 = r0.serverCoord and r0.serverCoord.y or (r0.cellPos and r0.cellPos.y) or (d0 and d0.y) or 0
+                                    local dd0 = math.sqrt((mx0 - rx0) ^ 2 + (my0 - ry0) ^ 2)
+                                    if dd0 < bestD0 then bestD0 = dd0; preferRole = r0 end
+                                end
+                            end
+                        end)
                         if _G.RoleManager and _G.RoleManager.GetRolesByType then
                             local monsterRoles = _G.RoleManager.GetRolesByType(2)
                             if monsterRoles then
@@ -8737,7 +8766,7 @@ local function CreateModUI()
                                     local idMatch = (tonumber(mId) ~= nil and tonumber(target.cfg.id) ~= nil and tonumber(mId) == tonumber(target.cfg.id))
 
                                     local hasBothIds = (tonumber(mId) ~= nil and tonumber(target.cfg.id) ~= nil)
-                                    if (hasBothIds and idMatch) or (not hasBothIds and nameMatch) then
+                                    if ((hasBothIds and idMatch) or (not hasBothIds and nameMatch)) and (preferRole == nil or role == preferRole) then
                                         if not (role.isDead or (role.hp and role.hp <= 0)) then
                                             local me = _G.RoleManager and _G.RoleManager.me
                                             local px = me and (me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x))
