@@ -13637,7 +13637,12 @@ local function CreateModUI()
         local rtTxt = GameObject("Text"):AddComponent(typeof(Text))
         rtTxt.raycastTarget = false
         rtTxt.transform:SetParent(refreshToggleGo.transform, false)
-        rtTxt.text = "[ ] Lặp: 5s"
+        -- Text phải kéo giãn đủ khung nút (mặc định chỉ ~100px nên bị xuống dòng); không cho tràn dòng
+        local rtTxtRt = rtTxt.gameObject:GetComponent(typeof(RectTransform))
+        rtTxtRt.anchorMin, rtTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+        rtTxtRt.offsetMin, rtTxtRt.offsetMax = Vector2(0, 0), Vector2(0, 0)
+        rtTxt.horizontalOverflow = CS.UnityEngine.HorizontalWrapMode.Overflow
+        rtTxt.text = "[ ] Làm mới: 5s"
         rtTxt.alignment = TextAnchor.MiddleCenter
         rtTxt.color = Color(0.8, 1, 0.8, 1)
         rtTxt.fontSize = 18
@@ -13646,9 +13651,9 @@ local function CreateModUI()
         local function UpdateRefreshLabel()
             pcall(function()
                 if _G.IsAutoRefresh then
-                    rtTxt.text = "[X] Tự làm mới: " .. _G.AutoRefreshInterval .. "s"
+                    rtTxt.text = "[X] Làm mới: " .. _G.AutoRefreshInterval .. "s"
                 else
-                    rtTxt.text = "[ ] Tự làm mới: " .. _G.AutoRefreshInterval .. "s"
+                    rtTxt.text = "[ ] Làm mới: " .. _G.AutoRefreshInterval .. "s"
                 end
             end)
         end
