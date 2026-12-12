@@ -1446,30 +1446,22 @@ local function CreateModUI()
         end
         _G.Mod_StartAutoNhiepHonLoop()
 
-        -- TỰ ĐỘNG NHẶT ngoài map Kundun: dùng cơ chế hút đồ + tách đồ như farm đa điểm
-        -- (hết quái trong 8 ô -> hút đồ dưới đất, tối đa 1 lần/3s; sau đó tách đồ túi, tối đa 1 lần/10s)
+        -- TỰ ĐỘNG NHẶT ngoài map Kundun: cứ 1s hút đồ dưới đất 1 lần (không phụ thuộc còn quái hay không),
+        -- đủ 3 lần hút thì tách đồ túi 1 lần (túi đầy Game tự tách).
         _G.Mod_StartAutoPickSweepLoop = function()
-            _G.Mod_StartTrackedTimer("AutoPickSweepLoop", 0.3, -1, function()
+            _G.Mod_StartTrackedTimer("AutoPickSweepLoop", 1, -1, function()
                 pcall(function()
                     if not _G.AutoPick_Enabled then return end
                     if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
                     if _G.Mod_IsKundunMapNow and _G.Mod_IsKundunMapNow() then return end
                     local me = _G.RoleManager and _G.RoleManager.me
                     if not me or me.isDead then return end
-                    local tgt = me.TargetAvatar
-                    if tgt and not tgt.isDead then return end
-                    if _G.Mod_HasMonsterAroundMe and _G.Mod_HasMonsterAroundMe(8) then return end
-                    local now = CS.UnityEngine.Time.realtimeSinceStartup
-                    if now - (_G.Mod_LastAutoPickSweepTime or 0) < 3 then return end
-                    _G.Mod_LastAutoPickSweepTime = now
                     if not _G.Mod_SweepGroundItems then return end
-                    local res = _G.Mod_SweepGroundItems({ allowMove = false })
-                    if res and not res.isClean and _G.Mod_PerformBagRecycle
-                        and (now - (_G.Mod_LastAutoPickRecycleTime or -100)) >= 10 then
-                        _G.Mod_LastAutoPickRecycleTime = now
-                        _G.Mod_StartTrackedTimer("AutoPickRecycleAfterSweep", 1.5, 1, function()
-                            pcall(_G.Mod_PerformBagRecycle)
-                        end)
+                    _G.Mod_SweepGroundItems({ allowMove = false })
+                    _G.Mod_AutoPickSweepCount = (_G.Mod_AutoPickSweepCount or 0) + 1
+                    if _G.Mod_AutoPickSweepCount >= 3 then
+                        _G.Mod_AutoPickSweepCount = 0
+                        if _G.Mod_PerformBagRecycle then pcall(_G.Mod_PerformBagRecycle) end
                     end
                 end)
             end)
