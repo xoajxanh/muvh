@@ -159,7 +159,9 @@ _G.Mod_StartTrackedTimer = function(name, interval, count, callback)
 end
 
 -- [MOD FEATURE]: Phân tích tọa độ train, hỗ trợ nhiều điểm: "79#14;34#45" hoặc "mapId;79#14;34#45".
--- Trả về mapId (hoặc nil) và danh sách điểm {x, y}. Điểm đầu tiên là điểm chính.
+-- Mỗi điểm có thể kèm mapId riêng: "mapId#x#y" (vd "101058#79#14;101057#34#45"). Điểm không có mapId riêng dùng
+-- mapId đứng đầu chuỗi (nếu có), nếu không có nữa thì lấy map của tab Auto Boss đang chọn (xem Mod_ResolveTrainSpots).
+-- Trả về mapId đứng đầu (hoặc nil) và danh sách điểm {x, y, map?}. Điểm đầu tiên là điểm chính.
 _G.MOD_TRAIN_TOL = 5 -- Đứng cách điểm train <= 5 ô vẫn coi là đang ở bãi (không kéo về khi đang đuổi quái)
 _G.Mod_ParseTrainSpots = function(str)
     local mapId, spots = nil, {}
@@ -167,7 +169,10 @@ _G.Mod_ParseTrainSpots = function(str)
     for seg in string.gmatch(str, "[^;]+") do
         seg = (string.gsub(seg, "%s+", ""))
         local x, y = string.match(seg, "^(%d+)#(%d+)$")
-        if x then
+        local m3, x3, y3 = string.match(seg, "^(%d+)#(%d+)#(%d+)$")
+        if m3 then
+            spots[#spots + 1] = { x = tonumber(x3), y = tonumber(y3), map = tonumber(m3) }
+        elseif x then
             spots[#spots + 1] = { x = tonumber(x), y = tonumber(y) }
         elseif #spots == 0 and string.match(seg, "^%d+$") then
             mapId = tonumber(seg)
@@ -6369,26 +6374,43 @@ local function CreateModUI()
             -- Mô tả: Sử dụng ReqCallFlag để dịch chuyển tức thì (0ms) về đúng tọa độ bãi train hoang dã;
             --        kích hoạt AutoFight liên tục không trễ nhịp quái, không spam StopMove làm khựng đánh.
             -- =========================================================================
+            -- Map mặc định của bãi train = map hoang dã của tab Auto Boss đang chọn (khi điểm train không ghi mapId)
+            _G.Mod_GetDefaultTrainMap = function()
+                local primaryTier = _G.Mod_Config_Reincarnation_Primary or (CS.UnityEngine.PlayerPrefs and CS.UnityEngine.PlayerPrefs.GetInt("Mod_PrimaryTier", 8)) or 8
+                local primaryTag = "C" .. tostring(primaryTier)
+                local tab = _G.ModAutoBossConfigTab or primaryTag
+                local mapsConfig = GetMapsConfigByTier and GetMapsConfigByTier(tab)
+                if not mapsConfig or #mapsConfig == 0 then mapsConfig = GetMapsConfigByTier and GetMapsConfigByTier(primaryTag) end
+                return (mapsConfig and mapsConfig[1] and mapsConfig[1].mapId)
+            end
+            -- Danh sách điểm train đã gán đủ mapId: mapId riêng của điểm > mapId đứng đầu chuỗi > map của tab đang chọn
+            _G.Mod_ResolveTrainSpots = function(coordStr)
+                local tMap, spots = _G.Mod_ParseTrainSpots(coordStr)
+                local defMap = nil
+                for _, sp in ipairs(spots) do
+                    if not sp.map then
+                        sp.map = tonumber(tMap)
+                        if not sp.map then
+                            if defMap == nil then defMap = _G.Mod_GetDefaultTrainMap() or false end
+                            sp.map = defMap or nil
+                        end
+                    end
+                end
+                return spots
+            end
+
             local function Mod_PerformAutoTrainAndSmelt()
                 local isStillReturning, isChangingMap = false, false
                 pcall(function()
                     Mod_PerformSmeltItems()
 
                     local coordStr = _G.Mod_TrainCoord or ""
-                    local tMap, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
+                    local trainSpots = _G.Mod_ResolveTrainSpots(coordStr)
                     local tx = trainSpots[1] and trainSpots[1].x
                     local ty = trainSpots[1] and trainSpots[1].y
 
                     if tx and ty then
-                        local wildMapId = tonumber(tMap)
-                        if not wildMapId then
-                            local primaryTier = _G.Mod_Config_Reincarnation_Primary or (CS.UnityEngine.PlayerPrefs and CS.UnityEngine.PlayerPrefs.GetInt("Mod_PrimaryTier", 8)) or 8
-                            local primaryTag = "C" .. tostring(primaryTier)
-                            local tab = _G.ModAutoBossConfigTab or primaryTag
-                            local mapsConfig = GetMapsConfigByTier and GetMapsConfigByTier(tab)
-                            if not mapsConfig or #mapsConfig == 0 then mapsConfig = GetMapsConfigByTier(primaryTag) end
-                            wildMapId = (mapsConfig and mapsConfig[1] and mapsConfig[1].mapId)
-                        end
+                        local wildMapId = trainSpots[1].map
                         local curMap = _G.SceneData and _G.SceneData.mapId or 0
 
                         local pMe = _G.RoleManager and _G.RoleManager.me
@@ -6401,15 +6423,17 @@ local function CreateModUI()
                             end
                         end
 
-                        -- Khoảng cách tới điểm train GẦN NHẤT (nhiều điểm: đứng ở điểm nào cũng tính là đã tới bãi train)
+                        -- Khoảng cách tới điểm train GẦN NHẤT trong map hiện tại (đứng ở điểm nào, map nào cũng tính là đã tới bãi)
                         local dist = 1e9
                         for _, sp in ipairs(trainSpots) do
-                            local d = math.sqrt((meX - sp.x) ^ 2 + (meY - sp.y) ^ 2)
-                            if d < dist then dist = d end
+                            if sp.map == curMap then
+                                local d = math.sqrt((meX - sp.x) ^ 2 + (meY - sp.y) ^ 2)
+                                if d < dist then dist = d end
+                            end
                         end
 
-                        -- Kiểm tra xem đã đến bãi train chưa (cùng map và cách <= 1.5 ô)
-                        if curMap == wildMapId and dist <= (_G.MOD_TRAIN_TOL or 3.5) then
+                        -- Kiểm tra xem đã đến bãi train chưa (đúng map của 1 điểm train và cách <= dung sai)
+                        if dist <= (_G.MOD_TRAIN_TOL or 3.5) then
                             -- Đã tới bãi train an toàn -> bật auto kỹ năng liên tục (dùng AutoFight chuẩn, không ngắt StopMove lặp lại)
                             if not _G.Mod_TrainArrivedAtPos then
                                 if pMe and pMe.StopMove then pMe:StopMove() end
@@ -6463,33 +6487,23 @@ local function CreateModUI()
             local function Mod_IsAtTrainSpot(tol)
                 if not _G.Mod_TrainCoord or _G.Mod_TrainCoord == "" then return false end
 
-                local coordStr = _G.Mod_TrainCoord
-                local tMap, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
+                local trainSpots = _G.Mod_ResolveTrainSpots(_G.Mod_TrainCoord)
                 if #trainSpots > 0 then
                     local curMap = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or (_G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.mapId) or 0
-                    local expectedMap = tonumber(tMap)
-                    if not expectedMap then
-                        local primaryTier = _G.Mod_Config_Reincarnation_Primary or (CS.UnityEngine.PlayerPrefs and CS.UnityEngine.PlayerPrefs.GetInt("Mod_PrimaryTier", 8)) or 8
-                        local primaryTag = "C" .. tostring(primaryTier)
-                        local tab = _G.ModAutoBossConfigTab or primaryTag
-                        local mapsConfig = GetMapsConfigByTier and GetMapsConfigByTier(tab)
-                        if not mapsConfig or #mapsConfig == 0 then mapsConfig = GetMapsConfigByTier(primaryTag) end
-                        expectedMap = (mapsConfig and mapsConfig[1] and mapsConfig[1].mapId)
-                    end
-                    if expectedMap and curMap == expectedMap then
-                        local pMe = _G.RoleManager and _G.RoleManager.me
-                        local meX = (pMe and pMe.serverCoord and pMe.serverCoord.x) or (pMe and pMe.cellPos and pMe.cellPos.x) or 0
-                        local meY = (pMe and pMe.serverCoord and pMe.serverCoord.y) or (pMe and pMe.cellPos and pMe.cellPos.y) or 0
-                        -- Trả về (true, chỉ số điểm train, khoảng cách) nếu đang đứng ở BẤT KỲ điểm train nào
-                        local bestIdx, bestDist = nil, 1e9
-                        for i, sp in ipairs(trainSpots) do
+                    local pMe = _G.RoleManager and _G.RoleManager.me
+                    local meX = (pMe and pMe.serverCoord and pMe.serverCoord.x) or (pMe and pMe.cellPos and pMe.cellPos.x) or 0
+                    local meY = (pMe and pMe.serverCoord and pMe.serverCoord.y) or (pMe and pMe.cellPos and pMe.cellPos.y) or 0
+                    -- Trả về (true, chỉ số điểm train, khoảng cách) nếu đang đứng ở BẤT KỲ điểm train nào (đúng map của điểm đó)
+                    local bestIdx, bestDist = nil, 1e9
+                    for i, sp in ipairs(trainSpots) do
+                        if sp.map == curMap then
                             local d = math.sqrt((meX - sp.x)^2 + (meY - sp.y)^2)
                             if d < bestDist then bestIdx, bestDist = i, d end
                         end
-                        if bestDist <= (tol or _G.MOD_TRAIN_TOL or 3.5) then
-                            if not tol then _G.Mod_TrainArrivedAtPos = true end
-                            return true, bestIdx, bestDist
-                        end
+                    end
+                    if bestIdx and bestDist <= (tol or _G.MOD_TRAIN_TOL or 3.5) then
+                        if not tol then _G.Mod_TrainArrivedAtPos = true end
+                        return true, bestIdx, bestDist
                     end
                 end
                 if not tol then _G.Mod_TrainArrivedAtPos = false end
@@ -6555,20 +6569,21 @@ local function CreateModUI()
                         local curTarget = me.TargetAvatar
                         if curTarget and not curTarget.isDead then _G.Mod_TrainEmptyScans = 0 return end
 
-                        local trainMapId, trainSpots = _G.Mod_ParseTrainSpots(coordStr)
+                        local trainSpots = _G.Mod_ResolveTrainSpots(coordStr)
                         if #trainSpots < 2 then return end
-                        -- Không cần đứng sát điểm: bãi hiện tại = điểm train gần nhất. Chỉ cần đang ở đúng map train.
+                        -- Không cần đứng sát điểm: bãi hiện tại = điểm train gần nhất TRONG MAP HIỆN TẠI
+                        -- (mỗi điểm có thể thuộc 1 map khác nhau). Đang ở map không có điểm train nào -> không xoay.
                         local sceneMap = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
-                        if trainMapId and sceneMap ~= trainMapId then return end
                         local mx = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
                         local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
                         local idx, bestD = nil, 1e9
                         for i, sp in ipairs(trainSpots) do
-                            local d = math.max(math.abs(mx - sp.x), math.abs(my - sp.y))
-                            if d < bestD then bestD = d; idx = i end
+                            if sp.map == sceneMap then
+                                local d = math.max(math.abs(mx - sp.x), math.abs(my - sp.y))
+                                if d < bestD then bestD = d; idx = i end
+                            end
                         end
                         if not idx then return end
-                        if not trainMapId and bestD > 60 then return end
 
                         -- Vừa gửi lệnh tele sang bãi kế: chờ nhân vật thật sự tới nơi (tối đa 6s) và đứng thêm 1.5s cho
                         -- quái bãi mới hiện ra rồi mới xét xoay tiếp. Không có chốt này, vị trí còn ở bãi cũ -> tele lặp
@@ -6579,7 +6594,7 @@ local function CreateModUI()
                             local dR = math.max(math.abs(mx - rt.x), math.abs(my - rt.y))
                             if nowR - rt.t > 6 then
                                 _G.Mod_TrainRotateTarget = nil
-                            elseif dR > 3 then
+                            elseif dR > 3 or (rt.map and sceneMap ~= rt.map) then
                                 _G.Mod_TrainEmptyScans = 0
                                 return
                             else
@@ -6607,9 +6622,9 @@ local function CreateModUI()
                         local curLine = _G.SceneData and (_G.SceneData.line or _G.SceneData.cline or _G.SceneData.lineIndex) or 1
                         if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag and curMap ~= 0 then
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
-                                mapId = curMap, line = curLine, x = nxt.x, y = nxt.y
+                                mapId = nxt.map or curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
-                            _G.Mod_TrainRotateTarget = { x = nxt.x, y = nxt.y, t = now }
+                            _G.Mod_TrainRotateTarget = { x = nxt.x, y = nxt.y, t = now, map = nxt.map }
                             if _G.Mod_PerformBagRecycle and not apLoopOn and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
                                 _G.Mod_LastRotateRecycleTime = now
                                 _G.Mod_StartTrackedTimer("TrainRecycleAfterTele", 1.5, 1, function()
