@@ -9197,6 +9197,137 @@ local function CreateModUI()
         _G.Mod_AutoFarmBoss_Config = _G.Mod_AutoFarmBoss_Config or {}
         _G.Mod_AutoFarmBoss_Limits = _G.Mod_AutoFarmBoss_Limits or {}
 
+        -- Popup giữa panel (copy thuần UI từ bản Client): overlay mờ (bấm ra ngoài để đóng) + khung có tiêu đề, nút X và ScrollView nội dung.
+        _G.Mod_Popups = _G.Mod_Popups or {}
+        _G.Mod_ClosePopups = function()
+            for _, pp in ipairs(_G.Mod_Popups) do
+                if pp.overlay and not pp.overlay:Equals(nil) then pp.overlay:SetActive(false) end
+            end
+        end
+        _G.Mod_CreateModPopup = function(name, title, w, h)
+            local ovGo = GameObject(name .. "_Overlay")
+            ovGo.transform:SetParent(panelGo.transform, false)
+            local ovRt = ovGo:AddComponent(typeof(RectTransform))
+            ovRt.anchorMin, ovRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            ovRt.offsetMin, ovRt.offsetMax = Vector2(0, 0), Vector2(0, 0)
+            local ovImg = ovGo:AddComponent(typeof(Image))
+            ovImg.color = Color(0, 0, 0, 0.6)
+            local ovBtn = ovGo:AddComponent(typeof(Button))
+            ovBtn.targetGraphic = ovImg
+
+            local frameGo = GameObject("Frame")
+            frameGo.transform:SetParent(ovGo.transform, false)
+            local frRt = frameGo:AddComponent(typeof(RectTransform))
+            frRt.anchorMin, frRt.anchorMax, frRt.pivot = Vector2(0.5, 0.5), Vector2(0.5, 0.5), Vector2(0.5, 0.5)
+            frRt.anchoredPosition = Vector2(0, 0)
+            frRt.sizeDelta = Vector2(w, h)
+            local frImg = frameGo:AddComponent(typeof(Image))
+            frImg.color = Color(0.08, 0.08, 0.1, 0.98)
+            frameGo:AddComponent(typeof(Button)) -- chặn click xuyên xuống overlay
+
+            local tGo = GameObject("Title")
+            tGo.transform:SetParent(frameGo.transform, false)
+            local tRt = tGo:AddComponent(typeof(RectTransform))
+            tRt.anchorMin, tRt.anchorMax, tRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            tRt.anchoredPosition = Vector2(40, -8)
+            tRt.sizeDelta = Vector2(w - 80, 28)
+            local tTxt = tGo:AddComponent(typeof(Text))
+            tTxt.raycastTarget = false
+            tTxt.text = title
+            tTxt.color = Color(1, 0.8, 0, 1)
+            tTxt.fontSize = 17
+            tTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then tTxt.font = defaultFont end
+
+            local xGo = GameObject("CloseBtn")
+            xGo.transform:SetParent(frameGo.transform, false)
+            local xRt = xGo:AddComponent(typeof(RectTransform))
+            xRt.anchorMin, xRt.anchorMax, xRt.pivot = Vector2(1, 1), Vector2(1, 1), Vector2(1, 1)
+            xRt.anchoredPosition = Vector2(-6, -6)
+            xRt.sizeDelta = Vector2(30, 30)
+            local xImg = xGo:AddComponent(typeof(Image))
+            xImg.color = Color(0.6, 0.15, 0.15, 1)
+            local xTxtGo = GameObject("Text")
+            xTxtGo.transform:SetParent(xGo.transform, false)
+            local xTxtRt = xTxtGo:AddComponent(typeof(RectTransform))
+            xTxtRt.anchorMin, xTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            xTxtRt.sizeDelta = Vector2(0, 0)
+            local xTxt = xTxtGo:AddComponent(typeof(Text))
+            xTxt.raycastTarget = false
+            xTxt.text = "X"
+            xTxt.color = Color.white
+            xTxt.fontSize = 16
+            xTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then xTxt.font = defaultFont end
+            local xBtn = xGo:AddComponent(typeof(Button))
+
+            local scGo = GameObject("Scroll")
+            scGo.transform:SetParent(frameGo.transform, false)
+            local scRt = scGo:AddComponent(typeof(RectTransform))
+            scRt.anchorMin, scRt.anchorMax, scRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            scRt.anchoredPosition = Vector2(10, -42)
+            scRt.sizeDelta = Vector2(w - 20, h - 52)
+            local scImg = scGo:AddComponent(typeof(Image))
+            scImg.color = Color(0, 0, 0, 0.01)
+            local scRect = scGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
+            scRect.horizontal = false
+            scRect.vertical = true
+            scRect.movementType = CS.UnityEngine.UI.ScrollRect.MovementType.Clamped
+            scRect.scrollSensitivity = 25
+            local vpGo = GameObject("Viewport")
+            vpGo.transform:SetParent(scGo.transform, false)
+            local vpRt = vpGo:AddComponent(typeof(RectTransform))
+            vpRt.anchorMin, vpRt.anchorMax, vpRt.pivot = Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
+            vpRt.sizeDelta = Vector2(0, 0)
+            vpGo:AddComponent(typeof(CS.UnityEngine.UI.RectMask2D))
+            local cGo = GameObject("Content")
+            cGo.transform:SetParent(vpGo.transform, false)
+            local cRt = cGo:AddComponent(typeof(RectTransform))
+            cRt.anchorMin, cRt.anchorMax, cRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
+            cRt.anchoredPosition = Vector2(0, 0)
+            scRect.viewport = vpRt
+            scRect.content = cRt
+
+            ovGo:SetActive(false)
+            local popup = { overlay = ovGo, contentGo = cGo, contentRt = cRt }
+            popup.Open = function()
+                _G.Mod_ClosePopups()
+                ovGo:SetActive(true)
+                ovGo.transform:SetAsLastSibling()
+            end
+            popup.Close = function() ovGo:SetActive(false) end
+            ovBtn.onClick:AddListener(popup.Close)
+            xBtn.onClick:AddListener(popup.Close)
+            table.insert(_G.Mod_Popups, popup)
+            return popup
+        end
+
+        _G.Mod_CreateSettingsBtn = function(xPos, yPos, popup, width, parentGo)
+            local bGo = GameObject("SettingsBtn")
+            bGo.transform:SetParent((parentGo or panelGo).transform, false)
+            local bRt = bGo:AddComponent(typeof(RectTransform))
+            bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            bRt.anchoredPosition = Vector2(xPos, yPos)
+            bRt.sizeDelta = Vector2(width or 110, 30)
+            local bImg = bGo:AddComponent(typeof(Image))
+            bImg.color = Color(0.18, 0.32, 0.5, 1)
+            local bTxtGo = GameObject("Text")
+            bTxtGo.transform:SetParent(bGo.transform, false)
+            local bTxtRt = bTxtGo:AddComponent(typeof(RectTransform))
+            bTxtRt.anchorMin, bTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            bTxtRt.sizeDelta = Vector2(0, 0)
+            local bTxt = bTxtGo:AddComponent(typeof(Text))
+            bTxt.raycastTarget = false
+            bTxt.text = "CÀI ĐẶT"
+            bTxt.color = Color.white
+            bTxt.fontSize = 13
+            bTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then bTxt.font = defaultFont end
+            local bBtn = bGo:AddComponent(typeof(Button))
+            bBtn.onClick:AddListener(function() popup.Open() end)
+            return bGo
+        end
+
         local function CreateAutoBossUI()
             local startX = 20
             local UpdateTierTabs
@@ -9218,7 +9349,7 @@ local function CreateModUI()
             local hsRt = headerScrollGo:AddComponent(typeof(RectTransform))
             hsRt.anchorMin, hsRt.anchorMax, hsRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             hsRt.anchoredPosition = Vector2(startX, -64)
-            hsRt.sizeDelta = Vector2(436, 122)
+            hsRt.sizeDelta = Vector2(690, 90)
 
             local hsImg = headerScrollGo:AddComponent(typeof(Image))
             hsImg.color = Color(0, 0, 0, 0.01)
@@ -9241,7 +9372,7 @@ local function CreateModUI()
             local hcRt = headerContentGo:AddComponent(typeof(RectTransform))
             hcRt.anchorMin, hcRt.anchorMax, hcRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
             hcRt.anchoredPosition = Vector2(0, 0)
-            hcRt.sizeDelta = Vector2(0, 126)
+            hcRt.sizeDelta = Vector2(0, 90)
 
             local hcImg = headerContentGo:AddComponent(typeof(Image))
             hcImg.color = Color(0, 0, 0, 0.01)
@@ -9249,13 +9380,20 @@ local function CreateModUI()
             hsRect.viewport = hsVpRt
             hsRect.content = hcRt
 
+            -- Popup CÀI ĐẶT AUTO BOSS (các toggle phụ + giá trị) - nút CÀI ĐẶT nằm cạnh nút AUTO BOSS
+            local abPopup = _G.Mod_CreateModPopup("AutoBossSettings", "-- CÀI ĐẶT AUTO BOSS --", 470, 246)
+            local abContent = abPopup.contentGo
+            abPopup.contentRt.anchoredPosition = Vector2(10, -6)
+            abPopup.contentRt.sizeDelta = Vector2(0, 178)
+            _G.Mod_CreateSettingsBtn(279, -17, abPopup, 66, headerContentGo)
+
             -- CỘT TRÁI - HÀNG 1: Master Toggle AUTO BOSS (y = -2, h = 26)
             local masterToggleGo = GameObject("AutoFarmBossToggle")
             masterToggleGo.transform:SetParent(headerContentGo.transform, false)
             local mtRt = masterToggleGo:AddComponent(typeof(RectTransform))
             mtRt.anchorMin, mtRt.anchorMax, mtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            mtRt.anchoredPosition = Vector2(0, -2)
-            mtRt.sizeDelta = Vector2(200, 26)
+            mtRt.anchoredPosition = Vector2(0, -17)
+            mtRt.sizeDelta = Vector2(275, 30)
 
             local mtBg = GameObject("Bg")
             mtBg.transform:SetParent(masterToggleGo.transform, false)
@@ -9271,7 +9409,7 @@ local function CreateModUI()
             mtTxtRt.sizeDelta = Vector2(0, 0)
             local mtTxt = mtTxtGo:AddComponent(typeof(Text))
             mtTxt.raycastTarget = false
-            mtTxt.fontSize = 14
+            mtTxt.fontSize = 13
             mtTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then mtTxt.font = defaultFont end
 
@@ -9280,11 +9418,11 @@ local function CreateModUI()
             local function UpdateMasterToggle()
                 if _G.Mod_IsNormalBossOn() then
                     mtBgImg.color = Color(0.2, 0.6, 0.2, 1)
-                    mtTxt.text = "AUTO BOSS: ON"
+                    mtTxt.text = "AUTO BOSS"
                     mtTxt.color = Color.white
                 else
                     mtBgImg.color = Color(0.5, 0.2, 0.2, 1)
-                    mtTxt.text = "AUTO BOSS: OFF"
+                    mtTxt.text = "AUTO BOSS"
                     mtTxt.color = Color(0.9, 0.9, 0.9, 1)
                 end
             end
@@ -9308,11 +9446,11 @@ local function CreateModUI()
 
             -- CỘT TRÁI - HÀNG 2: TỰ VÀO MAP ẨN Toggle (y = -32, h = 26)
             local hiddenToggleGo = GameObject("AutoHiddenMapToggle")
-            hiddenToggleGo.transform:SetParent(headerContentGo.transform, false)
+            hiddenToggleGo.transform:SetParent(abContent.transform, false)
             local htRt = hiddenToggleGo:AddComponent(typeof(RectTransform))
             htRt.anchorMin, htRt.anchorMax, htRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            htRt.anchoredPosition = Vector2(0, -32)
-            htRt.sizeDelta = Vector2(200, 26)
+            htRt.anchoredPosition = Vector2(0, -2)
+            htRt.sizeDelta = Vector2(196, 32)
 
             local htBg = GameObject("Bg")
             htBg.transform:SetParent(hiddenToggleGo.transform, false)
@@ -9337,11 +9475,11 @@ local function CreateModUI()
             local function UpdateHiddenToggle()
                 if _G.Mod_AutoFarmBoss_EnterHiddenMap then
                     htBgImg.color = Color(0.2, 0.4, 0.6, 1)
-                    htTxt.text = "TỰ VÀO MAP ẨN: BẬT"
+                    htTxt.text = "TỰ VÀO MAP ẨN"
                     htTxt.color = Color.white
                 else
                     htBgImg.color = Color(0.3, 0.3, 0.3, 1)
-                    htTxt.text = "TỰ VÀO MAP ẨN: TẮT"
+                    htTxt.text = "TỰ VÀO MAP ẨN"
                     htTxt.color = Color(0.8, 0.8, 0.8, 1)
                 end
             end
@@ -9366,11 +9504,11 @@ local function CreateModUI()
 
             -- CỘT TRÁI - HÀNG 3: VÀO ẨN KC Toggle (y = -62, h = 26)
             local diamondToggleGo = GameObject("AutoHiddenDiamondToggle")
-            diamondToggleGo.transform:SetParent(headerContentGo.transform, false)
+            diamondToggleGo.transform:SetParent(abContent.transform, false)
             local dtRt = diamondToggleGo:AddComponent(typeof(RectTransform))
             dtRt.anchorMin, dtRt.anchorMax, dtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            dtRt.anchoredPosition = Vector2(0, -62)
-            dtRt.sizeDelta = Vector2(200, 26)
+            dtRt.anchoredPosition = Vector2(0, -48)
+            dtRt.sizeDelta = Vector2(196, 32)
 
             local dtBg = GameObject("Bg")
             dtBg.transform:SetParent(diamondToggleGo.transform, false)
@@ -9395,11 +9533,11 @@ local function CreateModUI()
             local function UpdateDiamondToggle()
                 if _G.Mod_AutoFarmBoss_EnterHiddenMap_Diamond then
                     dtBgImg.color = Color(0.5, 0.2, 0.6, 1)
-                    dtTxt.text = "VÀO ẨN KC: BẬT"
+                    dtTxt.text = "VÀO ẨN KC"
                     dtTxt.color = Color.white
                 else
                     dtBgImg.color = Color(0.3, 0.3, 0.3, 1)
-                    dtTxt.text = "VÀO ẨN KC: TẮT"
+                    dtTxt.text = "VÀO ẨN KC"
                     dtTxt.color = Color(0.8, 0.8, 0.8, 1)
                 end
             end
@@ -9424,11 +9562,11 @@ local function CreateModUI()
 
             -- CỘT TRÁI - HÀNG 4: NÚT NHỚ SKILL MAP ẨN (y = -92, h = 26)
             local saveSkillBtnGo = GameObject("SaveMapAnSkillBtn")
-            saveSkillBtnGo.transform:SetParent(headerContentGo.transform, false)
+            saveSkillBtnGo.transform:SetParent(abContent.transform, false)
             local ssRt = saveSkillBtnGo:AddComponent(typeof(RectTransform))
             ssRt.anchorMin, ssRt.anchorMax, ssRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            ssRt.anchoredPosition = Vector2(0, -92)
-            ssRt.sizeDelta = Vector2(200, 26)
+            ssRt.anchoredPosition = Vector2(0, -94)
+            ssRt.sizeDelta = Vector2(196, 32)
 
             local ssBg = GameObject("Bg")
             ssBg.transform:SetParent(saveSkillBtnGo.transform, false)
@@ -9465,82 +9603,22 @@ local function CreateModUI()
             -- =========================================================================
             _G.Mod_ExpCardUiBuilt = false
             do
+                -- Toggle "THẺ EXP KHI VÀO ẨN" nằm trong popup CÀI ĐẶT AUTO BOSS; chỉ được tạo với UID được mở
                 local function BuildExpCardSettings()
                     if _G.Mod_ExpCardUiBuilt then return end
                     _G.Mod_ExpCardUiBuilt = true
-                    ssRt.sizeDelta = Vector2(130, 26)
 
                     if _G.Mod_MapAn_UseExpCard == nil then
                         pcall(function() _G.Mod_MapAn_UseExpCard = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_MapAn_UseExpCard", 0) == 1) end)
                         if _G.Mod_MapAn_UseExpCard == nil then _G.Mod_MapAn_UseExpCard = false end
                     end
 
-                    -- Popup
-                    local ovGo = GameObject("AutoBossSettings_Overlay")
-                    ovGo.transform:SetParent(panelGo.transform, false)
-                    local ovRt = ovGo:AddComponent(typeof(RectTransform))
-                    ovRt.anchorMin, ovRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
-                    ovRt.offsetMin, ovRt.offsetMax = Vector2(0, 0), Vector2(0, 0)
-                    local ovImg = ovGo:AddComponent(typeof(Image))
-                    ovImg.color = Color(0, 0, 0, 0.6)
-                    local ovBtn = ovGo:AddComponent(typeof(Button))
-                    ovBtn.targetGraphic = ovImg
-
-                    local frGo = GameObject("Frame")
-                    frGo.transform:SetParent(ovGo.transform, false)
-                    local frRt = frGo:AddComponent(typeof(RectTransform))
-                    frRt.anchorMin, frRt.anchorMax, frRt.pivot = Vector2(0.5, 0.5), Vector2(0.5, 0.5), Vector2(0.5, 0.5)
-                    frRt.anchoredPosition = Vector2(0, 0)
-                    frRt.sizeDelta = Vector2(330, 120)
-                    local frImg = frGo:AddComponent(typeof(Image))
-                    frImg.color = Color(0.08, 0.08, 0.1, 0.98)
-                    frGo:AddComponent(typeof(Button)) -- chặn click xuyên xuống overlay
-
-                    local tGo = GameObject("Title")
-                    tGo.transform:SetParent(frGo.transform, false)
-                    local tRt = tGo:AddComponent(typeof(RectTransform))
-                    tRt.anchorMin, tRt.anchorMax, tRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                    tRt.anchoredPosition = Vector2(40, -8)
-                    tRt.sizeDelta = Vector2(250, 28)
-                    local tTxt = tGo:AddComponent(typeof(Text))
-                    tTxt.raycastTarget = false
-                    tTxt.text = "-- CÀI ĐẶT AUTO BOSS --"
-                    tTxt.color = Color(1, 0.8, 0, 1)
-                    tTxt.fontSize = 17
-                    tTxt.alignment = TextAnchor.MiddleCenter
-                    if defaultFont then tTxt.font = defaultFont end
-
-                    local xGo = GameObject("CloseBtn")
-                    xGo.transform:SetParent(frGo.transform, false)
-                    local xRt = xGo:AddComponent(typeof(RectTransform))
-                    xRt.anchorMin, xRt.anchorMax, xRt.pivot = Vector2(1, 1), Vector2(1, 1), Vector2(1, 1)
-                    xRt.anchoredPosition = Vector2(-6, -6)
-                    xRt.sizeDelta = Vector2(30, 30)
-                    local xImg = xGo:AddComponent(typeof(Image))
-                    xImg.color = Color(0.6, 0.15, 0.15, 1)
-                    local xTxtGo = GameObject("Text")
-                    xTxtGo.transform:SetParent(xGo.transform, false)
-                    local xTxtRt = xTxtGo:AddComponent(typeof(RectTransform))
-                    xTxtRt.anchorMin, xTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
-                    xTxtRt.sizeDelta = Vector2(0, 0)
-                    local xTxt = xTxtGo:AddComponent(typeof(Text))
-                    xTxt.raycastTarget = false
-                    xTxt.text = "X"
-                    xTxt.color = Color.white
-                    xTxt.fontSize = 16
-                    xTxt.alignment = TextAnchor.MiddleCenter
-                    if defaultFont then xTxt.font = defaultFont end
-                    local xBtn = xGo:AddComponent(typeof(Button))
-                    ovBtn.onClick:AddListener(function() ovGo:SetActive(false) end)
-                    xBtn.onClick:AddListener(function() ovGo:SetActive(false) end)
-
-                    -- Toggle DÙNG THẺ EXP KHI VÀO ẨN
                     local tgGo = GameObject("MapAnUseExpCardToggle")
-                    tgGo.transform:SetParent(frGo.transform, false)
+                    tgGo.transform:SetParent(abContent.transform, false)
                     local tgRt = tgGo:AddComponent(typeof(RectTransform))
                     tgRt.anchorMin, tgRt.anchorMax, tgRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                    tgRt.anchoredPosition = Vector2(15, -56)
-                    tgRt.sizeDelta = Vector2(300, 36)
+                    tgRt.anchoredPosition = Vector2(0, -140)
+                    tgRt.sizeDelta = Vector2(196, 32)
                     local tgImg = tgGo:AddComponent(typeof(Image))
                     local tgTxtGo = GameObject("Text")
                     tgTxtGo.transform:SetParent(tgGo.transform, false)
@@ -9549,17 +9627,16 @@ local function CreateModUI()
                     tgTxtRt.sizeDelta = Vector2(0, 0)
                     local tgTxt = tgTxtGo:AddComponent(typeof(Text))
                     tgTxt.raycastTarget = false
-                    tgTxt.fontSize = 14
+                    tgTxt.fontSize = 12
                     tgTxt.alignment = TextAnchor.MiddleCenter
+                    tgTxt.text = "THẺ EXP KHI VÀO ẨN"
                     if defaultFont then tgTxt.font = defaultFont end
                     local function UpdateExpToggle()
                         if _G.Mod_MapAn_UseExpCard then
-                            tgImg.color = Color(0.2, 0.6, 0.2, 1)
-                            tgTxt.text = "DÙNG THẺ EXP KHI VÀO ẨN: BẬT"
+                            tgImg.color = Color(0.2, 0.4, 0.6, 1)
                             tgTxt.color = Color.white
                         else
                             tgImg.color = Color(0.3, 0.3, 0.3, 1)
-                            tgTxt.text = "DÙNG THẺ EXP KHI VÀO ẨN: TẮT"
                             tgTxt.color = Color(0.8, 0.8, 0.8, 1)
                         end
                     end
@@ -9573,37 +9650,6 @@ local function CreateModUI()
                         end)
                         UpdateExpToggle()
                     end)
-                    ovGo:SetActive(false)
-
-                    -- Nút CÀI ĐẶT cạnh NHỚ SKILL MAP ẨN
-                    local sbGo = GameObject("AutoBossSettingsBtn")
-                    sbGo.transform:SetParent(headerContentGo.transform, false)
-                    table.insert(_G.AutoBossUIList, sbGo)
-                    local sbRt = sbGo:AddComponent(typeof(RectTransform))
-                    sbRt.anchorMin, sbRt.anchorMax, sbRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                    sbRt.anchoredPosition = Vector2(134, -92)
-                    sbRt.sizeDelta = Vector2(66, 26)
-                    local sbImg = sbGo:AddComponent(typeof(Image))
-                    sbImg.color = Color(0.2, 0.35, 0.55, 1)
-                    local sbTxtGo = GameObject("Text")
-                    sbTxtGo.transform:SetParent(sbGo.transform, false)
-                    local sbTxtRt = sbTxtGo:AddComponent(typeof(RectTransform))
-                    sbTxtRt.anchorMin, sbTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
-                    sbTxtRt.sizeDelta = Vector2(0, 0)
-                    local sbTxt = sbTxtGo:AddComponent(typeof(Text))
-                    sbTxt.raycastTarget = false
-                    sbTxt.text = "CÀI ĐẶT"
-                    sbTxt.color = Color.white
-                    sbTxt.fontSize = 13
-                    sbTxt.alignment = TextAnchor.MiddleCenter
-                    if defaultFont then sbTxt.font = defaultFont end
-                    local sbBtn = sbGo:AddComponent(typeof(Button))
-                    sbBtn.onClick:AddListener(function()
-                        UpdateExpToggle()
-                        ovGo:SetActive(true)
-                        ovGo.transform:SetAsLastSibling()
-                    end)
-                    sbGo:SetActive(_G.ModMainTab == "AUTO_BOSS")
                 end
 
                 if _G.Mod_ExpCardUidOK and _G.Mod_ExpCardUidOK() then
@@ -9622,8 +9668,8 @@ local function CreateModUI()
             labelTrainGo.transform:SetParent(headerContentGo.transform, false)
             local lblRt = labelTrainGo:AddComponent(typeof(RectTransform))
             lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            lblRt.anchoredPosition = Vector2(210, -2)
-            lblRt.sizeDelta = Vector2(220, 15)
+            lblRt.anchoredPosition = Vector2(365, 0)
+            lblRt.sizeDelta = Vector2(325, 15)
             local lblTxt = labelTrainGo:AddComponent(typeof(Text))
             lblTxt.raycastTarget = false
             lblTxt.text = "TỌA ĐỘ TRAIN (x#y):"
@@ -9636,8 +9682,8 @@ local function CreateModUI()
             trainTgtGo.transform:SetParent(headerContentGo.transform, false)
             local trainRt = trainTgtGo:AddComponent(typeof(RectTransform))
             trainRt.anchorMin, trainRt.anchorMax, trainRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            trainRt.anchoredPosition = Vector2(210, -18)
-            trainRt.sizeDelta = Vector2(105, 25)
+            trainRt.anchoredPosition = Vector2(365, -17)
+            trainRt.sizeDelta = Vector2(150, 30)
 
             local trainBg = GameObject("Bg")
             trainBg.transform:SetParent(trainTgtGo.transform, false)
@@ -9670,6 +9716,7 @@ local function CreateModUI()
             trainTxt.fontSize = 13
             trainTxt.alignment = TextAnchor.MiddleLeft
             if defaultFont then trainTxt.font = defaultFont end
+            _G.Mod_StyleInputText(trainTxt)
 
             pcall(function()
                 local InputFieldType = InputField or (CS.UnityEngine.UI and CS.UnityEngine.UI.InputField)
@@ -9697,8 +9744,8 @@ local function CreateModUI()
             getPosBtnGo.transform:SetParent(headerContentGo.transform, false)
             local getPosRt = getPosBtnGo:AddComponent(typeof(RectTransform))
             getPosRt.anchorMin, getPosRt.anchorMax, getPosRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            getPosRt.anchoredPosition = Vector2(320, -18)
-            getPosRt.sizeDelta = Vector2(112, 25)
+            getPosRt.anchoredPosition = Vector2(520, -17)
+            getPosRt.sizeDelta = Vector2(170, 30)
 
             local getPosBg = GameObject("Bg")
             getPosBg.transform:SetParent(getPosBtnGo.transform, false)
@@ -9749,11 +9796,11 @@ local function CreateModUI()
 
             -- CỘT PHẢI - HÀNG 2: % HP BỎ QUA BOSS (KHI BỊ KS)
             local skipHpLabelGo = GameObject("SkipHpLabel")
-            skipHpLabelGo.transform:SetParent(headerContentGo.transform, false)
+            skipHpLabelGo.transform:SetParent(abContent.transform, false)
             local skipLblRt = skipHpLabelGo:AddComponent(typeof(RectTransform))
             skipLblRt.anchorMin, skipLblRt.anchorMax, skipLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            skipLblRt.anchoredPosition = Vector2(210, -47)
-            skipLblRt.sizeDelta = Vector2(220, 15)
+            skipLblRt.anchoredPosition = Vector2(210, -2)
+            skipLblRt.sizeDelta = Vector2(220, 16)
             local skipLblTxt = skipHpLabelGo:AddComponent(typeof(Text))
             skipLblTxt.raycastTarget = false
             skipLblTxt.text = "BỎ QUA BOSS KS (% MÁU):"
@@ -9763,11 +9810,11 @@ local function CreateModUI()
             if defaultFont then skipLblTxt.font = defaultFont end
 
             local skipHpValGo = GameObject("SkipHpVal")
-            skipHpValGo.transform:SetParent(headerContentGo.transform, false)
+            skipHpValGo.transform:SetParent(abContent.transform, false)
             local skipValRt = skipHpValGo:AddComponent(typeof(RectTransform))
             skipValRt.anchorMin, skipValRt.anchorMax, skipValRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            skipValRt.anchoredPosition = Vector2(210, -63)
-            skipValRt.sizeDelta = Vector2(115, 25)
+            skipValRt.anchoredPosition = Vector2(210, -20)
+            skipValRt.sizeDelta = Vector2(110, 32)
 
             local skipValBg = GameObject("Bg")
             skipValBg.transform:SetParent(skipHpValGo.transform, false)
@@ -9810,7 +9857,7 @@ local function CreateModUI()
 
             local function createHeaderSubBtn(name, posX, posY, w, h, btnText, btnColor)
                 local btnGo = GameObject(name)
-                btnGo.transform:SetParent(headerContentGo.transform, false)
+                btnGo.transform:SetParent(abContent.transform, false)
                 local bRt = btnGo:AddComponent(typeof(RectTransform))
                 bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 bRt.anchoredPosition = Vector2(posX, posY)
@@ -9834,8 +9881,8 @@ local function CreateModUI()
                 return btnGo:AddComponent(typeof(Button))
             end
 
-            local skipMinusBtn = createHeaderSubBtn("SkipHpMinusBtn", 330, -63, 48, 25, "-5%", Color(0.5, 0.2, 0.2, 1))
-            local skipPlusBtn = createHeaderSubBtn("SkipHpPlusBtn", 383, -63, 49, 25, "+5%", Color(0.2, 0.5, 0.2, 1))
+            local skipMinusBtn = createHeaderSubBtn("SkipHpMinusBtn", 325, -20, 48, 32, "-5%", Color(0.5, 0.2, 0.2, 1))
+            local skipPlusBtn = createHeaderSubBtn("SkipHpPlusBtn", 378, -20, 48, 32, "+5%", Color(0.2, 0.5, 0.2, 1))
 
             skipMinusBtn.onClick:AddListener(function()
                 _G.Mod_AutoBoss_SkipHpPct = math.max(0, (_G.Mod_AutoBoss_SkipHpPct or 90) - 5)
@@ -9865,15 +9912,15 @@ local function CreateModUI()
                 end
             end
 
-            local tpDistMinusBtn = createHeaderSubBtn("WildTpDistMinusBtn", 210, -93, 30, 25, "-", Color(0.5, 0.2, 0.2, 1))
-            local tpDistPlusBtn = createHeaderSubBtn("WildTpDistPlusBtn", 402, -93, 30, 25, "+", Color(0.2, 0.5, 0.2, 1))
+            local tpDistMinusBtn = createHeaderSubBtn("WildTpDistMinusBtn", 210, -70, 36, 32, "-", Color(0.5, 0.2, 0.2, 1))
+            local tpDistPlusBtn = createHeaderSubBtn("WildTpDistPlusBtn", 390, -70, 36, 32, "+", Color(0.2, 0.5, 0.2, 1))
 
             local tpDistValGo = GameObject("WildTpDistVal")
-            tpDistValGo.transform:SetParent(headerContentGo.transform, false)
+            tpDistValGo.transform:SetParent(abContent.transform, false)
             local tpValRt = tpDistValGo:AddComponent(typeof(RectTransform))
             tpValRt.anchorMin, tpValRt.anchorMax, tpValRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            tpValRt.anchoredPosition = Vector2(243, -93)
-            tpValRt.sizeDelta = Vector2(156, 25)
+            tpValRt.anchoredPosition = Vector2(250, -70)
+            tpValRt.sizeDelta = Vector2(136, 32)
 
             local tpValBg = GameObject("Bg")
             tpValBg.transform:SetParent(tpDistValGo.transform, false)
@@ -9923,55 +9970,35 @@ local function CreateModUI()
             -- =========================================================================
             local vLineGo = GameObject("AutoBossVerticalSeparator")
             vLineGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.AutoBossUIList, vLineGo)
-            local vLineRt = vLineGo:AddComponent(typeof(RectTransform))
-            vLineRt.anchorMin, vLineRt.anchorMax, vLineRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            vLineRt.anchoredPosition = Vector2(460, -52)
-            vLineRt.sizeDelta = Vector2(2, 504)
-            local vLineImg = vLineGo:AddComponent(typeof(Image))
-            vLineImg.color = Color(0.4, 0.4, 0.4, 1)
+            vLineGo:SetActive(false) -- cột phải (bảng tách đồ) đã chuyển vào popup CÀI ĐẶT TÁCH ĐỒ nên không còn vạch dọc ở tab
+            -- Vạch ngăn cách ----- giữa phần cấu hình (trên) và tab cấu hình boss (dưới)
+            local sepGo = GameObject("AutoBossSectionSeparator")
+            sepGo.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.AutoBossUIList, sepGo)
+            local sepRt = sepGo:AddComponent(typeof(RectTransform))
+            sepRt.anchorMin, sepRt.anchorMax, sepRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            sepRt.anchoredPosition = Vector2(10, -166)
+            sepRt.sizeDelta = Vector2(700, 16)
+            local sepTxt = sepGo:AddComponent(typeof(Text))
+            sepTxt.raycastTarget = false
+            sepTxt.text = string.rep("- ", 100)
+            sepTxt.color = Color(0.6, 0.6, 0.6, 0.5)
+            sepTxt.fontSize = 11
+            sepTxt.alignment = TextAnchor.MiddleCenter
+            sepTxt.horizontalOverflow = CS.UnityEngine.HorizontalWrapMode.Overflow
+            if defaultFont then sepTxt.font = defaultFont end
 
             -- =========================================================================
             -- [MOD FEATURE]: PANEL PHẢI AUTO BOSS DẠNG SCROLLVIEW & CẤU HÌNH DÒNG NGON
             -- Mô tả: Chuyển đổi toàn bộ bảng Tách Đồ & Giữ Dòng Ngon thành ScrollView mượt mà,
             --        bổ sung bảng cấu hình trực quan cho Đồ Đeo TV, Trang Sức TV và Đồ Bộ.
             -- =========================================================================
-            local scrollGo = GameObject("AutoBossRightScroll")
-            scrollGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.AutoBossUIList, scrollGo)
-            local scrollRt = scrollGo:AddComponent(typeof(RectTransform))
-            scrollRt.anchorMin, scrollRt.anchorMax, scrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            scrollRt.anchoredPosition = Vector2(468, -48)
-            scrollRt.sizeDelta = Vector2(245, 510)
-
-            local scrollImg = scrollGo:AddComponent(typeof(Image))
-            scrollImg.color = Color(0, 0, 0, 0.01)
-
-            local scrollRect = scrollGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
-            scrollRect.horizontal = false
-            scrollRect.vertical = true
-            scrollRect.movementType = CS.UnityEngine.UI.ScrollRect.MovementType.Clamped
-            scrollRect.scrollSensitivity = 30
-
-            local vpGo = GameObject("Viewport")
-            vpGo.transform:SetParent(scrollGo.transform, false)
-            local vpRt = vpGo:AddComponent(typeof(RectTransform))
-            vpRt.anchorMin, vpRt.anchorMax, vpRt.pivot = Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
-            vpRt.sizeDelta = Vector2(0, 0)
-            vpGo:AddComponent(typeof(CS.UnityEngine.UI.RectMask2D))
-
-            local contentGo = GameObject("Content")
-            contentGo.transform:SetParent(vpGo.transform, false)
-            local contentRt = contentGo:AddComponent(typeof(RectTransform))
-            contentRt.anchorMin, contentRt.anchorMax, contentRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
-            contentRt.anchoredPosition = Vector2(0, 0)
+            -- Bảng TÁCH ĐỒ + QUY ĐỊNH DÒNG NGON nằm trong popup CÀI ĐẶT TÁCH ĐỒ (2 khối trái/phải, vạch dọc giữa)
+            local smeltPopup = _G.Mod_CreateModPopup("SmeltSettings", "-- CÀI ĐẶT TÁCH ĐỒ --", 560, 548)
+            local contentGo = smeltPopup.contentGo
+            local contentRt = smeltPopup.contentRt
             contentRt.sizeDelta = Vector2(0, 1550)
-
-            local contentImg = contentGo:AddComponent(typeof(Image))
-            contentImg.color = Color(0, 0, 0, 0.01)
-
-            scrollRect.viewport = vpRt
-            scrollRect.content = contentRt
+            _G.Mod_CreateSettingsBtn(279, -53, smeltPopup, 66, headerContentGo)
 
             local smeltStartX = 6
             local btnW = 34
@@ -10176,12 +10203,12 @@ local function CreateModUI()
             -- Nút TÁCH NGAY thủ công
             curY = curY - 30
             local manualSmeltBtnGo = GameObject("SmeltManualBtn")
-            manualSmeltBtnGo.transform:SetParent(contentGo.transform, false)
+            manualSmeltBtnGo.transform:SetParent(headerContentGo.transform, false)
             local manualSmeltRt = manualSmeltBtnGo:AddComponent(typeof(RectTransform))
             manualSmeltRt.anchorMin, manualSmeltRt.anchorMax, manualSmeltRt.pivot = Vector2(0, 1), Vector2(0, 1),
                 Vector2(0, 1)
-            manualSmeltRt.anchoredPosition = Vector2(smeltStartX, curY)
-            manualSmeltRt.sizeDelta = Vector2(233, 26)
+            manualSmeltRt.anchoredPosition = Vector2(0, -53)
+            manualSmeltRt.sizeDelta = Vector2(275, 30)
 
             local manualSmeltBgImg = manualSmeltBtnGo:AddComponent(typeof(Image))
             manualSmeltBgImg.color = Color(0.8, 0.2, 0.2, 1)
@@ -10195,7 +10222,7 @@ local function CreateModUI()
             manualSmeltTxt.raycastTarget = false
             manualSmeltTxt.text = "TÁCH NGAY (THỦ CÔNG)"
             manualSmeltTxt.color = Color.white
-            manualSmeltTxt.fontSize = 12
+            manualSmeltTxt.fontSize = 13
             manualSmeltTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then manualSmeltTxt.font = defaultFont end
 
@@ -10486,7 +10513,39 @@ local function CreateModUI()
             CreateGoodOptToggle("Set_Earring", "gold10", "Vàng tăng +10%", col2X, curY, optW)
 
             curY = curY - 30
-            contentRt.sizeDelta = Vector2(0, math.abs(curY))
+            -- Chia 2 khối trong popup: khối trái = bảng tách đồ (Trác Việt + Đồ Bộ), khối phải = QUY ĐỊNH DÒNG NGON (từ vạch dash2 trở xuống)
+            do
+                local splitY = dash2Rt.anchoredPosition.y
+                local col2Dx = 280
+                local maxBot1, maxBot2 = 0, 0
+                pcall(function()
+                    for ci = 0, contentGo.transform.childCount - 1 do
+                        local ch = contentGo.transform:GetChild(ci)
+                        local crt = ch:GetComponent(typeof(RectTransform))
+                        if crt then
+                            local pos = crt.anchoredPosition
+                            if pos.y <= splitY then
+                                crt.anchoredPosition = Vector2(pos.x + col2Dx, pos.y - splitY - 4)
+                                maxBot2 = math.max(maxBot2, math.abs(pos.y - splitY - 4) + crt.sizeDelta.y)
+                            else
+                                maxBot1 = math.max(maxBot1, math.abs(pos.y) + crt.sizeDelta.y)
+                            end
+                        end
+                    end
+                end)
+                dash2Go:SetActive(false)
+                -- Vạch dọc giữa 2 khối
+                local vdGo = GameObject("SmeltPopupDivider")
+                vdGo.transform:SetParent(contentGo.transform, false)
+                local vdRt = vdGo:AddComponent(typeof(RectTransform))
+                vdRt.anchorMin, vdRt.anchorMax, vdRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                vdRt.anchoredPosition = Vector2(266, -4)
+                vdRt.sizeDelta = Vector2(2, math.max(maxBot1, maxBot2, 480))
+                local vdImg = vdGo:AddComponent(typeof(Image))
+                vdImg.color = Color(0.4, 0.4, 0.4, 1)
+                vdImg.raycastTarget = false
+                contentRt.sizeDelta = Vector2(0, math.max(maxBot1, maxBot2, 480) + 20)
+            end
 
             -- =========================================================================
             -- CỘT TRÁI (2/3 WIDTH): BOSS TIER TABS & BOSS BUTTONS GRID & FOOTER STATS
