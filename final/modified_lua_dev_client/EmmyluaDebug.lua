@@ -17577,7 +17577,12 @@ local function CreateModUI()
             end
             local viewBtnGo = GameObject("HoTroViewSwitchBtn")
             viewBtnGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.NangCaoUIList, viewBtnGo)
+            -- Tạm ẩn nút đổi bố cục (đang cố định bố cục 2). Đặt _G.Mod_ShowViewSwitchBtn = true để hiện lại.
+            if _G.Mod_ShowViewSwitchBtn then
+                table.insert(_G.NangCaoUIList, viewBtnGo)
+            else
+                viewBtnGo:SetActive(false)
+            end
             local vbRt = viewBtnGo:AddComponent(typeof(RectTransform))
             vbRt.anchorMin, vbRt.anchorMax, vbRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             vbRt.anchoredPosition = Vector2(560, -223)
@@ -17670,7 +17675,9 @@ local function CreateModUI()
                 local btnW = 260
                 local curY = -5
                 -- Bố cục: 1 = [PVP | Cơ bản, Sum | Phó bản, Multi, Preset]; 2 = [PVP, Sum | Cơ bản, Multi, Preset | Phó bản, Tháp]
-                local view2 = (_G.Mod_HoTroView == 2)
+                -- Nút cao 35 (nội dung thu nhỏ 0.864 => ~30px thực, bằng nút HIỆN MÁU KUNDUN); bước hàng 46
+                local BH, RP = 35, 46
+                local view2 = true -- cố định bố cục 2 (nút đổi bố cục đang ẩn); trả lại: (_G.Mod_HoTroView == 2)
                 local COL = view2
                     and { pmt = 3, pvp = 1, sum = 1, basic = 2, multi = 2, preset = 2, phoban = 3 }
                     or { pmt = 1, pvp = 1, sum = 2, basic = 2, multi = 3, preset = 3, phoban = 3 }
@@ -17731,7 +17738,7 @@ local function CreateModUI()
 
                     -- AUTO THÁP + nút CÀI ĐẶT (mở popup chứa các tùy chọn còn lại của Tháp)
                     local towerToggleW = btnW - 110 - 6
-                    CreateToggle("AUTO THÁP", "Mod_AutoChallengeTower_Enabled", btnX, curY, towerToggleW, nil, contentGo, 30)
+                    CreateToggle("AUTO THÁP", "Mod_AutoChallengeTower_Enabled", btnX, curY, towerToggleW, nil, contentGo, BH)
 
                     local loadBlueColor = Color(0.2, 0.6, 1, 1)
                     -- Popup + các nút bên trong chỉ tạo 1 lần (Rebuild nhiều lần không tạo lại)
@@ -17761,7 +17768,7 @@ local function CreateModUI()
                     local txtPhaNgu = _G.Mod_TowerPopupRefs.txtPhaNgu
                     local txtNhiepHon = nil -- Nhiếp Hồn đã chuyển sang HỖ TRỢ SUM (AUTO NHIẾP HỒN)
                     _G.Mod_CreateSettingsBtn(btnX + towerToggleW + 6, curY, _G.Mod_TowerPopup, 110, contentGo)
-                    curY = curY - 40
+                    curY = curY - RP
 
                     -- =========================================================================
                     -- [MOD FEATURE]: REAL-TIME CẬP NHẬT COOLDOWN & THỜI LƯỢNG BUFF TRÊN CÁC NÚT CHECK SKILL
@@ -17925,13 +17932,13 @@ local function CreateModUI()
                     end
                     table.sort(pvpBtns, function(a, b) return a[3] < b[3] end)
                     if #pvpBtns == 1 then
-                        CreateToggle(pvpBtns[1][1], pvpBtns[1][2], btnX, curY, btnW, nil, contentGo, 30)
-                        curY = curY - 40
+                        CreateToggle(pvpBtns[1][1], pvpBtns[1][2], btnX, curY, btnW, nil, contentGo, BH)
+                        curY = curY - RP
                     elseif #pvpBtns == 2 then
                         local halfW = math.floor((btnW - 6) / 2)
-                        CreateToggle(pvpBtns[1][1], pvpBtns[1][2], btnX, curY, halfW, nil, contentGo, 30)
-                        CreateToggle(pvpBtns[2][1], pvpBtns[2][2], btnX + halfW + 6, curY, halfW, nil, contentGo, 30)
-                        curY = curY - 40
+                        CreateToggle(pvpBtns[1][1], pvpBtns[1][2], btnX, curY, halfW, nil, contentGo, BH)
+                        CreateToggle(pvpBtns[2][1], pvpBtns[2][2], btnX + halfW + 6, curY, halfW, nil, contentGo, BH)
+                        curY = curY - RP
                     end
                 end
 
@@ -17940,7 +17947,7 @@ local function CreateModUI()
                     local autoBuffW = 100
                     local targetInputW = 150
                     local spacingGap = 10
-                    CreateToggle("AUTO BUFF", "Mod_AutoBuff_Enabled", btnX, curY, autoBuffW, nil, contentGo, 30)
+                    CreateToggle("AUTO BUFF", "Mod_AutoBuff_Enabled", btnX, curY, autoBuffW, nil, contentGo, BH)
 
                     -- Ô InputField nhập danh sách tên nhận buff (cách nhau dấu ;)
                     local buffTgtGo = GameObject("AutoBuffTargetsInput")
@@ -17948,7 +17955,7 @@ local function CreateModUI()
                     local buffRt = buffTgtGo:AddComponent(typeof(RectTransform))
                     buffRt.anchorMin, buffRt.anchorMax, buffRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     buffRt.anchoredPosition = Vector2(btnX + autoBuffW + spacingGap, curY)
-                    buffRt.sizeDelta = Vector2(targetInputW, 30)
+                    buffRt.sizeDelta = Vector2(targetInputW, BH)
 
                     local buffBg = GameObject("Bg")
                     buffBg.transform:SetParent(buffTgtGo.transform, false)
@@ -18001,7 +18008,7 @@ local function CreateModUI()
                         end)
                     end)
 
-                    curY = curY - 40
+                    curY = curY - RP
                 end
 
                 -- =========================================================================
@@ -18009,8 +18016,8 @@ local function CreateModUI()
                 -- Mô tả: Nút AUTO PK GUILD chỉ hiển thị khi có secret command /pkmodeguild trong hệ thống lệnh bí mật.
                 -- =========================================================================
                 if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/pkmodeguild") then
-                    CreateToggle("AUTO PK GUILD", "Mod_AutoGuildPK_Enabled", btnX, curY, btnW, nil, contentGo, 30)
-                    curY = curY - 40
+                    CreateToggle("AUTO PK GUILD", "Mod_AutoGuildPK_Enabled", btnX, curY, btnW, nil, contentGo, BH)
+                    curY = curY - RP
                 end
 
                 -- Nút Radio Hồi Sinh: HS FREE & HS KC (Chỉ 1 trong 2 được bật)
@@ -18042,7 +18049,7 @@ local function CreateModUI()
                     local freeRt = hsFreeGo:AddComponent(typeof(RectTransform))
                     freeRt.anchorMin, freeRt.anchorMax, freeRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     freeRt.anchoredPosition = Vector2(xPos, yPos)
-                    freeRt.sizeDelta = Vector2(w, 30)
+                    freeRt.sizeDelta = Vector2(w, BH)
 
                     local freeBg = GameObject("Bg")
                     freeBg.transform:SetParent(hsFreeGo.transform, false)
@@ -18071,7 +18078,7 @@ local function CreateModUI()
                     local kcRt = hsKcGo:AddComponent(typeof(RectTransform))
                     kcRt.anchorMin, kcRt.anchorMax, kcRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     kcRt.anchoredPosition = Vector2(xPos + w + spacing, yPos)
-                    kcRt.sizeDelta = Vector2(w, 30)
+                    kcRt.sizeDelta = Vector2(w, BH)
 
                     local kcBg = GameObject("Bg")
                     kcBg.transform:SetParent(hsKcGo.transform, false)
@@ -18152,7 +18159,7 @@ local function CreateModUI()
                 end
 
                 CreateResurrectRadioGroup(btnX, curY, 125)
-                curY = curY - 40
+                curY = curY - RP
 
                 -- Cài đặt DELAY QUÉT PK
                 local function CreatePKDelayControl(xPos, yPos)
@@ -18162,7 +18169,7 @@ local function CreateModUI()
                     local rt = go:AddComponent(typeof(RectTransform))
                     rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     rt.anchoredPosition = Vector2(xPos, yPos)
-                    rt.sizeDelta = Vector2(btnW, 30)
+                    rt.sizeDelta = Vector2(btnW, BH)
 
                     local bg = GameObject("Bg")
                     bg.transform:SetParent(go.transform, false)
@@ -18202,7 +18209,7 @@ local function CreateModUI()
                         local bRt = btnGo:AddComponent(typeof(RectTransform))
                         bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(1, 0.5), Vector2(1, 0.5), Vector2(1, 0.5)
                         bRt.anchoredPosition = Vector2(offsetX, 0)
-                        bRt.sizeDelta = Vector2(width, 30)
+                        bRt.sizeDelta = Vector2(width, BH)
                         local bImg = btnGo:AddComponent(typeof(Image))
                         bImg.color = btnColor
 
@@ -18245,7 +18252,7 @@ local function CreateModUI()
                 end
 
                 CreatePKDelayControl(btnX, curY)
-                curY = curY - 40
+                curY = curY - RP
 
                 -- Toggle KHÓA MỤC TIÊU
                 local tGoLock = GameObject("Mod_LockTarget_Enabled_Toggle")
@@ -18254,7 +18261,7 @@ local function CreateModUI()
                 local tRtLock = tGoLock:AddComponent(typeof(RectTransform))
                 tRtLock.anchorMin, tRtLock.anchorMax, tRtLock.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 tRtLock.anchoredPosition = Vector2(btnX, curY)
-                tRtLock.sizeDelta = Vector2(140, 30)
+                tRtLock.sizeDelta = Vector2(140, BH)
 
                 local bgLock = GameObject("Bg")
                 bgLock.transform:SetParent(tGoLock.transform, false)
@@ -18307,7 +18314,7 @@ local function CreateModUI()
                 local lockRt = lockTgtGo:AddComponent(typeof(RectTransform))
                 lockRt.anchorMin, lockRt.anchorMax, lockRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 lockRt.anchoredPosition = Vector2(btnX + 145, curY)
-                lockRt.sizeDelta = Vector2(115, 30)
+                lockRt.sizeDelta = Vector2(115, BH)
 
                 local lockBg = GameObject("Bg")
                 lockBg.transform:SetParent(lockTgtGo.transform, false)
@@ -18345,9 +18352,9 @@ local function CreateModUI()
                     end)
                 end)
 
-                curY = curY - 40
-                CreateToggle("TỰ QUAY LẠI X#Y", "Mod_AutoReturnPos_Enabled", btnX, curY, btnW, nil, contentGo, 30)
-                curY = curY - 40
+                curY = curY - RP
+                CreateToggle("TỰ QUAY LẠI X#Y", "Mod_AutoReturnPos_Enabled", btnX, curY, btnW, nil, contentGo, BH)
+                curY = curY - RP
 
                 -- Cài đặt DELAY QUAY LẠI
                 local function CreateReturnPosDelayControl(xPos, yPos)
@@ -18357,7 +18364,7 @@ local function CreateModUI()
                     local rt = go:AddComponent(typeof(RectTransform))
                     rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     rt.anchoredPosition = Vector2(xPos, yPos)
-                    rt.sizeDelta = Vector2(btnW, 30)
+                    rt.sizeDelta = Vector2(btnW, BH)
 
                     local bg = GameObject("Bg")
                     bg.transform:SetParent(go.transform, false)
@@ -18400,7 +18407,7 @@ local function CreateModUI()
                         local bRt = btnGo:AddComponent(typeof(RectTransform))
                         bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(1, 0.5), Vector2(1, 0.5), Vector2(1, 0.5)
                         bRt.anchoredPosition = Vector2(offsetX, 0)
-                        bRt.sizeDelta = Vector2(width, 30)
+                        bRt.sizeDelta = Vector2(width, BH)
                         local bImg = btnGo:AddComponent(typeof(Image))
                         bImg.color = btnColor
 
@@ -18445,7 +18452,7 @@ local function CreateModUI()
                 end
 
                 CreateReturnPosDelayControl(btnX, curY)
-                curY = curY - 40
+                curY = curY - RP
 
                 -- Nút LẤY VỊ TRÍ (Đưa lên trước ô nhập tọa độ, width = 140px, ở bên trái)
                 local getReturnPosBtnGo = GameObject("GetReturnPosBtn")
@@ -18454,7 +18461,7 @@ local function CreateModUI()
                 getReturnPosRt.anchorMin, getReturnPosRt.anchorMax, getReturnPosRt.pivot = Vector2(0, 1), Vector2(0, 1),
                     Vector2(0, 1)
                 getReturnPosRt.anchoredPosition = Vector2(btnX, curY)
-                getReturnPosRt.sizeDelta = Vector2(140, 30)
+                getReturnPosRt.sizeDelta = Vector2(140, BH)
 
                 local getReturnPosBg = GameObject("Bg")
                 getReturnPosBg.transform:SetParent(getReturnPosBtnGo.transform, false)
@@ -18483,7 +18490,7 @@ local function CreateModUI()
                 local retRt = retTgtGo:AddComponent(typeof(RectTransform))
                 retRt.anchorMin, retRt.anchorMax, retRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 retRt.anchoredPosition = Vector2(btnX + 145, curY)
-                retRt.sizeDelta = Vector2(115, 30)
+                retRt.sizeDelta = Vector2(115, BH)
 
                 local retBg = GameObject("Bg")
                 retBg.transform:SetParent(retTgtGo.transform, false)
@@ -18558,7 +18565,7 @@ local function CreateModUI()
                     end)
                 end)
 
-                curY = curY - 40
+                curY = curY - RP
                 curY = curY - 5
                 CreateSectionSeparator()
 
@@ -18568,15 +18575,15 @@ local function CreateModUI()
                 CreateSectionHeader("AUTO PHÓ BẢN", COL.phoban)
 
                 -- 1. NÚT AUTO HUYẾT LÂU
-                CreateToggle("AUTO HL", "Mod_AutoBloodCastle_Enabled", btnX, curY, 70, nil, contentGo, 30, 12)
+                CreateToggle("AUTO HL", "Mod_AutoBloodCastle_Enabled", btnX, curY, 82, nil, contentGo, BH, 12)
 
                 -- 2. HÀNG LẤY VỊ TRÍ & TỌA ĐỘ FARM HUYẾT LÂU
                 local getBcPosBtnGo = GameObject("GetBCPosBtn")
                 getBcPosBtnGo.transform:SetParent(contentGo.transform, false)
                 local getBcPosBtnRt = getBcPosBtnGo:AddComponent(typeof(RectTransform))
                 getBcPosBtnRt.anchorMin, getBcPosBtnRt.anchorMax, getBcPosBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                getBcPosBtnRt.anchoredPosition = Vector2(btnX + 74, curY)
-                getBcPosBtnRt.sizeDelta = Vector2(80, 30)
+                getBcPosBtnRt.anchoredPosition = Vector2(btnX + 89, curY)
+                getBcPosBtnRt.sizeDelta = Vector2(82, BH)
 
                 local getBcPosBg = GameObject("Bg")
                 getBcPosBg.transform:SetParent(getBcPosBtnGo.transform, false)
@@ -18604,8 +18611,8 @@ local function CreateModUI()
                 bcTgtGo.transform:SetParent(contentGo.transform, false)
                 local bcRt = bcTgtGo:AddComponent(typeof(RectTransform))
                 bcRt.anchorMin, bcRt.anchorMax, bcRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                bcRt.anchoredPosition = Vector2(btnX + 158, curY)
-                bcRt.sizeDelta = Vector2(102, 30)
+                bcRt.anchoredPosition = Vector2(btnX + 178, curY)
+                bcRt.sizeDelta = Vector2(82, BH)
 
                 local bcBg = GameObject("Bg")
                 bcBg.transform:SetParent(bcTgtGo.transform, false)
@@ -18683,18 +18690,18 @@ local function CreateModUI()
                     end)
                 end)
 
-                curY = curY - 38
+                curY = curY - (RP - 2)
 
                 -- 3. NÚT AUTO QUẢNG TRƯỜNG QUỶ
-                CreateToggle("AUTO QTQ", "Mod_AutoDemonPlaza_Enabled", btnX, curY, 70, nil, contentGo, 30, 12)
+                CreateToggle("AUTO QTQ", "Mod_AutoDemonPlaza_Enabled", btnX, curY, 82, nil, contentGo, BH, 12)
 
                 -- 4. HÀNG LẤY VỊ TRÍ & TỌA ĐỘ FARM QUẢNG TRƯỜNG QUỶ
                 local getDsPosBtnGo = GameObject("GetDSPosBtn")
                 getDsPosBtnGo.transform:SetParent(contentGo.transform, false)
                 local getDsPosBtnRt = getDsPosBtnGo:AddComponent(typeof(RectTransform))
                 getDsPosBtnRt.anchorMin, getDsPosBtnRt.anchorMax, getDsPosBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                getDsPosBtnRt.anchoredPosition = Vector2(btnX + 74, curY)
-                getDsPosBtnRt.sizeDelta = Vector2(80, 30)
+                getDsPosBtnRt.anchoredPosition = Vector2(btnX + 89, curY)
+                getDsPosBtnRt.sizeDelta = Vector2(82, BH)
 
                 local getDsPosBg = GameObject("Bg")
                 getDsPosBg.transform:SetParent(getDsPosBtnGo.transform, false)
@@ -18722,8 +18729,8 @@ local function CreateModUI()
                 dsTgtGo.transform:SetParent(contentGo.transform, false)
                 local dsRt = dsTgtGo:AddComponent(typeof(RectTransform))
                 dsRt.anchorMin, dsRt.anchorMax, dsRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                dsRt.anchoredPosition = Vector2(btnX + 158, curY)
-                dsRt.sizeDelta = Vector2(102, 30)
+                dsRt.anchoredPosition = Vector2(btnX + 178, curY)
+                dsRt.sizeDelta = Vector2(82, BH)
 
                 local dsBg = GameObject("Bg")
                 dsBg.transform:SetParent(dsTgtGo.transform, false)
@@ -18798,11 +18805,11 @@ local function CreateModUI()
                     end)
                 end)
 
-                curY = curY - 38
+                curY = curY - (RP - 2)
 
                 -- 5. NÚT TỰ DÙNG THẺ EXP
-                CreateToggle("TỰ DÙNG THẺ EXP", "Mod_AutoUseExpCard_Enabled", btnX, curY, btnW, nil, contentGo, 30)
-                curY = curY - 40
+                CreateToggle("TỰ DÙNG THẺ EXP", "Mod_AutoUseExpCard_Enabled", btnX, curY, btnW, nil, contentGo, BH)
+                curY = curY - RP
 
                 curY = curY - 5
                 CreateSectionSeparator()
@@ -18816,13 +18823,13 @@ local function CreateModUI()
                 CreateSectionHeader("HỖ TRỢ CƠ BẢN", COL.basic)
 
                 local basicHalfW = math.floor((btnW - 6) / 2)
-                CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, basicHalfW, nil, contentGo, 30, 11)
-                CreateToggle("MỞ RƯƠNG VÀNG", "Mod_AutoOpenGoldenChest_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, 30, 11)
-                curY = curY - 40
+                CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", btnX, curY, basicHalfW, nil, contentGo, BH, 11)
+                CreateToggle("MỞ RƯƠNG VÀNG", "Mod_AutoOpenGoldenChest_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, BH, 11)
+                curY = curY - RP
 
-                CreateToggle("TÌM HỎA LONG", "Mod_FindHoaLong_Enabled", btnX, curY, basicHalfW, nil, contentGo, 30, 11)
-                CreateToggle("AUTO KIM PHIẾU", "Mod_AutoKimPhieu_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, 30, 11)
-                curY = curY - 40
+                CreateToggle("TÌM HỎA LONG", "Mod_FindHoaLong_Enabled", btnX, curY, basicHalfW, nil, contentGo, BH, 11)
+                CreateToggle("AUTO KIM PHIẾU", "Mod_AutoKimPhieu_Enabled", btnX + basicHalfW + 6, curY, basicHalfW, nil, contentGo, BH, 11)
+                curY = curY - RP
 
                 -- =========================================================================
                 -- [MOD FEATURE]: CHẶN CHAT THEO TÊN (BLOCK CHAT BY NAME) - GIAO DIỆN
@@ -18836,7 +18843,7 @@ local function CreateModUI()
                 local tRtBlockChat = tGoBlockChat:AddComponent(typeof(RectTransform))
                 tRtBlockChat.anchorMin, tRtBlockChat.anchorMax, tRtBlockChat.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 tRtBlockChat.anchoredPosition = Vector2(btnX, curY)
-                tRtBlockChat.sizeDelta = Vector2(130, 30)
+                tRtBlockChat.sizeDelta = Vector2(130, BH)
 
                 local bgBlockChat = GameObject("Bg")
                 bgBlockChat.transform:SetParent(tGoBlockChat.transform, false)
@@ -18892,7 +18899,7 @@ local function CreateModUI()
                 local blockChatRt = blockChatTgtGo:AddComponent(typeof(RectTransform))
                 blockChatRt.anchorMin, blockChatRt.anchorMax, blockChatRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 blockChatRt.anchoredPosition = Vector2(btnX + 135, curY)
-                blockChatRt.sizeDelta = Vector2(125, 30)
+                blockChatRt.sizeDelta = Vector2(125, BH)
 
                 local blockChatBg = GameObject("Bg")
                 blockChatBg.transform:SetParent(blockChatTgtGo.transform, false)
@@ -18933,7 +18940,7 @@ local function CreateModUI()
                     end
                 end)
 
-                curY = curY - 40
+                curY = curY - RP
 
                 curY = curY - 5
                 CreateSectionSeparator()
@@ -18949,19 +18956,19 @@ local function CreateModUI()
                         _G.Mod_AutoRemoveBitMat = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRemoveBitMat", 0) == 1
                     end
                     local halfW = math.floor((btnW - 6) / 2)
-                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, 30, 11)
-                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, 30, 11)
-                    curY = curY - 40
+                    CreateToggle("TỰ ĐỘNG BỎ BỊT MẮT", "Mod_AutoRemoveBitMat", btnX, curY, halfW, nil, contentGo, BH, 11)
+                    CreateToggle("AUTO CỔNG TRẬN ĐỊA", "Mod_AutoCongTranDia", btnX + halfW + 6, curY, halfW, nil, contentGo, BH, 11)
+                    curY = curY - RP
 
                     -- AUTO NHIẾP HỒN + ô nhập % máu (mặc định 35): máu <= % thì tự dùng Nhiếp Hồn Chú
                     local nhW = btnW - 80 - 6
-                    CreateToggle("AUTO NHIẾP HỒN", "Mod_AutoNhiepHon_Enabled", btnX, curY, nhW, nil, contentGo, 30, 13)
+                    CreateToggle("AUTO NHIẾP HỒN", "Mod_AutoNhiepHon_Enabled", btnX, curY, nhW, nil, contentGo, BH, 13)
                     local nhGo = GameObject("NhiepHonPctInput")
                     nhGo.transform:SetParent(contentGo.transform, false)
                     local nhRt = nhGo:AddComponent(typeof(RectTransform))
                     nhRt.anchorMin, nhRt.anchorMax, nhRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     nhRt.anchoredPosition = Vector2(btnX + nhW + 6, curY)
-                    nhRt.sizeDelta = Vector2(80, 30)
+                    nhRt.sizeDelta = Vector2(80, BH)
                     local nhBgGo = GameObject("Bg")
                     nhBgGo.transform:SetParent(nhGo.transform, false)
                     local nhBgRt = nhBgGo:AddComponent(typeof(RectTransform))
@@ -18993,7 +19000,7 @@ local function CreateModUI()
                             end)
                         end
                     end)
-                    curY = curY - 40
+                    curY = curY - RP
                     curY = curY - 5
                     CreateSectionSeparator()
                 end
@@ -19015,7 +19022,7 @@ local function CreateModUI()
                     local savePvpRt = savePvpBtnGo:AddComponent(typeof(RectTransform))
                     savePvpRt.anchorMin, savePvpRt.anchorMax, savePvpRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     savePvpRt.anchoredPosition = Vector2(btnX, curY)
-                    savePvpRt.sizeDelta = Vector2(halfW, 30)
+                    savePvpRt.sizeDelta = Vector2(halfW, BH)
 
                     local savePvpImg = savePvpBtnGo:AddComponent(typeof(Image))
                     savePvpImg.color = Color(0.72, 0.28, 0.18, 1)
@@ -19046,7 +19053,7 @@ local function CreateModUI()
                     local savePveRt = savePveBtnGo:AddComponent(typeof(RectTransform))
                     savePveRt.anchorMin, savePveRt.anchorMax, savePveRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     savePveRt.anchoredPosition = Vector2(btnX + halfW + 8, curY)
-                    savePveRt.sizeDelta = Vector2(halfW, 30)
+                    savePveRt.sizeDelta = Vector2(halfW, BH)
 
                     local savePveImg = savePveBtnGo:AddComponent(typeof(Image))
                     savePveImg.color = Color(0.18, 0.48, 0.72, 1)
@@ -19071,7 +19078,7 @@ local function CreateModUI()
                         end
                     end)
 
-                    curY = curY - 40
+                    curY = curY - RP
                     curY = curY - 5
                     CreateSectionSeparator()
                 end
@@ -19096,7 +19103,7 @@ local function CreateModUI()
                         local pRt = pGo:AddComponent(typeof(RectTransform))
                         pRt.anchorMin, pRt.anchorMax, pRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                         pRt.anchoredPosition = Vector2(btnX + (i - 1) * (presetW + gap), curY)
-                        pRt.sizeDelta = Vector2(presetW, 30)
+                        pRt.sizeDelta = Vector2(presetW, BH)
                         local pImg = pGo:AddComponent(typeof(Image))
                         local hasPreset = _G.Mod_GetCombatPreset and _G.Mod_GetCombatPreset(kind) ~= nil
                         pImg.color = hasPreset and (_G.Mod_CombatPresetColors[kind] or grayColor) or grayColor
@@ -19120,14 +19127,14 @@ local function CreateModUI()
                             if _G.Mod_SaveCombatPreset then _G.Mod_SaveCombatPreset(capturedKind) end
                         end)
                     end
-                    curY = curY - 40
+                    curY = curY - RP
 
                     local delGo = GameObject("ClearCombatPresets")
                     delGo.transform:SetParent(contentGo.transform, false)
                     local delRt = delGo:AddComponent(typeof(RectTransform))
                     delRt.anchorMin, delRt.anchorMax, delRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                     delRt.anchoredPosition = Vector2(btnX, curY)
-                    delRt.sizeDelta = Vector2(btnW, 30)
+                    delRt.sizeDelta = Vector2(btnW, BH)
                     local delImg = delGo:AddComponent(typeof(Image))
                     delImg.color = Color(0.5, 0.18, 0.18, 1)
                     local delTxtGo = GameObject("Text")
@@ -19157,7 +19164,7 @@ local function CreateModUI()
                             end
                         end)
                     end)
-                    curY = curY - 40
+                    curY = curY - RP
                 end
 
                 -- Tự động tính toán tổng chiều cao content để cuộn mượt mà
