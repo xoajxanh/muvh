@@ -10537,7 +10537,7 @@ local function CreateModUI()
             local vipScrollRt = vipScrollGo:AddComponent(typeof(RectTransform))
             vipScrollRt.anchorMin, vipScrollRt.anchorMax, vipScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             vipScrollRt.anchoredPosition = Vector2(startX - 2, -388)
-            vipScrollRt.sizeDelta = Vector2(445, 186)
+            vipScrollRt.sizeDelta = Vector2(445, 158)
             local vipScrollImg = vipScrollGo:AddComponent(typeof(Image))
             vipScrollImg.color = Color(0, 0, 0, 0.01)
             vipScrollGo:AddComponent(typeof(CS.UnityEngine.UI.Mask)).showMaskGraphic = false
@@ -10831,6 +10831,114 @@ local function CreateModUI()
                     go = btnGo, rt = rt, img = img, txt = txt, btn = btn,
                     inGo = inGo, inRt = inRt, inImg = inImg, inTxt = inTxt, inField = inField
                 }
+            end
+
+            -- Thanh thống kê dùng chung cho view thường và view MAP VIP
+            local function RenderFarmStats(currentTiers, posY)
+                if not _G.Mod_FarmStatsUI then
+                    local containerGo = GameObject("FarmStatsContainer")
+                    containerGo.transform:SetParent(panelGo.transform, false)
+                    table.insert(_G.AutoBossUIList, containerGo)
+                    local rt = containerGo:AddComponent(typeof(RectTransform))
+                    rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                    _G.Mod_FarmStatsUI = { go = containerGo, rt = rt }
+
+                    local resetBtnGo = GameObject("ResetBtn")
+                    resetBtnGo.transform:SetParent(containerGo.transform, false)
+                    local rBtnRt = resetBtnGo:AddComponent(typeof(RectTransform))
+                    rBtnRt.anchorMin, rBtnRt.anchorMax, rBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                    rBtnRt.anchoredPosition = Vector2(0, 0)
+                    rBtnRt.sizeDelta = Vector2(130, 30)
+                    local rBtnImg = resetBtnGo:AddComponent(typeof(Image))
+                    rBtnImg.color = Color(0.6, 0.2, 0.2, 1)
+                    local rBtnTxtGo = GameObject("Text")
+                    rBtnTxtGo.transform:SetParent(resetBtnGo.transform, false)
+                    local rBtnTxtRt = rBtnTxtGo:AddComponent(typeof(RectTransform))
+                    rBtnTxtRt.anchorMin, rBtnTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                    rBtnTxtRt.sizeDelta = Vector2(0, 0)
+                    local rBtnTxt = rBtnTxtGo:AddComponent(typeof(Text))
+                    rBtnTxt.raycastTarget = false
+                    rBtnTxt.text = "RESET THỐNG KÊ"
+                    rBtnTxt.color = Color.white
+                    rBtnTxt.fontSize = 14
+                    rBtnTxt.alignment = TextAnchor.MiddleCenter
+                    if defaultFont then rBtnTxt.font = defaultFont end
+                    local rBtn = resetBtnGo:AddComponent(typeof(Button))
+                    rBtn.onClick:AddListener(function()
+                        _G.Mod_FarmStats = { hidden = 0, bosses = {} }
+                        if _G.Mod_SaveFarmStats then _G.Mod_SaveFarmStats() end
+                        if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
+                    end)
+
+                    local statTxtGo = GameObject("StatText")
+                    statTxtGo.transform:SetParent(containerGo.transform, false)
+                    local sTxtRt = statTxtGo:AddComponent(typeof(RectTransform))
+                    sTxtRt.anchorMin, sTxtRt.anchorMax, sTxtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                    sTxtRt.anchoredPosition = Vector2(140, 0)
+                    sTxtRt.sizeDelta = Vector2(300, 30)
+                    local sTxt = statTxtGo:AddComponent(typeof(Text))
+                    sTxt.raycastTarget = false
+                    sTxt.color = Color(1, 0.8, 0, 1)
+                    sTxt.fontSize = 14
+                    sTxt.alignment = TextAnchor.MiddleLeft
+                    if defaultFont then sTxt.font = defaultFont end
+                    _G.Mod_FarmStatsUI.sTxt = sTxt
+                end
+
+                _G.Mod_FarmStatsUI.go:SetActive(_G.ModMainTab == "AUTO_BOSS")
+                _G.Mod_FarmStatsUI.go.transform:SetParent(panelGo.transform, false)
+                _G.Mod_FarmStatsUI.rt.anchorMin, _G.Mod_FarmStatsUI.rt.anchorMax, _G.Mod_FarmStatsUI.rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                _G.Mod_FarmStatsUI.rt.anchoredPosition = Vector2(startX, posY)
+
+                _G.Mod_FarmStats = _G.Mod_FarmStats or { hidden = 0, bosses = {} }
+                local prevTag = currentTiers[1] or "C7"
+                local currTag = currentTiers[2] or prevTag
+
+                local prevCfg = GetMapsConfigByTier and GetMapsConfigByTier(prevTag) or {}
+                local currCfg = (currTag ~= prevTag and GetMapsConfigByTier) and GetMapsConfigByTier(currTag) or {}
+
+                local totalPrev, totalCurr = 0, 0
+                if _G.Mod_FarmStats.bosses then
+                    for id, count in pairs(_G.Mod_FarmStats.bosses) do
+                        local inPrev = false
+                        for _, map in ipairs(prevCfg) do
+                            if map.bosses then
+                                for _, b in ipairs(map.bosses) do
+                                    if b.id == id then
+                                        inPrev = true; break
+                                    end
+                                end
+                            end
+                            if inPrev then break end
+                        end
+                        if inPrev then
+                            totalPrev = totalPrev + count
+                        else
+                            local inCurr = false
+                            for _, map in ipairs(currCfg) do
+                                if map.bosses then
+                                    for _, b in ipairs(map.bosses) do
+                                        if b.id == id then
+                                            inCurr = true; break
+                                        end
+                                    end
+                                end
+                                if inCurr then break end
+                            end
+                            if inCurr then
+                                totalCurr = totalCurr + count
+                            end
+                        end
+                    end
+                end
+
+                local hiddenCount = _G.Mod_FarmStats.hidden or 0
+                if prevTag ~= currTag then
+                    _G.Mod_FarmStatsUI.sTxt.text = string.format("ẨN: %d  |  %s: %d  |  %s: %d", hiddenCount, prevTag,
+                        totalPrev, currTag, totalCurr)
+                else
+                    _G.Mod_FarmStatsUI.sTxt.text = string.format("ẨN: %d  |  %s: %d", hiddenCount, prevTag, totalPrev)
+                end
             end
 
             UpdateTierTabs = function()
@@ -11190,14 +11298,8 @@ local function CreateModUI()
 
                     vpy = vpy - 5
 
-                    if _G.Mod_FarmStatsUI and _G.Mod_FarmStatsUI.go and not _G.Mod_FarmStatsUI.go:Equals(nil) then
-                        _G.Mod_FarmStatsUI.go:SetActive(true)
-                        _G.Mod_FarmStatsUI.go.transform:SetParent(vipContentGo.transform, false)
-                        local srt = _G.Mod_FarmStatsUI.rt
-                        srt.anchorMin, srt.anchorMax, srt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                        srt.anchoredPosition = Vector2(2, vpy - 10)
-                        vpy = vpy - 40
-                    end
+                    -- Thống kê + RESET THỐNG KÊ neo đáy panel (ngoài vùng cuộn)
+                    RenderFarmStats(currentTiers, -552)
 
                     vipContentRt.sizeDelta = Vector2(0, math.abs(vpy) + 20)
                     return
@@ -11354,111 +11456,8 @@ local function CreateModUI()
                     end
                 end
 
-                -- Bottom Stats Bar
-                if not _G.Mod_FarmStatsUI then
-                    local containerGo = GameObject("FarmStatsContainer")
-                    containerGo.transform:SetParent(panelGo.transform, false)
-                    table.insert(_G.AutoBossUIList, containerGo)
-                    local rt = containerGo:AddComponent(typeof(RectTransform))
-                    rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                    _G.Mod_FarmStatsUI = { go = containerGo, rt = rt }
-
-                    local resetBtnGo = GameObject("ResetBtn")
-                    resetBtnGo.transform:SetParent(containerGo.transform, false)
-                    local rBtnRt = resetBtnGo:AddComponent(typeof(RectTransform))
-                    rBtnRt.anchorMin, rBtnRt.anchorMax, rBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                    rBtnRt.anchoredPosition = Vector2(0, 0)
-                    rBtnRt.sizeDelta = Vector2(130, 30)
-                    local rBtnImg = resetBtnGo:AddComponent(typeof(Image))
-                    rBtnImg.color = Color(0.6, 0.2, 0.2, 1)
-                    local rBtnTxtGo = GameObject("Text")
-                    rBtnTxtGo.transform:SetParent(resetBtnGo.transform, false)
-                    local rBtnTxtRt = rBtnTxtGo:AddComponent(typeof(RectTransform))
-                    rBtnTxtRt.anchorMin, rBtnTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
-                    rBtnTxtRt.sizeDelta = Vector2(0, 0)
-                    local rBtnTxt = rBtnTxtGo:AddComponent(typeof(Text))
-                    rBtnTxt.raycastTarget = false
-                    rBtnTxt.text = "RESET THỐNG KÊ"
-                    rBtnTxt.color = Color.white
-                    rBtnTxt.fontSize = 14
-                    rBtnTxt.alignment = TextAnchor.MiddleCenter
-                    if defaultFont then rBtnTxt.font = defaultFont end
-                    local rBtn = resetBtnGo:AddComponent(typeof(Button))
-                    rBtn.onClick:AddListener(function()
-                        _G.Mod_FarmStats = { hidden = 0, bosses = {} }
-                        if _G.Mod_SaveFarmStats then _G.Mod_SaveFarmStats() end
-                        if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
-                    end)
-
-                    local statTxtGo = GameObject("StatText")
-                    statTxtGo.transform:SetParent(containerGo.transform, false)
-                    local sTxtRt = statTxtGo:AddComponent(typeof(RectTransform))
-                    sTxtRt.anchorMin, sTxtRt.anchorMax, sTxtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                    sTxtRt.anchoredPosition = Vector2(140, 0)
-                    sTxtRt.sizeDelta = Vector2(300, 30)
-                    local sTxt = statTxtGo:AddComponent(typeof(Text))
-                    sTxt.raycastTarget = false
-                    sTxt.color = Color(1, 0.8, 0, 1)
-                    sTxt.fontSize = 14
-                    sTxt.alignment = TextAnchor.MiddleLeft
-                    if defaultFont then sTxt.font = defaultFont end
-                    _G.Mod_FarmStatsUI.sTxt = sTxt
-                end
-
-                _G.Mod_FarmStatsUI.go:SetActive(_G.ModMainTab == "AUTO_BOSS")
-                _G.Mod_FarmStatsUI.go.transform:SetParent(panelGo.transform, false)
-                _G.Mod_FarmStatsUI.rt.anchorMin, _G.Mod_FarmStatsUI.rt.anchorMax, _G.Mod_FarmStatsUI.rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                _G.Mod_FarmStatsUI.rt.anchoredPosition = Vector2(startX, py - 10)
-
-                _G.Mod_FarmStats = _G.Mod_FarmStats or { hidden = 0, bosses = {} }
-                local prevTag = currentTiers[1] or "C7"
-                local currTag = currentTiers[2] or prevTag
-
-                local prevCfg = GetMapsConfigByTier and GetMapsConfigByTier(prevTag) or {}
-                local currCfg = (currTag ~= prevTag and GetMapsConfigByTier) and GetMapsConfigByTier(currTag) or {}
-
-                local totalPrev, totalCurr = 0, 0
-                if _G.Mod_FarmStats.bosses then
-                    for id, count in pairs(_G.Mod_FarmStats.bosses) do
-                        local inPrev = false
-                        for _, map in ipairs(prevCfg) do
-                            if map.bosses then
-                                for _, b in ipairs(map.bosses) do
-                                    if b.id == id then
-                                        inPrev = true; break
-                                    end
-                                end
-                            end
-                            if inPrev then break end
-                        end
-                        if inPrev then
-                            totalPrev = totalPrev + count
-                        else
-                            local inCurr = false
-                            for _, map in ipairs(currCfg) do
-                                if map.bosses then
-                                    for _, b in ipairs(map.bosses) do
-                                        if b.id == id then
-                                            inCurr = true; break
-                                        end
-                                    end
-                                end
-                                if inCurr then break end
-                            end
-                            if inCurr then
-                                totalCurr = totalCurr + count
-                            end
-                        end
-                    end
-                end
-
-                local hiddenCount = _G.Mod_FarmStats.hidden or 0
-                if prevTag ~= currTag then
-                    _G.Mod_FarmStatsUI.sTxt.text = string.format("ẨN: %d  |  %s: %d  |  %s: %d", hiddenCount, prevTag,
-                        totalPrev, currTag, totalCurr)
-                else
-                    _G.Mod_FarmStatsUI.sTxt.text = string.format("ẨN: %d  |  %s: %d", hiddenCount, prevTag, totalPrev)
-                end
+                -- Thanh thống kê + nút RESET THỐNG KÊ neo đáy panel (không trôi theo danh sách boss)
+                RenderFarmStats(currentTiers, -552)
             end
 
             _G.ModRefreshAutoBossConfigUI = function()
