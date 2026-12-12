@@ -15948,11 +15948,11 @@ local function CreateModUI()
             --        chèn vào danh sách Boss bên dưới; thêm nút DÙNG DỊCH CHUYỂN ngay dưới AUTO BOSS.
             -- =========================================================================
             -- Phần cấu hình (dịch chuyển, map ẩn, tọa độ train, bỏ qua boss KS...) nằm trong popup CÀI ĐẶT AUTO BOSS
-            local abPopup = _G.Mod_CreateModPopup("AutoBossSettings", "-- CÀI ĐẶT AUTO BOSS --", 470, 240)
+            local abPopup = _G.Mod_CreateModPopup("AutoBossSettings", "-- CÀI ĐẶT AUTO BOSS --", 470, 246)
             local headerContentGo = abPopup.contentGo
             local hcRt = abPopup.contentRt
             hcRt.anchoredPosition = Vector2(8, -6)
-            hcRt.sizeDelta = Vector2(0, 172)
+            hcRt.sizeDelta = Vector2(0, 178)
             table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(580, -66, abPopup, 130, panelGo))
 
             local masterToggleGo = GameObject("AutoFarmBossToggle")
@@ -16236,7 +16236,7 @@ local function CreateModUI()
             local lwLblRt = lootWaitLblGo:AddComponent(typeof(RectTransform))
             lwLblRt.anchorMin, lwLblRt.anchorMax, lwLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             lootWaitLblGo.transform:SetParent(headerContentGo.transform, false)
-            lwLblRt.anchoredPosition = Vector2(210, -104)
+            lwLblRt.anchoredPosition = Vector2(210, -124)
             lwLblRt.sizeDelta = Vector2(220, 16)
             local lwLblTxt = lootWaitLblGo:AddComponent(typeof(Text))
             lwLblTxt.raycastTarget = false
@@ -16252,7 +16252,7 @@ local function CreateModUI()
             local lwValRt = lootWaitValGo:AddComponent(typeof(RectTransform))
             lwValRt.anchorMin, lwValRt.anchorMax, lwValRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             lootWaitValGo.transform:SetParent(headerContentGo.transform, false)
-            lwValRt.anchoredPosition = Vector2(210, -122)
+            lwValRt.anchoredPosition = Vector2(210, -142)
             lwValRt.sizeDelta = Vector2(110, 28)
             local lwValBg = GameObject("Bg")
             lwValBg.transform:SetParent(lootWaitValGo.transform, false)
@@ -16285,7 +16285,7 @@ local function CreateModUI()
                 local bRt = btnGo:AddComponent(typeof(RectTransform))
                 bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 btnGo.transform:SetParent(headerContentGo.transform, false)
-                bRt.anchoredPosition = Vector2(posX - startX, -122)
+                bRt.anchoredPosition = Vector2(posX - startX, -142)
                 bRt.sizeDelta = Vector2(48, 28)
                 local bImg = btnGo:AddComponent(typeof(Image))
                 bImg.color = btnColor
@@ -16321,7 +16321,7 @@ local function CreateModUI()
             -- [MOD FEATURE]: NÚT "DÙNG THẺ EXP KHI VÀO ẨN" (CỘT TRÁI - HÀNG 5, y = -138)
             -- Mô tả: Mặc định TẮT, lưu PlayerPrefs "Mod_MapAn_UseExpCard".
             -- =========================================================================
-            hcRt.sizeDelta = Vector2(0, 172)
+            hcRt.sizeDelta = Vector2(0, 178)
 
             local mapAnExpGo = GameObject("MapAnUseExpCardToggle")
             mapAnExpGo.transform:SetParent(panelGo.transform, false)
@@ -16392,7 +16392,7 @@ local function CreateModUI()
             lblRt.sizeDelta = Vector2(220, 16)
             local lblTxt = labelTrainGo:AddComponent(typeof(Text))
             lblTxt.raycastTarget = false
-            lblTxt.text = "TỌA ĐỘ TRAIN (x#y):"
+            lblTxt.text = "TỌA ĐỘ TRAIN (mapId#x#y;mapId#x#y...):"
             lblTxt.color = Color(1, 0.85, 0.4, 1)
             lblTxt.fontSize = 11
             lblTxt.alignment = TextAnchor.MiddleLeft
@@ -16404,8 +16404,8 @@ local function CreateModUI()
             local trainRt = trainTgtGo:AddComponent(typeof(RectTransform))
             trainRt.anchorMin, trainRt.anchorMax, trainRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             trainTgtGo.transform:SetParent(headerContentGo.transform, false)
-            trainRt.anchoredPosition = Vector2(210, -20)
-            trainRt.sizeDelta = Vector2(105, 28)
+            trainRt.anchoredPosition = Vector2(210, -44)
+            trainRt.sizeDelta = Vector2(240, 26)
 
             local trainBg = GameObject("Bg")
             trainBg.transform:SetParent(trainTgtGo.transform, false)
@@ -16445,55 +16445,64 @@ local function CreateModUI()
                 end)
             end)
 
-            local getPosBtnGo = GameObject("GetCurPosBtn")
-            getPosBtnGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.AutoBossUIList, getPosBtnGo)
-            local getPosRt = getPosBtnGo:AddComponent(typeof(RectTransform))
-            getPosRt.anchorMin, getPosRt.anchorMax, getPosRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            getPosBtnGo.transform:SetParent(headerContentGo.transform, false)
-            getPosRt.anchoredPosition = Vector2(320, -20)
-            getPosRt.sizeDelta = Vector2(110, 28)
-
-            local getPosBg = GameObject("Bg")
-            getPosBg.transform:SetParent(getPosBtnGo.transform, false)
-            local getPosBgRt = getPosBg:AddComponent(typeof(RectTransform))
-            getPosBgRt.anchorMin, getPosBgRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
-            getPosBgRt.sizeDelta = Vector2(0, 0)
-            local getPosBgImg = getPosBg:AddComponent(typeof(Image))
-            getPosBgImg.color = Color(0.2, 0.5, 0.7, 1)
-
-            local getPosTxtGo = GameObject("Text")
-            getPosTxtGo.transform:SetParent(getPosBtnGo.transform, false)
-            local getPosTxtRt = getPosTxtGo:AddComponent(typeof(RectTransform))
-            getPosTxtRt.anchorMin, getPosTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
-            getPosTxtRt.sizeDelta = Vector2(0, 0)
-            local getPosTxt = getPosTxtGo:AddComponent(typeof(Text))
-            getPosTxt.raycastTarget = false
-            getPosTxt.text = "XY HIỆN TẠI"
-            getPosTxt.color = Color.white
-            getPosTxt.fontSize = 13
-            getPosTxt.alignment = TextAnchor.MiddleCenter
-            if defaultFont then getPosTxt.font = defaultFont end
-
-            local getPosBtn = getPosBtnGo:AddComponent(typeof(Button))
-            getPosBtn.onClick:AddListener(function()
-                pcall(function()
-                    if _G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.serverCoord then
-                        local curX = _G.RoleManager.me.serverCoord.x or 0
-                        local curY = _G.RoleManager.me.serverCoord.y or 0
-                        local coordStr = string.format("%d#%d", curX, curY)
-                        _G.Mod_TrainCoord = coordStr
-                        trainField.text = coordStr
-                        trainTxt.text = coordStr
-                        trainTxt.color = Color.white
-                        CS.UnityEngine.PlayerPrefs.SetString("Mod_TrainCoord", coordStr)
-                        CS.UnityEngine.PlayerPrefs.Save()
-                        if _G.FloatingWordUtility then
-                            _G.FloatingWordUtility.QuickMsg("Đã lưu tọa độ train: " .. coordStr)
-                        end
+            -- Bộ nút thêm / bớt vị trí train (đa điểm): "+ VỊ TRÍ" nối "mapId#x#y" của vị trí hiện tại vào chuỗi,
+            -- "- VỊ TRÍ" bỏ điểm cuối cùng khỏi chuỗi.
+            do
+                local function MakePosBtn(goName, label, posX, w, color, onClick)
+                    local g = GameObject(goName)
+                    g.transform:SetParent(panelGo.transform, false)
+                    table.insert(_G.AutoBossUIList, g)
+                    local rt = g:AddComponent(typeof(RectTransform))
+                    rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                    g.transform:SetParent(headerContentGo.transform, false)
+                    rt.anchoredPosition = Vector2(posX, -18)
+                    rt.sizeDelta = Vector2(w, 24)
+                    local bg = g:AddComponent(typeof(Image))
+                    bg.color = color
+                    local tg = GameObject("Text")
+                    tg.transform:SetParent(g.transform, false)
+                    local trt = tg:AddComponent(typeof(RectTransform))
+                    trt.anchorMin, trt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                    trt.sizeDelta = Vector2(0, 0)
+                    local tx = tg:AddComponent(typeof(Text))
+                    tx.raycastTarget = false
+                    tx.text = label
+                    tx.color = Color.white
+                    tx.fontSize = 13
+                    tx.alignment = TextAnchor.MiddleCenter
+                    if defaultFont then tx.font = defaultFont end
+                    local bt = g:AddComponent(typeof(Button))
+                    bt.onClick:AddListener(function() pcall(onClick) end)
+                end
+                local function ApplyTrainCoord(coordStr, msg)
+                    _G.Mod_TrainCoord = coordStr
+                    trainField.text = coordStr
+                    trainTxt.text = (coordStr ~= "" and coordStr or "mapId#x#y")
+                    trainTxt.color = (coordStr ~= "" and Color.white or Color(0.6, 0.6, 0.6, 1))
+                    CS.UnityEngine.PlayerPrefs.SetString("Mod_TrainCoord", coordStr)
+                    CS.UnityEngine.PlayerPrefs.Save()
+                    if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg(msg .. (coordStr ~= "" and coordStr or "(trống)")) end
+                end
+                MakePosBtn("TrainPosRemoveBtn", "- VỊ TRÍ", 210, 117, Color(0.6, 0.25, 0.25, 1), function()
+                    local segs = {}
+                    for seg in string.gmatch(_G.Mod_TrainCoord or "", "[^;]+") do
+                        if string.gsub(seg, "%s+", "") ~= "" then segs[#segs + 1] = seg end
                     end
+                    if #segs > 0 then table.remove(segs) end
+                    ApplyTrainCoord(table.concat(segs, ";"), "Đã bớt vị trí train: ")
                 end)
-            end)
+                MakePosBtn("TrainPosAddBtn", "+ VỊ TRÍ", 333, 117, Color(0.2, 0.5, 0.7, 1), function()
+                    local me = _G.RoleManager and _G.RoleManager.me
+                    if not (me and me.serverCoord) then return end
+                    local curX = me.serverCoord.x or 0
+                    local curY = me.serverCoord.y or 0
+                    local curMap = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or me.mapId or 0
+                    local newSeg = (curMap ~= 0) and string.format("%d#%d#%d", curMap, curX, curY) or string.format("%d#%d", curX, curY)
+                    local old = string.gsub(_G.Mod_TrainCoord or "", "%s+", "")
+                    local coordStr = (old ~= "") and (old .. ";" .. newSeg) or newSeg
+                    ApplyTrainCoord(coordStr, "Đã thêm vị trí train: ")
+                end)
+            end
 
             -- CỘT PHẢI - HÀNG 2 & 3: % HP BỎ QUA BOSS (KHI BỊ KS)
             local skipHpLabelGo = GameObject("SkipHpLabel")
@@ -16502,7 +16511,7 @@ local function CreateModUI()
             local skipLblRt = skipHpLabelGo:AddComponent(typeof(RectTransform))
             skipLblRt.anchorMin, skipLblRt.anchorMax, skipLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             skipHpLabelGo.transform:SetParent(headerContentGo.transform, false)
-            skipLblRt.anchoredPosition = Vector2(210, -54)
+            skipLblRt.anchoredPosition = Vector2(210, -74)
             skipLblRt.sizeDelta = Vector2(220, 16)
             local skipLblTxt = skipHpLabelGo:AddComponent(typeof(Text))
             skipLblTxt.raycastTarget = false
@@ -16519,7 +16528,7 @@ local function CreateModUI()
             local skipValRt = skipHpValGo:AddComponent(typeof(RectTransform))
             skipValRt.anchorMin, skipValRt.anchorMax, skipValRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             skipHpValGo.transform:SetParent(headerContentGo.transform, false)
-            skipValRt.anchoredPosition = Vector2(210, -72)
+            skipValRt.anchoredPosition = Vector2(210, -92)
             skipValRt.sizeDelta = Vector2(110, 28)
 
             local skipValBg = GameObject("Bg")
@@ -16568,7 +16577,7 @@ local function CreateModUI()
                 local bRt = btnGo:AddComponent(typeof(RectTransform))
                 bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 btnGo.transform:SetParent(headerContentGo.transform, false)
-                bRt.anchoredPosition = Vector2(posX - startX, -72)
+                bRt.anchoredPosition = Vector2(posX - startX, -92)
                 bRt.sizeDelta = Vector2(w, 28)
                 local bImg = btnGo:AddComponent(typeof(Image))
                 bImg.color = btnColor
