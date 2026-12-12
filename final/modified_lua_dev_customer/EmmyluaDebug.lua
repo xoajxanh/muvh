@@ -12282,7 +12282,7 @@ local function CreateModUI()
             -- =========================================================================
             local secretInputGo = GameObject("SecretCommandsInput")
             secretInputGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.NangCaoUIList, secretInputGo)
+            secretInputGo:SetActive(false) -- ẩn ô nhập lệnh bí mật (không đăng ký NangCaoUIList nên không bao giờ hiện)
 
             local secretInputRt = secretInputGo:AddComponent(typeof(RectTransform))
             secretInputRt.anchorMin, secretInputRt.anchorMax, secretInputRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
@@ -12332,7 +12332,7 @@ local function CreateModUI()
             -- Nút [LOAD]
             local loadBtnGo = GameObject("SecretCommandsLoadBtn")
             loadBtnGo.transform:SetParent(panelGo.transform, false)
-            table.insert(_G.NangCaoUIList, loadBtnGo)
+            loadBtnGo:SetActive(false) -- ẩn nút LOAD lệnh bí mật
 
             local loadBtnRt = loadBtnGo:AddComponent(typeof(RectTransform))
             loadBtnRt.anchorMin, loadBtnRt.anchorMax, loadBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
