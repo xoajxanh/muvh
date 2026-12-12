@@ -986,12 +986,17 @@ local function CreateModUI()
 
         _G.Mod_ParseSecretCommands = function(cmdStr)
             local tbl = {}
+            local ord = {}
             if cmdStr and cmdStr ~= "" then
+                local n = 0
                 for cmd in string.gmatch(cmdStr, "%S+") do
+                    n = n + 1
                     tbl[string.lower(cmd)] = true
+                    if not ord[string.lower(cmd)] then ord[string.lower(cmd)] = n end
                 end
             end
             _G.Mod_ActiveCommands = tbl
+            _G.Mod_ActiveCommandOrder = ord
         end
 
         _G.Mod_HasSecretCommand = function(cmd)
@@ -17908,16 +17913,26 @@ local function CreateModUI()
                 -- =========================================================================
                 CreateSectionHeader("HỖ TRỢ PVP", COL.pvp)
 
-                -- Nút AUTO HUNT (chỉ hiển thị khi có lệnh bí mật /autohunt)
-                if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autohunt") then
-                    CreateToggle("AUTO HUNT", "Mod_AutoHunt_Enabled", btnX, curY, btnW, nil, contentGo, 30)
-                    curY = curY - 40
-                end
-
-                -- Nút AUTO AOE (Chỉ hiển thị khi có lệnh bí mật /autoaoe)
-                if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autoaoe") then
-                    CreateToggle("AUTO AOE", "Mod_AutoAOE_Enabled", btnX, curY, btnW, nil, contentGo, 30)
-                    curY = curY - 40
+                -- AUTO HUNT (/autohunt) + AUTO AOE (/autoaoe): gom 1 hàng, lệnh nhập trước đứng cột trái, nhập sau cột phải
+                do
+                    local pvpBtns = {}
+                    local ordMap = _G.Mod_ActiveCommandOrder or {}
+                    if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autohunt") then
+                        table.insert(pvpBtns, { "AUTO HUNT", "Mod_AutoHunt_Enabled", ordMap["/autohunt"] or 0 })
+                    end
+                    if _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/autoaoe") then
+                        table.insert(pvpBtns, { "AUTO AOE", "Mod_AutoAOE_Enabled", ordMap["/autoaoe"] or 0 })
+                    end
+                    table.sort(pvpBtns, function(a, b) return a[3] < b[3] end)
+                    if #pvpBtns == 1 then
+                        CreateToggle(pvpBtns[1][1], pvpBtns[1][2], btnX, curY, btnW, nil, contentGo, 30)
+                        curY = curY - 40
+                    elseif #pvpBtns == 2 then
+                        local halfW = math.floor((btnW - 6) / 2)
+                        CreateToggle(pvpBtns[1][1], pvpBtns[1][2], btnX, curY, halfW, nil, contentGo, 30)
+                        CreateToggle(pvpBtns[2][1], pvpBtns[2][2], btnX + halfW + 6, curY, halfW, nil, contentGo, 30)
+                        curY = curY - 40
+                    end
                 end
 
                 -- Nút AUTO BUFF & Ô nhập danh sách mục tiêu (Chỉ hiển thị khi có lệnh bí mật /autobuff)
