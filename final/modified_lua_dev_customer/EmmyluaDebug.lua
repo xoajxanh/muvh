@@ -9366,7 +9366,7 @@ local function CreateModUI()
             local hsRt = headerScrollGo:AddComponent(typeof(RectTransform))
             hsRt.anchorMin, hsRt.anchorMax, hsRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             hsRt.anchoredPosition = Vector2(10, -64)
-            hsRt.sizeDelta = Vector2(700, 90)
+            hsRt.sizeDelta = Vector2(700, 100)
 
             local hsImg = headerScrollGo:AddComponent(typeof(Image))
             hsImg.color = Color(0, 0, 0, 0.01)
@@ -9389,7 +9389,7 @@ local function CreateModUI()
             local hcRt = headerContentGo:AddComponent(typeof(RectTransform))
             hcRt.anchorMin, hcRt.anchorMax, hcRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
             hcRt.anchoredPosition = Vector2(0, 0)
-            hcRt.sizeDelta = Vector2(0, 90)
+            hcRt.sizeDelta = Vector2(0, 100)
 
             local hcImg = headerContentGo:AddComponent(typeof(Image))
             hcImg.color = Color(0, 0, 0, 0.01)
@@ -9402,7 +9402,7 @@ local function CreateModUI()
             local abContent = abPopup.contentGo
             abPopup.contentRt.anchoredPosition = Vector2(10, -6)
             abPopup.contentRt.sizeDelta = Vector2(0, 178)
-            _G.Mod_CreateSettingsBtn(279, -17, abPopup, 66, headerContentGo)
+            _G.Mod_CreateSettingsBtn(279, -17, abPopup, 66, headerContentGo, 36)
 
             -- CỘT TRÁI - HÀNG 1: Master Toggle AUTO BOSS (y = -2, h = 26)
             local masterToggleGo = GameObject("AutoFarmBossToggle")
@@ -9410,7 +9410,7 @@ local function CreateModUI()
             local mtRt = masterToggleGo:AddComponent(typeof(RectTransform))
             mtRt.anchorMin, mtRt.anchorMax, mtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             mtRt.anchoredPosition = Vector2(0, -17)
-            mtRt.sizeDelta = Vector2(275, 30)
+            mtRt.sizeDelta = Vector2(275, 36)
 
             local mtBg = GameObject("Bg")
             mtBg.transform:SetParent(masterToggleGo.transform, false)
@@ -9700,7 +9700,7 @@ local function CreateModUI()
             local trainRt = trainTgtGo:AddComponent(typeof(RectTransform))
             trainRt.anchorMin, trainRt.anchorMax, trainRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             trainRt.anchoredPosition = Vector2(365, -17)
-            trainRt.sizeDelta = Vector2(155, 30)
+            trainRt.sizeDelta = Vector2(155, 36)
 
             local trainBg = GameObject("Bg")
             trainBg.transform:SetParent(trainTgtGo.transform, false)
@@ -9762,7 +9762,7 @@ local function CreateModUI()
             local getPosRt = getPosBtnGo:AddComponent(typeof(RectTransform))
             getPosRt.anchorMin, getPosRt.anchorMax, getPosRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             getPosRt.anchoredPosition = Vector2(525, -17)
-            getPosRt.sizeDelta = Vector2(175, 30)
+            getPosRt.sizeDelta = Vector2(175, 36)
 
             local getPosBg = GameObject("Bg")
             getPosBg.transform:SetParent(getPosBtnGo.transform, false)
@@ -10014,7 +10014,7 @@ local function CreateModUI()
             local smeltPopup = _G.Mod_CreateModPopup("SmeltSettings", "-- CÀI ĐẶT TÁCH ĐỒ --", 700, 610)
             local contentGo = smeltPopup.contentGo
             local contentRt = smeltPopup.contentRt
-            _G.Mod_CreateSettingsBtn(279, -53, smeltPopup, 66, headerContentGo)
+            _G.Mod_CreateSettingsBtn(279, -61, smeltPopup, 66, headerContentGo, 36)
 
             local smeltStartX = 6
             local btnW = 31
@@ -10238,8 +10238,8 @@ local function CreateModUI()
             local manualSmeltRt = manualSmeltBtnGo:AddComponent(typeof(RectTransform))
             manualSmeltRt.anchorMin, manualSmeltRt.anchorMax, manualSmeltRt.pivot = Vector2(0, 1), Vector2(0, 1),
                 Vector2(0, 1)
-            manualSmeltRt.anchoredPosition = Vector2(0, -53)
-            manualSmeltRt.sizeDelta = Vector2(275, 30)
+            manualSmeltRt.anchoredPosition = Vector2(0, -61)
+            manualSmeltRt.sizeDelta = Vector2(275, 36)
 
             local manualSmeltBgImg = manualSmeltBtnGo:AddComponent(typeof(Image))
             manualSmeltBgImg.color = Color(0.8, 0.2, 0.2, 1)
@@ -12272,7 +12272,7 @@ local function CreateModUI()
 
             local secretInputRt = secretInputGo:AddComponent(typeof(RectTransform))
             secretInputRt.anchorMin, secretInputRt.anchorMax, secretInputRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            secretInputRt.anchoredPosition = Vector2(rightColX2, currentY)
+            secretInputRt.anchoredPosition = Vector2(rightColX2, -535) -- ghim đáy panel
             secretInputRt.sizeDelta = Vector2(245, 35)
 
             local secretBg = GameObject("Bg")
@@ -12322,7 +12322,7 @@ local function CreateModUI()
 
             local loadBtnRt = loadBtnGo:AddComponent(typeof(RectTransform))
             loadBtnRt.anchorMin, loadBtnRt.anchorMax, loadBtnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            loadBtnRt.anchoredPosition = Vector2(rightColX2 + 255, currentY)
+            loadBtnRt.anchoredPosition = Vector2(rightColX2 + 255, -535) -- ghim đáy panel
             loadBtnRt.sizeDelta = Vector2(75, 35)
 
             local loadBtnImg = loadBtnGo:AddComponent(typeof(Image))
