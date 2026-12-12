@@ -17708,7 +17708,7 @@ local function CreateModUI()
                 local BH, RP = 35, 46
                 local view2 = true -- cố định bố cục 2 (nút đổi bố cục đang ẩn); trả lại: (_G.Mod_HoTroView == 2)
                 local COL = view2
-                    and { pmt = 3, pvp = 1, sum = 1, basic = 2, multi = 2, preset = 2, phoban = 3 }
+                    and { pmt = 3, pvp = 1, sum = 3, basic = 2, multi = 2, preset = 2, phoban = 3 }
                     or { pmt = 1, pvp = 1, sum = 2, basic = 2, multi = 3, preset = 3, phoban = 3 }
 
                 -- =========================================================================
