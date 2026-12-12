@@ -1024,8 +1024,12 @@ local function CreateModUI()
             end)
             if _G.Mod_DisableVisuals == nil then _G.Mod_DisableVisuals = false end
         end
+        _G.Mod_IsKundunMapNow = function()
+            local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+            return m == 250001 or m == 250002 or (string.match(tostring(m), "^270") ~= nil)
+        end
         _G.Mod_IsDisableVisualsActive = function()
-            return (_G.Mod_DisableVisuals == true) or (_G.AutoPick_Enabled == true)
+            return (_G.Mod_DisableVisuals == true) or (_G.AutoPick_Enabled == true and _G.Mod_IsKundunMapNow())
         end
         if _G.AutoPick_Enabled == nil then
             pcall(function()
@@ -10833,7 +10837,7 @@ local function CreateModUI()
                     --        tự động điều hướng nhân vật đến item gần nhất mượt mà.
                     -- =========================================================================
 
-                    if _G.AutoPick_Enabled and _G.Mod_ActiveSpamItems then
+                    if _G.AutoPick_Enabled and _G.Mod_IsKundunMapNow() and _G.Mod_ActiveSpamItems then
                         if _G.AutoPick_Mode == nil then
                             _G.AutoPick_Mode = CS.UnityEngine.PlayerPrefs.GetInt("AutoPick_Mode", 1)
                             if _G.AutoPick_Mode ~= 1 and _G.AutoPick_Mode ~= 2 then
@@ -21685,7 +21689,7 @@ local function CreateModUI()
                 end
 
                 -- 3. TỰ ĐỘNG NHẶT ĐỒ: CHỈ XỬ LÝ KHI NGƯỜI CHƠI BẬT NÚT NHẶT ĐỒ
-                if _G.AutoPick_Enabled then
+                if _G.AutoPick_Enabled and _G.Mod_IsKundunMapNow() then
                     local startTime = CS.UnityEngine.Time.realtimeSinceStartup
                     local interceptTime = os.date("%H:%M:%S")
 
@@ -21748,7 +21752,7 @@ local function CreateModUI()
                     return original_CanAutoPickUpDropItem(self, itemInfo)
                 end
                 local curMap = (_G.SceneData and _G.SceneData.mapId) or 0
-                if _G.AutoPick_Enabled or _G.Mod_AutoOpenGoldenChest_Enabled then
+                if (_G.AutoPick_Enabled and _G.Mod_IsKundunMapNow()) or _G.Mod_AutoOpenGoldenChest_Enabled then
                     return false
                 end
                 return original_CanAutoPickUpDropItem(self, itemInfo)
@@ -21760,7 +21764,7 @@ local function CreateModUI()
                     return original_CanPickUpDropItem(self, itemInfo)
                 end
                 local curMap = (_G.SceneData and _G.SceneData.mapId) or 0
-                if _G.AutoPick_Enabled or _G.Mod_AutoOpenGoldenChest_Enabled then
+                if (_G.AutoPick_Enabled and _G.Mod_IsKundunMapNow()) or _G.Mod_AutoOpenGoldenChest_Enabled then
                     return false
                 end
                 return original_CanPickUpDropItem(self, itemInfo)
