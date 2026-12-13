@@ -6928,6 +6928,26 @@ local function CreateModUI()
 
             _G.Mod_HasMonsterAroundMe = Mod_HasMonsterAroundMe
 
+            -- Sang bãi mới thấy có quái thì đánh và tranh thủ thu hồi/tách đồ 1 lần (giữ giới hạn 10s như cũ, không khi Tự động nhặt đã tự tách)
+            _G.Mod_TryArrivalSmelt = function()
+                if not _G.Mod_ArrivalSmelt then return end
+                local rt = _G.Mod_TrainRotateTarget
+                local me = _G.RoleManager and _G.RoleManager.me
+                if rt and me then
+                    local mx = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
+                    local my = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
+                    local sceneMap = _G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or 0
+                    if math.max(math.abs(mx - rt.x), math.abs(my - rt.y)) > 3 or (rt.map and sceneMap ~= rt.map) then return end
+                end
+                _G.Mod_ArrivalSmelt = nil
+                local now = CS.UnityEngine.Time.realtimeSinceStartup
+                local ap = _G.AutoPick_Enabled and not (_G.Mod_IsKundunMapNow and _G.Mod_IsKundunMapNow())
+                if _G.Mod_PerformBagRecycle and not ap and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
+                    _G.Mod_LastRotateRecycleTime = now
+                    pcall(_G.Mod_PerformBagRecycle)
+                end
+            end
+
             _G.Mod_StartTrainRotateLoop = function()
                 _G.Mod_StartTrackedTimer("TrainSpotRotate", 0.1, -1, function()
                     pcall(function()
@@ -6951,7 +6971,7 @@ local function CreateModUI()
                         if not me or me.isDead then return end
                         -- Đang đánh (có mục tiêu quái/boss còn sống) -> tuyệt đối không xoay bãi
                         local curTarget = me.TargetAvatar
-                        if curTarget and not curTarget.isDead then _G.Mod_TrainEmptyScans = 0 return end
+                        if curTarget and not curTarget.isDead then _G.Mod_TrainEmptyScans = 0; _G.Mod_TryArrivalSmelt() return end
 
                         local trainSpots = _G.Mod_ResolveTrainSpots(coordStr)
                         if #trainSpots < 2 then return end
@@ -6990,7 +7010,7 @@ local function CreateModUI()
 
                         -- Quét 8 ô 1 lần: KHÔNG còn quái -> hút đồ dưới đất -> tele sang bãi kế ngay (không nhích/jiggle).
                         -- Thu hồi đồ rác trong túi để sau khi tới bãi mới (chạy trong lúc đánh), tối đa 1 lần / 10s.
-                        if Mod_HasMonsterAroundMe(8) then return end
+                        if Mod_HasMonsterAroundMe(8) then _G.Mod_TryArrivalSmelt() return end
                         -- Hết quái ở bãi: Auto Boss đang chạy (không phải Auto Hunt) thì nhờ FSM đọc ô nhớ boss TRƯỚC.
                         -- Có boss khả thi -> FSM đi luôn (vòng này đứng yên); không có ("nobody") -> mới hút + sang bãi kế.
                         local sweptAlready = false
@@ -7031,12 +7051,7 @@ local function CreateModUI()
                                 mapId = nxt.map or curMap, line = curLine, x = nxt.x, y = nxt.y
                             })
                             _G.Mod_TrainRotateTarget = { x = nxt.x, y = nxt.y, t = now, map = nxt.map }
-                            if _G.Mod_PerformBagRecycle and not apLoopOn and (now - (_G.Mod_LastRotateRecycleTime or -100)) >= 10.0 then
-                                _G.Mod_LastRotateRecycleTime = now
-                                _G.Mod_StartTrackedTimer("TrainRecycleAfterTele", 1.5, 1, function()
-                                    pcall(_G.Mod_PerformBagRecycle)
-                                end)
-                            end
+                            _G.Mod_ArrivalSmelt = true -- tới bãi mới: thấy có quái thì tách 1 lần (xem Mod_TryArrivalSmelt)
                         end
                     end)
                 end)
@@ -7688,15 +7703,14 @@ local function CreateModUI()
                             -- Đọc ô nhớ dữ liệu boss (luồng ngầm BossDataService nạp). Chỉ ép lấy lại khi dữ liệu cũ quá 15s.
                             _G.Mod_RequestBossData(15)
                             if next(_G.Mod_MapBosses or {}) == nil then
-                                -- Ô nhớ chưa có dữ liệu: chờ phản hồi của lệnh đã gửi (chỉ báo 1 lần, không giới hạn thời gian chờ)
+                                -- Ô nhớ chưa có dữ liệu: chỉ báo 1 lần rồi đi tiếp như "không có boss" (không chờ) -> về bãi farm (chốt chặn cuối)
                                 if not _G.Mod_BossDataWarned then
                                     _G.Mod_BossDataWarned = true
-                                    LogMsg("[BOSS] Chưa có dữ liệu boss từ server - đang chờ phản hồi...")
+                                    LogMsg("[BOSS] Chưa có dữ liệu boss từ server - bỏ qua, đi bãi farm.")
                                 end
-                                _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
-                                return
+                            else
+                                _G.Mod_BossDataWarned = nil
                             end
-                            _G.Mod_BossDataWarned = nil
                         end
 
                         local bestBoss = nil

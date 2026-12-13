@@ -5593,15 +5593,14 @@ local function CreateModUI()
                         -- Đọc ô nhớ dữ liệu boss (luồng ngầm BossDataService nạp). Chỉ ép lấy lại khi dữ liệu cũ quá 15s.
                         _G.Mod_RequestBossData(15)
                         if next(_G.Mod_MapBosses or {}) == nil then
-                            -- Ô nhớ chưa có dữ liệu: chờ phản hồi của lệnh đã gửi (chỉ báo 1 lần, không giới hạn thời gian chờ)
+                            -- Ô nhớ chưa có dữ liệu: chỉ báo 1 lần rồi đi tiếp như "không có boss" (không chờ) -> về bãi farm (chốt chặn cuối)
                             if not _G.Mod_BossDataWarned then
                                 _G.Mod_BossDataWarned = true
-                                LogMsg("[BOSS] Chưa có dữ liệu boss từ server - đang chờ phản hồi...")
+                                LogMsg("[BOSS] Chưa có dữ liệu boss từ server - bỏ qua, đi bãi farm.")
                             end
-                            _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
-                            return
+                        else
+                            _G.Mod_BossDataWarned = nil
                         end
-                        _G.Mod_BossDataWarned = nil
 
                         local bestBoss = nil
                         local bestScore = -1
