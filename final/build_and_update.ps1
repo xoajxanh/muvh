@@ -8,7 +8,7 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 
 # Refresh PATH tu Registry de tu dong nhan dien Python/Java vua moi cai dat ma khong can mo lai console
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
-$version = "213"
+$version = "220"
 # Tu dong xac dinh thu muc goc (Git Root Directory)
 $rootDir = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path "$rootDir\.git")) {
@@ -29,14 +29,15 @@ Write-Host "==========================================================" -Foregro
 
 # 1. Hien thi Menu Chon Che Do Build
 Write-Host "CHON CHE DO BUILD:" -ForegroundColor Yellow
-Write-Host " [1] CLIENT       : Sync 'modified_lua_dev_client' -> Build MU_admin.apk & MU_client.apk (release_client) [MAC DINH]" -ForegroundColor Cyan
-Write-Host " [2] CUSTOMER     : Sync 'modified_lua_dev_customer' -> Build MU_vut_teams.apk (release_customer)" -ForegroundColor Cyan
+Write-Host " [1] CLIENT       : Sync 'modified_lua_dev_client' -> Build MU_admin_v<ver>.apk & 1500k_MOD_MUVH_v<ver>.apk (release_mod) [MAC DINH]" -ForegroundColor Cyan
+Write-Host " [2] CUSTOMER     : Sync 'modified_lua_dev_customer' -> Build 400k_600k_MOD_MUVH_v<ver>.apk (release_mod)" -ForegroundColor Cyan
 Write-Host " [3] NOTIFICATION : Build 'modified_lua_dev_notification' -> Build MU_notification.apk (release_notification)" -ForegroundColor Cyan
 Write-Host " [4] ALL          : Build TAT CA (CLIENT + CUSTOMER + NOTIFICATION + FARM)" -ForegroundColor Cyan
+Write-Host " [11] ADMIN       : Chi build MU_admin_v<ver>.apk tu 'modified_lua_dev_client' (KHONG build client thuong) (release_mod)" -ForegroundColor Cyan
 Write-Host " [5] FARM         : Build 'modified_lua_dev_farm' -> Build MU_farm.apk (release_farm)" -ForegroundColor Cyan
 Write-Host "----------------------------------------------------------" -ForegroundColor Gray
 
-$modeInput = Read-Host "Nhap lua chon (1/2/3/4/5) [Nhan Enter = 1 (CLIENT)]"
+$modeInput = Read-Host "Nhap lua chon (1/2/3/4/5/11) [Nhan Enter = 1 (CLIENT)]"
 
 if ([string]::IsNullOrWhiteSpace($modeInput)) {
     $choice = 1
@@ -232,13 +233,45 @@ with open('$bundlesDst', 'w', encoding='utf-8') as f:
     if (Test-Path $newBundlesDir) { Remove-Item -Path $newBundlesDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# 2b. Tang so phien ban watermark (Modded by ... vX.Y.Z) - MOI BAN CO BO DEM RIENG
+#     Admin + Client dung chung code nen chung 1 bo dem: final\build_version_client.txt
+#     Customer co bo dem rieng:                              final\build_version_customer.txt
+#     Build ban nao thi chi tang bo dem cua ban do (build Client xong build Customer khong lam nhay so cua Client).
+#     Chua co file (hoac xoa file) thi lan build dau tien ra 1.1.0.
+function Get-SavedVersion([string]$file) {
+    if (Test-Path $file) {
+        $t = ([System.IO.File]::ReadAllText($file)).Trim()
+        if ($t -match '^\d+\.\d+\.\d+$') { return $t }
+    }
+    return $null   # chua tung build -> lan build dau tien dung $startVersion
+}
+function Step-Version($v, [string]$startVersion) {
+    if (-not $v) { return $startVersion }
+    $vp = $v.Split('.')
+    return "$($vp[0]).$($vp[1]).$([int]$vp[2] + 1)"
+}
+$startVersion = "1.1.0"   # phien ban cua lan build dau tien (sau do 1.1.1, 1.1.2, ...)
+$versionFileClient   = Join-Path $rootDir "final\build_version_client.txt"
+$versionFileCustomer = Join-Path $rootDir "final\build_version_customer.txt"
+$clientVersion   = Get-SavedVersion $versionFileClient
+$customerVersion = Get-SavedVersion $versionFileCustomer
+if ($choice -eq 1 -or $choice -eq 4 -or $choice -eq 11) {
+    $clientVersion = Step-Version $clientVersion $startVersion
+    [System.IO.File]::WriteAllText($versionFileClient, $clientVersion, $utf8NoBom)
+    Write-Host "-> Phien ban CLIENT/ADMIN build lan nay: v$clientVersion" -ForegroundColor Green
+}
+if ($choice -eq 2 -or $choice -eq 4) {
+    $customerVersion = Step-Version $customerVersion $startVersion
+    [System.IO.File]::WriteAllText($versionFileCustomer, $customerVersion, $utf8NoBom)
+    Write-Host "-> Phien ban CUSTOMER build lan nay: v$customerVersion" -ForegroundColor Green
+}
+
 # 3. Thuc hien quy trinh build theo che do
-$releaseClientDir = Join-Path $rootDir "test_apk\v1\release\release_client"
-$releaseCustomerDir = Join-Path $rootDir "test_apk\v1\release\release_customer"
+$releaseModDir = Join-Path $rootDir "test_apk\v1\release\release_mod"   # Admin + 1500k (Client) + 400k_600k (Customer) gop chung 1 thu muc
 $releaseNotificationDir = Join-Path $rootDir "test_apk\v1\release\release_notification"
 $releaseFarmDir = Join-Path $rootDir "test_apk\v1\release\release_farm"
 
-if ($choice -eq 1 -or $choice -eq 4) {
+if ($choice -eq 1 -or $choice -eq 4 -or $choice -eq 11) {
     # --------------------------------------------------------------------------
     # CLIENT MODE (Sync dev_client -> admin & client)
     # --------------------------------------------------------------------------
@@ -256,7 +289,8 @@ if ($choice -eq 1 -or $choice -eq 4) {
     Copy-Item -Path "$devClientDir\*" -Destination $adminDir -Recurse -Force
     Write-Host "-> Da dong bo code sang: $adminDir" -ForegroundColor Green
 
-    # Don dep va khoi tao thu muc client
+    # Don dep va khoi tao thu muc client (bo qua khi chi build admin)
+    if ($choice -ne 11) {
     if (Test-Path $clientDir) {
         Remove-Item -Path $clientDir -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -274,9 +308,21 @@ if ($choice -eq 1 -or $choice -eq 4) {
     else {
         Write-Host "[CANH BAO] Khong tim thay EmmyluaDebug.lua trong $clientDir de sua isAdmin!" -ForegroundColor Red
     }
+    }
 
-    Build-ApkTask -Ver "admin"  -OutputApkName "MU_admin.apk"  -TargetFolder $releaseClientDir
-    Build-ApkTask -Ver "client" -OutputApkName "MU_client.apk" -TargetFolder $releaseClientDir
+    foreach ($verLua in @((Join-Path $adminDir "EmmyluaDebug.lua"), $clientLua)) {
+        if ($verLua -and (Test-Path $verLua)) {
+            $vc = [System.IO.File]::ReadAllText($verLua, $utf8NoBom)
+            $vc = [System.Text.RegularExpressions.Regex]::Replace($vc, '_G\.Mod_Version = "[^"]*"', "_G.Mod_Version = `"$clientVersion`"")
+            [System.IO.File]::WriteAllText($verLua, $vc, $utf8NoBom)
+        }
+    }
+    Write-Host "-> Da set _G.Mod_Version = $clientVersion cho Admin & Client" -ForegroundColor Green
+
+    Build-ApkTask -Ver "admin"  -OutputApkName "MU_admin_v$($clientVersion).apk"  -TargetFolder $releaseModDir
+    if ($choice -ne 11) {
+        Build-ApkTask -Ver "client" -OutputApkName "1500k_MOD_MUVH_v$($clientVersion).apk" -TargetFolder $releaseModDir
+    }
 }
 
 if ($choice -eq 2 -or $choice -eq 4) {
@@ -309,7 +355,14 @@ if ($choice -eq 2 -or $choice -eq 4) {
         Write-Host "[CANH BAO] Khong tim thay EmmyluaDebug.lua trong $customerDir de sua config!" -ForegroundColor Red
     }
 
-    Build-ApkTask -Ver "customer" -OutputApkName "MU_vut_teams.apk" -TargetFolder $releaseCustomerDir
+    if (Test-Path $customerLua) {
+        $vc = [System.IO.File]::ReadAllText($customerLua, $utf8NoBom)
+        $vc = [System.Text.RegularExpressions.Regex]::Replace($vc, '_G\.Mod_Version = "[^"]*"', "_G.Mod_Version = `"$customerVersion`"")
+        [System.IO.File]::WriteAllText($customerLua, $vc, $utf8NoBom)
+        Write-Host "-> Da set _G.Mod_Version = $customerVersion cho Customer" -ForegroundColor Green
+    }
+
+    Build-ApkTask -Ver "customer" -OutputApkName "400k_600k_MOD_MUVH_v$($customerVersion).apk" -TargetFolder $releaseModDir
 }
 
 if ($choice -eq 3 -or $choice -eq 4) {
