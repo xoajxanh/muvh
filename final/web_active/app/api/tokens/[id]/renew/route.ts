@@ -36,7 +36,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   if (!session) return NextResponse.json({ error: 'Chưa đăng nhập' }, { status: 401 });
   const token = await prisma.token.findUnique({
     where: { id: params.id },
-    include: { children: { where: { isDeleted: false }, orderBy: { createdAt: 'asc' } } },
+    include: {
+      vipPackage: { select: { price: true } },
+      children: { where: { isDeleted: false }, orderBy: { createdAt: 'asc' }, include: { vipPackage: { select: { price: true } } } },
+    },
   });
   if (!token) return NextResponse.json({ error: 'Token không tồn tại' }, { status: 404 });
   if (!canManage(session, token)) {
@@ -47,18 +50,17 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const describe = async (t: any) => {
     const txns = await listTxns(prisma, t.id);
     const cov = computeCoverage(txns, now);
-    const last = cov.last;
     return {
       id: t.id,
       customerName: t.customerName,
       characterUid: t.characterUid,
       deviceSnMd5: t.deviceSnMd5,
       isTest: t.isTest,
-      price: t.price,
+      price: t.vipPackage ? t.vipPackage.price : t.price, // giá gói; token Tùy chỉnh (không gắn gói) thì dùng giá đã lưu
       createdById: t.createdById,
       maxEnd: cov.maxEnd,
       defaultStartAt: defaultStart(cov.maxEnd, now),
-      defaultDays: last ? Math.round(last.days) || 30 : 30,
+      defaultDays: 30, // gia hạn mặc định 1 tháng, không lấy theo số ngày của lần gia hạn trước
       txns: txns.map((x: any) => ({ id: x.id, startAt: x.startAt, endAt: x.endAt })),
     };
   };
