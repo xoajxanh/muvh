@@ -7529,6 +7529,7 @@ local function CreateModUI()
                         -- STATE 1: IDLE / RETURN HOME (Lorencia)
                     elseif _G.Mod_AutoFarmBoss_State == 1 then
                         if currentMapId == 1001 then
+                            _G.Mod_ReturnHome = nil -- đã về Lorencia: reset bậc thang chống kẹt
                             -- Nếu là Boss đa cổng đang trong tiến trình chuyển sang Cổng 2 từ Lorencia
                             local tgt = _G.Mod_AutoFarmBoss_Target
                             if tgt and tgt.triedSecondSpot and tgt.cfg.transferIds and #tgt.cfg.transferIds > 1 then
@@ -7552,7 +7553,33 @@ local function CreateModUI()
                         end
 
                         -- [MOD FEATURE]: Về Lorencia bằng ReqCallFlag (không tốn Bùa Về Thành, không cần mua bùa)
-                        if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag then
+                        -- Chống kẹt "Dịch chuyển - Đang tải bản đồ": KHÔNG gửi lại lệnh mỗi 3s khi chưa đổi map (gửi dồn làm kẹt chuyển cảnh).
+                        -- Bậc thang: 1) ReqCallFlag  2-3) lệnh thoát phó bản (kể cả khi cờ phó bản không báo)  4+) Bùa Về Thành; mỗi bậc cách >= 10s.
+                        local rh = _G.Mod_ReturnHome
+                        if not rh or rh.map ~= currentMapId then
+                            rh = { map = currentMapId, tries = 0, last = -100 }
+                            _G.Mod_ReturnHome = rh
+                        end
+                        if nowRealtime - rh.last < 10 then
+                            _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
+                            return
+                        end
+                        rh.tries = rh.tries + 1
+                        rh.last = nowRealtime
+                        if rh.tries > 8 then rh.tries = 1 end
+                        if rh.tries == 2 or rh.tries == 3 then
+                            LogMsg("Chưa về được Lorencia -> thử lệnh thoát phó bản...")
+                            pcall(function()
+                                if _G.TranScriptController then
+                                    if _G.TranScriptController.ReqExitInstance then _G.TranScriptController.ReqExitInstance() end
+                                    if _G.TranScriptController.ReqExitAllGods then _G.TranScriptController.ReqExitAllGods() end
+                                    if _G.TranScriptController.ReqExitUnionMap then _G.TranScriptController.ReqExitUnionMap() end
+                                end
+                            end)
+                            _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 3.0
+                            return
+                        end
+                        if rh.tries < 4 and _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag then
                             LogMsg("Về Lorencia bằng ReqCallFlag...")
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, { mapId = 1001, line = 1, x = 54, y = 63 })
                             _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 3.0
