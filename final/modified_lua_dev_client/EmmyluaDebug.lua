@@ -17761,6 +17761,7 @@ local function CreateModUI()
             curY = curY - 24
             CreateGoodOptToggle("Set_Armor", "gold10", "Vàng tăng +10%", col1X, curY, optW)
             -- CỤM DƯỚI: TRANG SỨC TRÁC VIỆT (title + chú thích căn giữa popup, 2 cột)
+            goodBotRight = curY
             do
                 curY = math.min(goodBotLeft, goodBotRight)
                 goodTopBot = math.abs(curY) + 26
