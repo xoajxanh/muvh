@@ -6002,7 +6002,7 @@ local function CreateModUI()
             -- Mô tả: Kiểm tra cấp cường hóa, gia cường, tái sinh, khảm ngọc, cấp sao, đồ dung C8+,
             --        hoặc Trang Sức Bộ có kỹ năng đặc thù (specialEffectIds). Luôn bỏ qua không tách & không thu hồi.
             -- =========================================================================
-            local function IsEnhancedEquip(item)
+            local function IsEnhancedEquip(item, ignoreCanSmelt)
                 if not item then return false end
                 local sInfo = item.serverInfo or item.serverData or {}
                 local d = item.data or {}
@@ -6057,7 +6057,7 @@ local function CreateModUI()
                 if star > 0 then return true end
 
                 -- 6. Đồ Dung (canSmelt == true)
-                if sInfo.canSmelt == true or dSInfo.canSmelt == true or item.canSmelt == true then
+                if not ignoreCanSmelt and (sInfo.canSmelt == true or dSInfo.canSmelt == true or item.canSmelt == true) then
                     return true
                 end
 
@@ -6491,6 +6491,55 @@ local function CreateModUI()
             end
             _G.Mod_PerformBagRecycle = PerformBagRecycle
 
+            -- Tách đồ: cửa sổ tier (x = chuyển sinh chính). "tv": x-3..x ; "cs": x-2..x+1. Cột đầu = "<=" (áp cho mọi tier nhỏ hơn).
+            _G.Mod_SmeltX = function()
+                local tag = _G.ModAutoBossConfigTab
+                local an = tag and tonumber(string.match(tag, "%d+"))
+                return _G.Mod_Config_Reincarnation_Primary or an
+                    or (_G.GetPlayerReincarnationLevel and _G.GetPlayerReincarnationLevel()) or 4
+            end
+            _G.Mod_SmeltEffTier = function(t, kind)
+                local first = _G.Mod_SmeltX() - ((kind == "tv") and 3 or 2)
+                if first < 1 then first = 1 end
+                if t < first then return first end
+                return t
+            end
+            _G.Mod_SmeltGet = function(var, def)
+                local cfg = _G.Mod_SmeltConfig
+                if cfg == nil then cfg = {}; _G.Mod_SmeltConfig = cfg end
+                if cfg[var] == nil then
+                    local d = def and 1 or 0
+                    pcall(function() cfg[var] = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_Smelt_" .. var, d) == 1) end)
+                    if cfg[var] == nil then cfg[var] = def and true or false end
+                end
+                return cfg[var]
+            end
+            _G.Mod_SmeltExcList = function(item, tblEquip)
+                local excDesList = {}
+                local sInfo = item.serverInfo or item.serverData or {}
+                local rawExc = item.excellence or sInfo.excellentList or sInfo.excellentInfo or sInfo.excellentAttrs
+                if _G.RoleEquipUtility then
+                    if rawExc and _G.RoleEquipUtility.GetEquipExcellence then
+                        pcall(function() excDesList = _G.RoleEquipUtility.GetEquipExcellence(rawExc, tblEquip) end)
+                    end
+                    if (#excDesList == 0) and _G.RoleEquipUtility.GetEquipExcellenceDesByServerInfo then
+                        pcall(function() excDesList = _G.RoleEquipUtility.GetEquipExcellenceDesByServerInfo(sInfo) end)
+                    end
+                end
+                if (#excDesList == 0) and item.GetEquipExcellenceDesList then
+                    pcall(function() excDesList = item:GetEquipExcellenceDesList() end)
+                end
+                return excDesList
+            end
+            -- Đúng 2 dòng và cả 2 đều là "Tỉ lệ Vàng tăng khi diệt quái" -> không tách
+            _G.Mod_IsOnlyGoldLines = function(list)
+                if not list or #list ~= 2 then return false end
+                for i = 1, 2 do
+                    local s = string.lower(tostring(list[i] or ""))
+                    if not (string.find(s, "vàng", 1, true) and string.find(s, "tăng", 1, true)) then return false end
+                end
+                return true
+            end
             _G.Mod_ExecuteAutoSmelt = function()
                 local items = _G.BagInfoData and _G.BagInfoData.TotalItems
                 if not items then return end
@@ -6543,99 +6592,50 @@ local function CreateModUI()
                             end
 
                             local shouldSmelt = false
+                            local sInfoX = item.serverInfo or item.serverData or {}
+                            local dX = item.data or {}
+                            local dSInfoX = dX.serverInfo or dX.serverData or {}
+                            local isDung = (sInfoX.canSmelt == true or dSInfoX.canSmelt == true or item.canSmelt == true)
+                            local keepGoodVar = nil
+                            local evalTier = tier
 
-                            -- 1. Cấu hình Tách Đồ Trác Việt (Ring_C..., Necklace_C..., Earring_C...)
-                            if _G.Mod_SmeltConfig then
-                                if subType == 18 then
-                                    local varName = "Ring_C" .. tostring(quality)
-                                    if _G.Mod_SmeltConfig[varName] then
-                                        shouldSmelt = true
-                                    end
-                                elseif subType == 19 then
-                                    local varName = "Necklace_C" .. tostring(quality)
-                                    if _G.Mod_SmeltConfig[varName] then
-                                        shouldSmelt = true
-                                    end
-                                elseif subType == 26 then
-                                    local varName = "Earring_C" .. tostring(quality)
-                                    if _G.Mod_SmeltConfig[varName] then
-                                        shouldSmelt = true
-                                    end
+                            if isDung then
+                                -- Phụ Ma (Đồ Dung): chỉ theo cấu hình Fumo_C<tier>, không có giữ dòng ngon
+                                if tier >= 1 and tier <= 15 then
+                                    shouldSmelt = _G.Mod_SmeltGet("Fumo_C" .. _G.Mod_SmeltEffTier(tier, "tv"), false)
                                 end
-
-                                -- 2. Cấu hình Tách Đồ Bộ theo SubType & Tier (Không áp dụng cho Trang Sức Trác Việt 18, 19, 26)
-                                if prefix and tier >= 1 and tier <= 15 then
-                                    local varName = prefix .. "_C" .. tostring(tier)
-                                    if _G.Mod_SmeltConfig[varName] then
-                                        shouldSmelt = true
-                                    end
+                            elseif subType == 18 or subType == 19 or subType == 26 then
+                                -- Trang sức Trác Việt: tier theo quality, cột đầu "<=" áp cho các tier thấp hơn
+                                local qt = (quality and quality > 0) and quality or tier
+                                if qt >= 1 and qt <= 15 then
+                                    local t = _G.Mod_SmeltEffTier(qt, "tv")
+                                    local pf = (subType == 18) and "Ring" or ((subType == 19) and "Necklace" or "Earring")
+                                    shouldSmelt = _G.Mod_SmeltGet(pf .. "_C" .. t, false)
+                                    keepGoodVar = "KeepGoodTV_C" .. t
+                                    evalTier = qt
                                 end
+                            elseif prefix and tier >= 1 and tier <= 15 then
+                                -- Đồ chuyển sinh / Trang sức chuyển sinh
+                                local t = _G.Mod_SmeltEffTier(tier, "cs")
+                                shouldSmelt = _G.Mod_SmeltGet(prefix .. "_C" .. t, false)
+                                keepGoodVar = ((subType >= 34 and subType <= 38) and "KeepGoodJS_C" or "KeepGood_C") .. t
+                            end
 
-                                -- 3. Bộ lọc [Giữ dòng Ngon]
-                                -- =========================================================================
-                                -- [MOD FEATURE]: TÁCH BIỆT GIỮ DÒNG NGON TRÁC VIỆT VÀ ĐỒ BỘ
-                                -- Mô tả: Trang Sức Trác Việt (18, 19, 26) dùng cấu hình KeepGoodTV_C... riêng biệt;
-                                --        Đồ Bộ dùng cấu hình KeepGood_C...
-                                -- =========================================================================
-                                if shouldSmelt then
-                                    local isJewelryTracViet = (subType == 18 or subType == 19 or subType == 26)
-                                    local keepGoodVar = nil
-                                    local evalTier = tier
-                                    if isJewelryTracViet then
-                                        local tvTier = (quality and quality > 0) and quality or tier
-                                        evalTier = tvTier
-                                        if tvTier and tvTier >= 1 and tvTier <= 15 then
-                                            keepGoodVar = "KeepGoodTV_C" .. tostring(tvTier)
-                                        end
-                                    else
-                                        if tier and tier >= 1 and tier <= 15 then
-                                            keepGoodVar = "KeepGood_C" .. tostring(tier)
-                                        end
-                                    end
-
-                                    if keepGoodVar then
-                                        if _G.Mod_SmeltConfig and _G.Mod_SmeltConfig[keepGoodVar] == nil then
-                                            pcall(function()
-                                                _G.Mod_SmeltConfig[keepGoodVar] = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_Smelt_" .. keepGoodVar, 1) == 1)
-                                            end)
-                                            if _G.Mod_SmeltConfig[keepGoodVar] == nil then _G.Mod_SmeltConfig[keepGoodVar] = true end
-                                        end
-                                    end
-
-                                    if keepGoodVar and _G.Mod_SmeltConfig and _G.Mod_SmeltConfig[keepGoodVar] then
-                                        local excDesList = {}
-                                        local sInfo = item.serverInfo or item.serverData or {}
-                                        local rawExc = item.excellence or sInfo.excellentList or sInfo.excellentInfo or
-                                            sInfo.excellentAttrs
-
-                                        if _G.RoleEquipUtility then
-                                            if rawExc and _G.RoleEquipUtility.GetEquipExcellence then
-                                                pcall(function()
-                                                    excDesList = _G.RoleEquipUtility.GetEquipExcellence(rawExc,
-                                                        tblEquip)
-                                                end)
-                                            end
-                                            if (#excDesList == 0) and _G.RoleEquipUtility.GetEquipExcellenceDesByServerInfo then
-                                                pcall(function()
-                                                    excDesList = _G.RoleEquipUtility
-                                                        .GetEquipExcellenceDesByServerInfo(sInfo)
-                                                end)
-                                            end
-                                        end
-                                        if (#excDesList == 0) and item.GetEquipExcellenceDesList then
-                                            pcall(function() excDesList = item:GetEquipExcellenceDesList() end)
-                                        end
-
-                                        local isGood = _G.Mod_IsGoodItem and _G.Mod_IsGoodItem(item, subType, evalTier, excDesList)
-                                        if isGood then
-                                            shouldSmelt = false -- GIỮ LẠI TRONG TÚI
-                                        end
-                                    end
+                            if shouldSmelt then
+                                local excDesList = _G.Mod_SmeltExcList(item, tblEquip)
+                                -- Bộ lọc [Giữ dòng Ngon]
+                                if keepGoodVar and _G.Mod_SmeltGet(keepGoodVar, true) then
+                                    local isGood = _G.Mod_IsGoodItem and _G.Mod_IsGoodItem(item, subType, evalTier, excDesList)
+                                    if isGood then shouldSmelt = false end
+                                end
+                                -- Chỉ có 2 dòng "Tỉ lệ Vàng tăng khi diệt quái" -> giữ lại
+                                if shouldSmelt and _G.Mod_IsOnlyGoldLines(excDesList) then
+                                    shouldSmelt = false
                                 end
                             end
 
-                            -- Bảo vệ tuyệt đối: Đồ đã cường hóa/gia cường không bao giờ bị tách
-                            if IsEnhancedEquip(item) then
+                            -- Bảo vệ tuyệt đối: Đồ đã cường hóa/gia cường không bao giờ bị tách (Phụ Ma bỏ qua điều kiện canSmelt)
+                            if IsEnhancedEquip(item, isDung) then
                                 shouldSmelt = false
                             end
 
@@ -13894,6 +13894,7 @@ local function CreateModUI()
                 for t = 1, 15 do
                     _G.Mod_SmeltConfig["KeepGood_C" .. t] = true
                     _G.Mod_SmeltConfig["KeepGoodTV_C" .. t] = true
+                    _G.Mod_SmeltConfig["KeepGoodJS_C" .. t] = true
                 end
 
                 if _G.Mod_AllUIUpdaters then
@@ -15551,6 +15552,11 @@ local function CreateModUI()
                 ovGo.transform:SetAsLastSibling()
             end
             popup.Close = function() ovGo:SetActive(false) end
+            popup.Resize = function(nw, nh)
+                frRt.sizeDelta = Vector2(nw, nh)
+                tRt.sizeDelta = Vector2(nw - 80, 28)
+                scRt.sizeDelta = Vector2(nw - 20, nh - 52)
+            end
             ovBtn.onClick:AddListener(popup.Close)
             xBtn.onClick:AddListener(popup.Close)
             table.insert(_G.Mod_Popups, popup)
@@ -17302,49 +17308,21 @@ local function CreateModUI()
             --        bổ sung bảng cấu hình trực quan cho Đồ Đeo TV, Trang Sức TV và Đồ Bộ.
             -- =========================================================================
             -- Popup CÀI ĐẶT TÁCH ĐỒ: cột 1 = Tách đồ; cột 2+3 = Quy định dòng ngon
-            local smeltPopup = _G.Mod_CreateModPopup("AutoBossSmelt", "-- CÀI ĐẶT TÁCH ĐỒ --", 700, 610)
+            local smeltPopup = _G.Mod_CreateModPopup("AutoBossSmelt", "-- CÀI ĐẶT TÁCH ĐỒ --", 600, 424)
             local contentGo = smeltPopup.contentGo
             local contentRt = smeltPopup.contentRt
+            local goodPopup = nil -- popup QUY ĐỊNH DÒNG NGON (tạo ở dưới)
 
-            local smeltStartX = 6
-            local btnW = 31
+            local smeltStartX = 8
+            local btnW = 44
             local btnH = 22
             local curY = -48
-            _G.Mod_PopupHeader(contentGo, "[ TÁCH ĐỒ ]", 6, -4, 216)
-            _G.Mod_PopupHeader(contentGo, "[ QUY ĐỊNH DÒNG NGON ]", 232, -4, 442)
-            -- Vạch dọc ngăn khối Tách đồ (trái) và Quy định dòng ngon (phải)
-            do
-                local vdGo = GameObject("SmeltVDivider")
-                vdGo.transform:SetParent(contentGo.transform, false)
-                local vdRt = vdGo:AddComponent(typeof(RectTransform))
-                vdRt.anchorMin, vdRt.anchorMax, vdRt.pivot = Vector2(0, 0), Vector2(0, 1), Vector2(0, 1)
-                vdRt.offsetMin = Vector2(224, 6)
-                vdRt.offsetMax = Vector2(225.5, -4)
-                local vdImg = vdGo:AddComponent(typeof(Image))
-                vdImg.color = Color(0.5, 0.5, 0.5, 0.55)
-                vdImg.raycastTarget = false
-            end
-
-            local title1Go = GameObject("SmeltTitle1")
-            title1Go.transform:SetParent(contentGo.transform, false)
-            local title1Rt = title1Go:AddComponent(typeof(RectTransform))
-            title1Rt.anchorMin, title1Rt.anchorMax, title1Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            title1Rt.anchoredPosition = Vector2(smeltStartX, curY)
-            title1Rt.sizeDelta = Vector2(216, 20)
-            local title1Txt = title1Go:AddComponent(typeof(Text))
-            title1Txt.raycastTarget = true
-            title1Txt.text = "--- TÁCH ĐỒ TRÁC VIỆT ---"
-            title1Txt.color = Color(1, 0.75, 0.2, 1)
-            title1Txt.fontSize = 13
-            title1Txt.alignment = TextAnchor.MiddleLeft
-            if defaultFont then title1Txt.font = defaultFont end
-
             local smeltTogglePool = {}
             local goodOptTogglePool = {}
 
-            local function CreateSmeltToggle(prefix, colIdx, x, y, width, isKeepGood)
-                local varNameDummy = prefix .. "_" .. colIdx .. (isKeepGood and "_KG" or "")
-                local btnGo = GameObject("SmeltToggle_" .. varNameDummy)
+            -- Nút tách / giữ dòng ngon theo tier. kind: "tv" (x-3..x) hoặc "cs" (x-2..x+1)
+            local function CreateSmeltToggle(prefix, linked, kind, colIdx, x, y, width, isKeepGood)
+                local btnGo = GameObject("SmeltToggle_" .. prefix .. "_" .. colIdx .. (isKeepGood and "_KG" or ""))
                 btnGo.transform:SetParent(contentGo.transform, false)
                 local rt = btnGo:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
@@ -17372,156 +17350,135 @@ local function CreateModUI()
                 local btn = btnGo:AddComponent(typeof(Button))
 
                 local itemObj = {
-                    go = btnGo,
-                    bgImg = bgImg,
-                    txt = txt,
-                    btn = btn,
-                    prefix = prefix,
-                    colIdx = colIdx,
-                    isKeepGood = isKeepGood,
-                    varName = nil
+                    go = btnGo, bgImg = bgImg, txt = txt, btn = btn,
+                    prefix = prefix, linked = linked, kind = kind,
+                    colIdx = colIdx, isKeepGood = isKeepGood, varName = nil
                 }
                 table.insert(smeltTogglePool, itemObj)
                 return itemObj
             end
 
-            curY = curY - 25
-            local kgTvLblGo = GameObject("SmeltLbl_KeepGoodTV")
-            kgTvLblGo.transform:SetParent(contentGo.transform, false)
-            local kgTvLblRt = kgTvLblGo:AddComponent(typeof(RectTransform))
-            kgTvLblRt.anchorMin, kgTvLblRt.anchorMax, kgTvLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            kgTvLblRt.anchoredPosition = Vector2(smeltStartX, curY)
-            kgTvLblRt.sizeDelta = Vector2(78, btnH)
-            local kgTvLblTxt = kgTvLblGo:AddComponent(typeof(Text))
-            kgTvLblTxt.raycastTarget = true
-            kgTvLblTxt.text = "GIỮ DÒNG NGON"
-            kgTvLblTxt.color = Color(1, 0.6, 0.2, 1)
-            kgTvLblTxt.fontSize = 10
-            kgTvLblTxt.alignment = TextAnchor.MiddleLeft
-            if defaultFont then kgTvLblTxt.font = defaultFont end
-
-            for colIdx = 1, 4 do
-                CreateSmeltToggle("KeepGoodTV", colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, true)
+            local function SmeltLabel(text, x, y, w, size, color, align, bold)
+                local lGo = GameObject("SmeltLbl_" .. text)
+                lGo.transform:SetParent(contentGo.transform, false)
+                local lRt = lGo:AddComponent(typeof(RectTransform))
+                lRt.anchorMin, lRt.anchorMax, lRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                lRt.anchoredPosition = Vector2(x, y)
+                lRt.sizeDelta = Vector2(w, btnH)
+                local lTxt = lGo:AddComponent(typeof(Text))
+                lTxt.raycastTarget = false
+                lTxt.text = text
+                lTxt.color = color
+                lTxt.fontSize = size
+                lTxt.alignment = align
+                if bold then lTxt.fontStyle = CS.UnityEngine.FontStyle.Bold end
+                if defaultFont then lTxt.font = defaultFont end
+                return lGo
             end
-            curY = curY - 26
 
-            local function CreateTracVietRow(lblText, prefix)
-                local lblGo = GameObject("SmeltLbl_" .. prefix)
-                lblGo.transform:SetParent(contentGo.transform, false)
-                local lblRt = lblGo:AddComponent(typeof(RectTransform))
-                lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                lblRt.anchoredPosition = Vector2(smeltStartX, curY)
-                lblRt.sizeDelta = Vector2(78, btnH)
-                local lblTxt = lblGo:AddComponent(typeof(Text))
-                lblTxt.raycastTarget = true
-                lblTxt.text = lblText
-                lblTxt.color = Color.white
-                lblTxt.fontSize = 12
-                lblTxt.alignment = TextAnchor.MiddleLeft
-                if defaultFont then lblTxt.font = defaultFont end
+            -- Khối: tiêu đề + (hàng GIỮ DÒNG NGON) + các hàng. Trả về y kế tiếp (đáy khối).
+            local function BuildSmeltBlock(title, colX, y, kind, keepPrefix, rows)
+                local lblW, pitch = 84, 46
 
-                for colIdx = 1, 4 do
-                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, false)
+                SmeltLabel(title, colX, y, lblW + pitch * 4 - 2, 13, Color.white, TextAnchor.MiddleCenter, true)
+                y = y - 22
+                if keepPrefix then
+                    SmeltLabel("GIỮ DÒNG NGON", colX, y, lblW, 10, Color(1, 0.6, 0.2, 1), TextAnchor.MiddleLeft)
+                    for ci = 1, 4 do
+                        CreateSmeltToggle(keepPrefix, nil, kind, ci, colX + lblW + (ci - 1) * pitch, y, btnW, true)
+                    end
+                    y = y - 26
                 end
-                curY = curY - 26
-            end
-
-            CreateTracVietRow("NHẪN", "Ring")
-            CreateTracVietRow("DÂY CHUYỀN", "Necklace")
-            CreateTracVietRow("KHUYÊN", "Earring")
-
-            -- 2. VẠCH DASHED NGĂN CÁCH
-            curY = curY - 2
-            local dashGo = GameObject("SmeltDashLine")
-            dashGo.transform:SetParent(contentGo.transform, false)
-            local dashRt = dashGo:AddComponent(typeof(RectTransform))
-            dashRt.anchorMin, dashRt.anchorMax, dashRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            dashRt.anchoredPosition = Vector2(smeltStartX, curY)
-            dashRt.sizeDelta = Vector2(216, 15)
-            local dashTxt = dashGo:AddComponent(typeof(Text))
-            dashTxt.raycastTarget = true
-            dashTxt.text = "- - - - - - - - - - - - - - - - - - - - - - - - - - - -"
-            dashTxt.color = Color(0.6, 0.6, 0.6, 0.8)
-            dashTxt.fontSize = 11
-            dashTxt.alignment = TextAnchor.MiddleCenter
-            if defaultFont then dashTxt.font = defaultFont end
-
-            -- 3. PHẦN 2: TÁCH ĐỒ BỘ & GIỮ DÒNG NGON
-            curY = curY - 18
-            local title2Go = GameObject("SmeltTitle2")
-            title2Go.transform:SetParent(contentGo.transform, false)
-            local title2Rt = title2Go:AddComponent(typeof(RectTransform))
-            title2Rt.anchorMin, title2Rt.anchorMax, title2Rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            title2Rt.anchoredPosition = Vector2(smeltStartX, curY)
-            title2Rt.sizeDelta = Vector2(216, 20)
-            local title2Txt = title2Go:AddComponent(typeof(Text))
-            title2Txt.raycastTarget = true
-            title2Txt.text = "--- TÁCH ĐỒ BỘ & DÒNG NGON ---"
-            title2Txt.color = Color(1, 0.75, 0.2, 1)
-            title2Txt.fontSize = 13
-            title2Txt.alignment = TextAnchor.MiddleLeft
-            if defaultFont then title2Txt.font = defaultFont end
-
-            curY = curY - 25
-            local kgLblGo = GameObject("SmeltLbl_KeepGood")
-            kgLblGo.transform:SetParent(contentGo.transform, false)
-            local kgLblRt = kgLblGo:AddComponent(typeof(RectTransform))
-            kgLblRt.anchorMin, kgLblRt.anchorMax, kgLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            kgLblRt.anchoredPosition = Vector2(smeltStartX, curY)
-            kgLblRt.sizeDelta = Vector2(78, btnH)
-            local kgLblTxt = kgLblGo:AddComponent(typeof(Text))
-            kgLblTxt.raycastTarget = true
-            kgLblTxt.text = "GIỮ DÒNG NGON"
-            kgLblTxt.color = Color(1, 0.6, 0.2, 1)
-            kgLblTxt.fontSize = 10
-            kgLblTxt.alignment = TextAnchor.MiddleLeft
-            if defaultFont then kgLblTxt.font = defaultFont end
-
-            for colIdx = 1, 4 do
-                CreateSmeltToggle("KeepGood", colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, true)
-            end
-            curY = curY - 26
-
-            local equipRows = {
-                { "MŨ", "Hat" },
-                { "ÁO", "Armor" },
-                { "QUẦN", "Pants" },
-                { "BAO TAY", "Gloves" },
-                { "BAO CHÂN", "Boots" },
-                { "VŨ KHÍ", "Weapon" },
-                { "DÂY CHUYỀN", "Necklace2" },
-                { "KHUYÊN TRÁI", "EarringL" },
-                { "KHUYÊN PHẢI", "EarringR" },
-                { "NHẪN TRÁI", "RingL" },
-                { "NHẪN PHẢI", "RingR" },
-            }
-
-            for _, r in ipairs(equipRows) do
-                local label = r[1]
-                local prefix = r[2]
-
-                local lblGo = GameObject("SmeltLbl_" .. prefix)
-                lblGo.transform:SetParent(contentGo.transform, false)
-                local lblRt = lblGo:AddComponent(typeof(RectTransform))
-                lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                lblRt.anchoredPosition = Vector2(smeltStartX, curY)
-                lblRt.sizeDelta = Vector2(78, btnH)
-                local lblTxt = lblGo:AddComponent(typeof(Text))
-                lblTxt.raycastTarget = true
-                lblTxt.text = label
-                lblTxt.color = Color.white
-                lblTxt.fontSize = 11
-                lblTxt.alignment = TextAnchor.MiddleLeft
-                if defaultFont then lblTxt.font = defaultFont end
-
-                for colIdx = 1, 4 do
-                    CreateSmeltToggle(prefix, colIdx, smeltStartX + 80 + (colIdx - 1) * 34, curY, btnW, false)
+                for _, r in ipairs(rows) do
+                    SmeltLabel(r[1], colX, y, lblW, 11, Color.white, TextAnchor.MiddleLeft)
+                    for ci = 1, 4 do
+                        CreateSmeltToggle(r[2], r[3], kind, ci, colX + lblW + (ci - 1) * pitch, y, btnW, false)
+                    end
+                    y = y - 26
                 end
-                curY = curY - 24
+                return y
+            end
+
+            local leftX, rightX = 8, 302
+            _G.Mod_PopupHeader(contentGo, "[ TÁCH ĐỒ ]", 8, -4, 570)
+            local leftBottom, rightBottom
+            do
+                local y = -32
+                -- Trái: Trang sức Trác Việt, rồi Đồ chuyển sinh
+                y = BuildSmeltBlock("TRANG SỨC TRÁC VIỆT", leftX, y, "tv", "KeepGoodTV", {
+                    { "NHẪN", "Ring" },
+                    { "DÂY CHUYỀN", "Necklace" },
+                    { "KHUYÊN TAI", "Earring" },
+                })
+                y = y - 10
+                y = BuildSmeltBlock("ĐỒ CHUYỂN SINH", leftX, y, "cs", "KeepGood", {
+                    { "VŨ KHÍ", "Weapon" },
+                    { "NÓN", "Hat" },
+                    { "ÁO", "Armor" },
+                    { "QUẦN", "Pants" },
+                    { "TAY", "Gloves" },
+                    { "CHÂN", "Boots" },
+                })
+                leftBottom = y
+                -- Phải: Trang sức chuyển sinh, rồi Thuộc tính khác
+                local y2 = -32
+                y2 = BuildSmeltBlock("TRANG SỨC CHUYỂN SINH", rightX, y2, "cs", "KeepGoodJS", {
+                    { "NHẪN", "RingL", "RingR" },
+                    { "DÂY CHUYỀN", "Necklace2" },
+                    { "KHUYÊN TAI", "EarringL", "EarringR" },
+                })
+                y2 = y2 - 10
+                y2 = BuildSmeltBlock("THUỘC TÍNH KHÁC", rightX, y2, "tv", nil, {
+                    { "PHỤ MA", "Fumo" },
+                })
+                rightBottom = y2
+            end
+            -- Chiều cao vừa đủ (đáy = dòng cuối của cột trái)
+            local smeltBottom = math.abs(leftBottom) + 2
+            contentRt.sizeDelta = Vector2(0, smeltBottom)
+            smeltPopup.Resize(600, smeltBottom + 52)
+
+            -- Vạch dọc ngăn 2 cột
+            do
+                local vdGo = GameObject("SmeltVDivider")
+                vdGo.transform:SetParent(contentGo.transform, false)
+                local vdRt = vdGo:AddComponent(typeof(RectTransform))
+                vdRt.anchorMin, vdRt.anchorMax, vdRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                vdRt.anchoredPosition = Vector2(291, -30)
+                vdRt.sizeDelta = Vector2(1.5, smeltBottom - 34)
+                local vdImg = vdGo:AddComponent(typeof(Image))
+                vdImg.color = Color(0.5, 0.5, 0.5, 0.55)
+                vdImg.raycastTarget = false
+            end
+
+            -- Nút mở popup QUY ĐỊNH DÒNG NGON: ghim đáy cột phải
+            do
+                local gbGo = GameObject("SmeltOpenGoodOptBtn")
+                gbGo.transform:SetParent(contentGo.transform, false)
+                local gbRt = gbGo:AddComponent(typeof(RectTransform))
+                gbRt.anchorMin, gbRt.anchorMax, gbRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                gbRt.sizeDelta = Vector2(268, 34)
+                gbRt.anchoredPosition = Vector2(rightX, -(smeltBottom - 2) + 34 + 4)
+                local gbImg = gbGo:AddComponent(typeof(Image))
+                gbImg.color = Color(0.18, 0.32, 0.5, 1)
+                local gbTxtGo = GameObject("Text")
+                gbTxtGo.transform:SetParent(gbGo.transform, false)
+                local gbTxtRt = gbTxtGo:AddComponent(typeof(RectTransform))
+                gbTxtRt.anchorMin, gbTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                gbTxtRt.sizeDelta = Vector2(0, 0)
+                local gbTxt = gbTxtGo:AddComponent(typeof(Text))
+                gbTxt.raycastTarget = false
+                gbTxt.text = "[ QUY ĐỊNH DÒNG NGON ]"
+                gbTxt.color = Color.white
+                gbTxt.fontSize = 13
+                gbTxt.alignment = TextAnchor.MiddleCenter
+                if defaultFont then gbTxt.font = defaultFont end
+                local gbBtn = gbGo:AddComponent(typeof(Button))
+                gbBtn.targetGraphic = gbImg
+                gbBtn.onClick:AddListener(function() if goodPopup then goodPopup.Open() end end)
             end
 
             -- Nút TÁCH NGAY thủ công (nằm ở tab, bên cạnh nút CÀI ĐẶT mở popup tách đồ)
-            local bot1 = curY
             local manualSmeltBtnGo = GameObject("SmeltManualBtn")
             manualSmeltBtnGo.transform:SetParent(panelGo.transform, false)
             table.insert(_G.AutoBossUIList, manualSmeltBtnGo)
@@ -17565,32 +17522,36 @@ local function CreateModUI()
             end)
 
             -- =========================================================================
-            -- [MOD FEATURE]: BẢNG CẤU HÌNH DÒNG NGON (DYNAMIC GOOD OPTIONS UI)
+            -- [MOD FEATURE]: POPUP QUY ĐỊNH DÒNG NGON (DYNAMIC GOOD OPTIONS UI)
             -- =========================================================================
-            -- Cột 2 + 3: QUY ĐỊNH DÒNG NGON (tiêu đề chung ở trên)
-            smeltStartX = 232
-            curY = -24
+            goodPopup = _G.Mod_CreateModPopup("AutoBossGoodOpt", "-- QUY ĐỊNH DÒNG NGON --", 560, 500)
+            contentGo = goodPopup.contentGo
+            contentRt = goodPopup.contentRt
+            smeltStartX = 20
+            curY = -4
             local safetyShieldNoteGo = GameObject("SafetyShieldNote")
             safetyShieldNoteGo.transform:SetParent(contentGo.transform, false)
             local ssnRt = safetyShieldNoteGo:AddComponent(typeof(RectTransform))
             ssnRt.anchorMin, ssnRt.anchorMax, ssnRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            ssnRt.anchoredPosition = Vector2(smeltStartX, curY)
-            ssnRt.sizeDelta = Vector2(442, 16)
+            ssnRt.anchoredPosition = Vector2(8, curY)
+            ssnRt.sizeDelta = Vector2(524, 16)
             local ssnTxt = safetyShieldNoteGo:AddComponent(typeof(Text))
-            ssnTxt.raycastTarget = true
-            ssnTxt.text = "* Luôn giữ đồ Cường Hóa, Nâng Cấp, Skill Bộ"
+            ssnTxt.raycastTarget = false
+            ssnTxt.text = "*** Luôn giữ đồ Cường Hóa, Nâng Cấp, Skill Bộ ***"
             ssnTxt.color = Color(0.4, 0.85, 0.5, 1)
-            ssnTxt.fontSize = 10
+            ssnTxt.fontSize = 11
             ssnTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then ssnTxt.font = defaultFont end
-            curY = -22
+            curY = -4
 
             local lastElementWasToggle = false
             local isFirstSection = true
 
+            -- cat: tên nhóm hoặc danh sách nhóm (bật/tắt đồng thời, nhóm đầu quyết định trạng thái hiển thị)
             local function CreateGoodOptToggle(cat, key, label, x, y, width)
                 lastElementWasToggle = true
-                local btnGo = GameObject("GoodOptToggle_" .. cat .. "_" .. key)
+                local cats = (type(cat) == "table") and cat or { cat }
+                local btnGo = GameObject("GoodOptToggle_" .. cats[1] .. "_" .. key)
                 btnGo.transform:SetParent(contentGo.transform, false)
                 local rt = btnGo:AddComponent(typeof(RectTransform))
                 rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
@@ -17619,7 +17580,7 @@ local function CreateModUI()
                 local btn = btnGo:AddComponent(typeof(Button))
 
                 local function updateVisual()
-                    local isChecked = _G.Mod_GetGoodOpt and _G.Mod_GetGoodOpt(cat, key)
+                    local isChecked = _G.Mod_GetGoodOpt and _G.Mod_GetGoodOpt(cats[1], key)
                     if isChecked then
                         bgImg.color = Color(0.15, 0.55, 0.25, 1)
                         txt.color = Color.white
@@ -17631,8 +17592,10 @@ local function CreateModUI()
                 updateVisual()
 
                 btn.onClick:AddListener(function()
-                    local curVal = _G.Mod_GetGoodOpt and _G.Mod_GetGoodOpt(cat, key)
-                    if _G.Mod_SetGoodOpt then _G.Mod_SetGoodOpt(cat, key, not curVal) end
+                    local curVal = _G.Mod_GetGoodOpt and _G.Mod_GetGoodOpt(cats[1], key)
+                    if _G.Mod_SetGoodOpt then
+                        for _, c in ipairs(cats) do _G.Mod_SetGoodOpt(c, key, not curVal) end
+                    end
                     updateVisual()
                 end)
 
@@ -17656,11 +17619,12 @@ local function CreateModUI()
                 sRt.anchoredPosition = Vector2(smeltStartX, curY)
                 sRt.sizeDelta = Vector2(216, 20)
                 local sTxt = sGo:AddComponent(typeof(Text))
-                sTxt.raycastTarget = true
+                sTxt.raycastTarget = false
                 sTxt.text = titleText
-                sTxt.color = Color(1, 0.75, 0.2, 1)
+                sTxt.color = Color.white
                 sTxt.fontSize = 14
-                sTxt.alignment = TextAnchor.MiddleLeft
+                sTxt.fontStyle = CS.UnityEngine.FontStyle.Bold
+                sTxt.alignment = TextAnchor.MiddleCenter
                 if defaultFont then sTxt.font = defaultFont end
 
                 if noteText and noteText ~= "" then
@@ -17672,11 +17636,11 @@ local function CreateModUI()
                     nRt.anchoredPosition = Vector2(smeltStartX, curY)
                     nRt.sizeDelta = Vector2(216, 16)
                     local nTxt = nGo:AddComponent(typeof(Text))
-                    nTxt.raycastTarget = true
+                    nTxt.raycastTarget = false
                     nTxt.text = noteText
                     nTxt.color = Color(0.7, 0.7, 0.7, 1)
                     nTxt.fontSize = 10
-                    nTxt.alignment = TextAnchor.MiddleLeft
+                    nTxt.alignment = TextAnchor.MiddleCenter
                     if defaultFont then nTxt.font = defaultFont end
                 end
             end
@@ -17696,7 +17660,7 @@ local function CreateModUI()
                 lblRt.anchoredPosition = Vector2(smeltStartX, curY)
                 lblRt.sizeDelta = Vector2(216, 18)
                 local lblTxt = lblGo:AddComponent(typeof(Text))
-                lblTxt.raycastTarget = true
+                lblTxt.raycastTarget = false
                 lblTxt.text = subText
                 lblTxt.color = Color(0.4, 0.9, 1, 1)
                 lblTxt.fontSize = 11
@@ -17707,11 +17671,12 @@ local function CreateModUI()
             local optW = 106
             local col1X = smeltStartX
             local col2X = smeltStartX + 110
+            local goodBotLeft, goodBotRight
 
-            -- NHÓM 1: ĐỒ ĐEO TRÁC VIỆT
-            CreateSectionHeader("--- ĐỒ ĐEO TRÁC VIỆT ---", "(Giữ khi có ít nhất 1 dòng chính VÀ 1 dòng phụ)")
+            -- CỘT TRÁI: ĐỒ TRÁC VIỆT + TRANG SỨC TRÁC VIỆT
+            CreateSectionHeader("ĐỒ TRÁC VIỆT", "(Giữ khi có một loại Dòng 1 và Dòng 2)")
 
-            CreateSubLabel("Vũ khí - Dòng chính:")
+            CreateSubLabel("Vũ khí - Dòng 1:")
             curY = curY - 22
             CreateGoodOptToggle("EquipTV_Weapon_Main", "atk2", "Tấn công +2.0%", col1X, curY, optW)
             CreateGoodOptToggle("EquipTV_Weapon_Main", "speed7", "Công tốc +7", col2X, curY, optW)
@@ -17719,7 +17684,7 @@ local function CreateModUI()
             CreateGoodOptToggle("EquipTV_Weapon_Main", "crit10", "Đòn TV +10.0%", col1X, curY, optW)
             CreateGoodOptToggle("EquipTV_Weapon_Main", "atk_lv20", "Atk +cấp/20", col2X, curY, optW)
 
-            CreateSubLabel("Vũ khí - Dòng phụ:")
+            CreateSubLabel("Vũ khí - Dòng 2:")
             curY = curY - 22
             CreateGoodOptToggle("EquipTV_Weapon_Sub", "atk2", "Tấn công +2.0%", col1X, curY, optW)
             CreateGoodOptToggle("EquipTV_Weapon_Sub", "speed7", "Công tốc +7", col2X, curY, optW)
@@ -17727,7 +17692,7 @@ local function CreateModUI()
             CreateGoodOptToggle("EquipTV_Weapon_Sub", "crit10", "Đòn TV +10.0%", col1X, curY, optW)
             CreateGoodOptToggle("EquipTV_Weapon_Sub", "atk_lv20", "Atk +cấp/20", col2X, curY, optW)
 
-            CreateSubLabel("Trang phục - Dòng chính:")
+            CreateSubLabel("Trang phục - Dòng 1:")
             curY = curY - 22
             CreateGoodOptToggle("EquipTV_Armor_Main", "hp4", "HP tối đa +4.0%", col1X, curY, optW)
             CreateGoodOptToggle("EquipTV_Armor_Main", "def10", "Phòng ngự +10%", col2X, curY, optW)
@@ -17735,7 +17700,7 @@ local function CreateModUI()
             CreateGoodOptToggle("EquipTV_Armor_Main", "reflect5", "Phản DMG +5.0%", col1X, curY, optW)
             CreateGoodOptToggle("EquipTV_Armor_Main", "gold10", "Vàng tăng +10%", col2X, curY, optW)
 
-            CreateSubLabel("Trang phục - Dòng phụ:")
+            CreateSubLabel("Trang phục - Dòng 2:")
             curY = curY - 22
             CreateGoodOptToggle("EquipTV_Armor_Sub", "hp4", "HP tối đa +4.0%", col1X, curY, optW)
             CreateGoodOptToggle("EquipTV_Armor_Sub", "def10", "Phòng ngự +10%", col2X, curY, optW)
@@ -17743,69 +17708,17 @@ local function CreateModUI()
             CreateGoodOptToggle("EquipTV_Armor_Sub", "reflect5", "Phản DMG +5.0%", col1X, curY, optW)
             CreateGoodOptToggle("EquipTV_Armor_Sub", "gold10", "Vàng tăng +10%", col2X, curY, optW)
 
-            -- NHÓM 2: TRANG SỨC TRÁC VIỆT
-            CreateSectionHeader("--- TRANG SỨC TRÁC VIỆT ---", "(Chỉ giữ khi 100% dòng thuộc danh sách chọn)")
+            CreateSectionHeader("TRANG SỨC TRÁC VIỆT", "(Giữ khi 100% dòng thuộc danh sách chọn)")
 
-            CreateSubLabel("Nhẫn:")
+            CreateSubLabel("Nhẫn / Dây chuyền:")
             curY = curY - 22
-            CreateGoodOptToggle("JewelryTV_Ring", "speed2", "Công tốc +2", col1X, curY, optW)
-            CreateGoodOptToggle("JewelryTV_Ring", "atk1", "Tấn công +1.0%", col2X, curY, optW)
+            local tvRN = { "JewelryTV_Ring", "JewelryTV_Necklace" }
+            CreateGoodOptToggle(tvRN, "speed2", "Công tốc +2", col1X, curY, optW)
+            CreateGoodOptToggle(tvRN, "atk1", "Tấn công +1.0%", col2X, curY, optW)
             curY = curY - 24
-            CreateGoodOptToggle("JewelryTV_Ring", "crit3", "Đòn TV +3.0%", col1X, curY, optW)
-            CreateGoodOptToggle("JewelryTV_Ring", "atk_lv20", "Atk +cấp/20", col2X, curY, optW)
+            CreateGoodOptToggle(tvRN, "crit3", "Đòn TV +3.0%", col1X, curY, optW)
+            CreateGoodOptToggle(tvRN, "atk_lv20", "Atk +cấp/20", col2X, curY, optW)
 
-            CreateSubLabel("Dây chuyền:")
-            curY = curY - 22
-            CreateGoodOptToggle("JewelryTV_Necklace", "speed2", "Công tốc +2", col1X, curY, optW)
-            CreateGoodOptToggle("JewelryTV_Necklace", "atk1", "Tấn công +1.0%", col2X, curY, optW)
-            curY = curY - 24
-            CreateGoodOptToggle("JewelryTV_Necklace", "crit3", "Đòn TV +3.0%", col1X, curY, optW)
-            CreateGoodOptToggle("JewelryTV_Necklace", "atk_lv20", "Atk +cấp/20", col2X, curY, optW)
-
-
-            -- NHÓM 3: ĐỒ BỘ (cột 3)
-            local bot2 = curY
-            smeltStartX = 458
-            col1X = 458
-            col2X = 568
-            curY = -22
-            isFirstSection = true
-            lastElementWasToggle = false
-            CreateSectionHeader("--- ĐỒ BỘ (SET EQUIPMENT) ---", "(Chỉ giữ khi 100% dòng thuộc danh sách chọn)")
-
-            CreateSubLabel("Vũ khí Bộ:")
-            curY = curY - 22
-            CreateGoodOptToggle("Set_Weapon", "atk2", "Tấn công +2.0%", col1X, curY, optW)
-            CreateGoodOptToggle("Set_Weapon", "speed7", "Công tốc +7", col2X, curY, optW)
-            curY = curY - 24
-            CreateGoodOptToggle("Set_Weapon", "crit10", "Đòn TV +10.0%", col1X, curY, optW)
-            CreateGoodOptToggle("Set_Weapon", "atk_lv20", "Atk +cấp/20", col2X, curY, optW)
-
-            CreateSubLabel("Trang phục Bộ (Mũ, Áo, Quần, Tay, Chân):")
-            curY = curY - 22
-            CreateGoodOptToggle("Set_Armor", "dmgred4", "ST giảm +4.0%", col1X, curY, optW)
-            CreateGoodOptToggle("Set_Armor", "hp4", "HP tối đa +4.0%", col2X, curY, optW)
-            curY = curY - 24
-            CreateGoodOptToggle("Set_Armor", "def10", "Phòng ngự +10%", col1X, curY, optW)
-            CreateGoodOptToggle("Set_Armor", "reflect5", "Phản DMG +5.0%", col2X, curY, optW)
-            curY = curY - 24
-            CreateGoodOptToggle("Set_Armor", "gold10", "Vàng tăng +10%", col1X, curY, optW)
-
-            CreateSubLabel("Nhẫn, Dây chuyền Bộ:")
-            curY = curY - 22
-            CreateGoodOptToggle("Set_RingNecklace", "atk2", "Tấn công +2.0%", col1X, curY, optW)
-            CreateGoodOptToggle("Set_RingNecklace", "speed3", "Công Tốc +3", col2X, curY, optW)
-
-            CreateSubLabel("Khuyên Bộ:")
-            curY = curY - 22
-            CreateGoodOptToggle("Set_Earring", "hp3", "HP tối đa +3.0%", col1X, curY, optW)
-            CreateGoodOptToggle("Set_Earring", "def4", "Phòng ngự +4.0%", col2X, curY, optW)
-            curY = curY - 24
-            CreateGoodOptToggle("Set_Earring", "reflect2", "Phản DMG +2.0%", col1X, curY, optW)
-            CreateGoodOptToggle("Set_Earring", "gold10", "Vàng tăng +10%", col2X, curY, optW)
-
-            -- Khuyên tai Trác Việt: chuyển sang cột 3 (cột 2 đã dài, cột 3 còn thừa chỗ)
-            CreateSectionHeader("--- KHUYÊN TAI TRÁC VIỆT ---", "(Chỉ giữ khi 100% dòng thuộc danh sách chọn)")
             CreateSubLabel("Khuyên tai:")
             curY = curY - 22
             CreateGoodOptToggle("JewelryTV_Earring", "reflect4", "Phản DMG +4.0%", col1X, curY, optW)
@@ -17815,9 +17728,63 @@ local function CreateModUI()
             CreateGoodOptToggle("JewelryTV_Earring", "def5", "Phòng ngự +5.0%", col2X, curY, optW)
             curY = curY - 24
             CreateGoodOptToggle("JewelryTV_Earring", "gold5", "Vàng tăng +5.0%", col1X, curY, optW)
+            goodBotLeft = curY
 
-            local maxBot = math.max(math.abs(bot1), math.abs(bot2), math.abs(curY))
-            contentRt.sizeDelta = Vector2(0, maxBot + 34)
+            -- CỘT PHẢI: ĐỒ CHUYỂN SINH
+            smeltStartX = 300
+            col1X = 300
+            col2X = 410
+            curY = -4
+            isFirstSection = true
+            lastElementWasToggle = false
+            CreateSectionHeader("ĐỒ CHUYỂN SINH", "(Giữ khi 100% dòng thuộc danh sách chọn)")
+
+            CreateSubLabel("Nhẫn / Dây chuyền:")
+            curY = curY - 22
+            CreateGoodOptToggle("Set_RingNecklace", "atk2", "Tấn công +2.0%", col1X, curY, optW)
+            CreateGoodOptToggle("Set_RingNecklace", "speed3", "Công Tốc +3", col2X, curY, optW)
+
+            CreateSubLabel("Khuyên tai:")
+            curY = curY - 22
+            CreateGoodOptToggle("Set_Earring", "hp3", "HP tối đa +3.0%", col1X, curY, optW)
+            CreateGoodOptToggle("Set_Earring", "def4", "Phòng ngự +4.0%", col2X, curY, optW)
+            curY = curY - 24
+            CreateGoodOptToggle("Set_Earring", "reflect2", "Phản DMG +2.0%", col1X, curY, optW)
+            CreateGoodOptToggle("Set_Earring", "gold10", "Vàng tăng +10%", col2X, curY, optW)
+
+            CreateSubLabel("Vũ khí:")
+            curY = curY - 22
+            CreateGoodOptToggle("Set_Weapon", "atk2", "Tấn công +2.0%", col1X, curY, optW)
+            CreateGoodOptToggle("Set_Weapon", "speed7", "Công tốc +7", col2X, curY, optW)
+            curY = curY - 24
+            CreateGoodOptToggle("Set_Weapon", "crit10", "Đòn TV +10.0%", col1X, curY, optW)
+            CreateGoodOptToggle("Set_Weapon", "atk_lv20", "Atk +cấp/20", col2X, curY, optW)
+
+            CreateSubLabel("Trang phục (Nón, Áo, Quần, Tay, Chân):")
+            curY = curY - 22
+            CreateGoodOptToggle("Set_Armor", "dmgred4", "ST giảm +4.0%", col1X, curY, optW)
+            CreateGoodOptToggle("Set_Armor", "hp4", "HP tối đa +4.0%", col2X, curY, optW)
+            curY = curY - 24
+            CreateGoodOptToggle("Set_Armor", "def10", "Phòng ngự +10%", col1X, curY, optW)
+            CreateGoodOptToggle("Set_Armor", "reflect5", "Phản DMG +5.0%", col2X, curY, optW)
+            curY = curY - 24
+            CreateGoodOptToggle("Set_Armor", "gold10", "Vàng tăng +10%", col1X, curY, optW)
+            goodBotRight = curY
+
+            do
+                local goodBottom = math.max(math.abs(goodBotLeft), math.abs(goodBotRight)) + 28
+                contentRt.sizeDelta = Vector2(0, goodBottom)
+                goodPopup.Resize(560, goodBottom + 52)
+                local vdGo = GameObject("GoodOptVDivider")
+                vdGo.transform:SetParent(contentGo.transform, false)
+                local vdRt = vdGo:AddComponent(typeof(RectTransform))
+                vdRt.anchorMin, vdRt.anchorMax, vdRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                vdRt.anchoredPosition = Vector2(268, -26)
+                vdRt.sizeDelta = Vector2(1.5, goodBottom - 30)
+                local vdImg = vdGo:AddComponent(typeof(Image))
+                vdImg.color = Color(0.5, 0.5, 0.5, 0.55)
+                vdImg.raycastTarget = false
+            end
 
             -- Vạch ngăn cách phần cấu hình (trên) và tab cấu hình boss (dưới)
             do
@@ -17995,54 +17962,50 @@ local function CreateModUI()
                     or (GetPlayerReincarnationLevel and GetPlayerReincarnationLevel())
                     or 4
 
-                -- =========================================================================
-                -- [MOD FEATURE]: CÂN BẰNG 4 CỘT TRÁC VIỆT (x-3, x-2, x-1, x)
-                -- Mô tả: Mở rộng 4 cột cho Trác Việt và Giữ Dòng Ngon Trác Việt cân xứng với Đồ Bộ
-                -- =========================================================================
-                -- Trác Việt (4 nút): x-3, x-2, x-1, x (Ví dụ: C10 chính -> C7, C8, C9, C10)
-                local tracVietTiers = {}
-                for _, offset in ipairs({ 3, 2, 1, 0 }) do
-                    local tierNum = x - offset
-                    if tierNum >= 1 and tierNum <= 15 then
-                        table.insert(tracVietTiers, "C" .. tostring(tierNum))
+                -- Cửa sổ tier: "tv" = x-3..x (Trác Việt/Phụ ma), "cs" = x-2..x+1 (Chuyển sinh). Cột 1 hiển thị "<=Cn" (áp cho mọi tier <= n).
+                local function BuildSmeltTiers(offs)
+                    local list = {}
+                    for _, offset in ipairs(offs) do
+                        local tierNum = x - offset
+                        if tierNum >= 1 and tierNum <= 15 then
+                            table.insert(list, "C" .. tostring(tierNum))
+                        end
                     end
+                    if #list == 0 then table.insert(list, "C" .. tostring(x)) end
+                    return list
                 end
-                if #tracVietTiers == 0 then table.insert(tracVietTiers, "C" .. tostring(x)) end
+                local tvTiers = BuildSmeltTiers({ 3, 2, 1, 0 })
+                local csTiers = BuildSmeltTiers({ 2, 1, 0, -1 })
 
-                -- Đồ Bộ & Giữ Dòng Ngon (4 nút): x-2, x-1, x, x+1 (Ví dụ: C9 chính -> C7, C8, C9, C10)
-                local doBoTiers = {}
-                for _, offset in ipairs({ 2, 1, 0, -1 }) do
-                    local tierNum = x - offset
-                    if tierNum >= 1 and tierNum <= 15 then
-                        table.insert(doBoTiers, "C" .. tostring(tierNum))
+                if _G.Mod_SmeltConfig == nil then _G.Mod_SmeltConfig = {} end
+                local function LoadSmeltVar(vn, def)
+                    if _G.Mod_SmeltConfig[vn] == nil then
+                        pcall(function() _G.Mod_SmeltConfig[vn] = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_Smelt_" .. vn, def) == 1) end)
+                        if _G.Mod_SmeltConfig[vn] == nil then _G.Mod_SmeltConfig[vn] = (def == 1) end
                     end
                 end
-                if #doBoTiers == 0 then table.insert(doBoTiers, "C" .. tostring(x)) end
 
                 -- Refresh all Smelt Toggles in pool
                 for _, toggleItem in ipairs(smeltTogglePool) do
-                    local isTracVietPrefix = (toggleItem.prefix == "Ring" or toggleItem.prefix == "Necklace" or toggleItem.prefix == "Earring" or toggleItem.prefix == "KeepGoodTV")
-                    local tiersList = isTracVietPrefix and tracVietTiers or doBoTiers
+                    local tiersList = (toggleItem.kind == "tv") and tvTiers or csTiers
                     local tag = tiersList[toggleItem.colIdx]
                     if tag then
                         toggleItem.go:SetActive(true)
-                        toggleItem.txt.text = tag
+                        toggleItem.txt.text = (toggleItem.colIdx == 1 and "<=" or "") .. tag
                         local varName = toggleItem.prefix .. "_" .. tag
+                        local varName2 = toggleItem.linked and (toggleItem.linked .. "_" .. tag) or nil
                         toggleItem.varName = varName
 
                         local defaultVal = toggleItem.isKeepGood and 1 or 0
-                        if _G.Mod_SmeltConfig == nil then _G.Mod_SmeltConfig = {} end
-                        if _G.Mod_SmeltConfig[varName] == nil then
-                            pcall(function() _G.Mod_SmeltConfig[varName] = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_Smelt_" .. varName, defaultVal) == 1) end)
-                            if _G.Mod_SmeltConfig[varName] == nil then _G.Mod_SmeltConfig[varName] = (defaultVal == 1) end
-                        end
+                        LoadSmeltVar(varName, defaultVal)
+                        if varName2 then LoadSmeltVar(varName2, defaultVal) end
 
                         local function updateToggleVisual()
                             if _G.Mod_SmeltConfig[varName] then
                                 if toggleItem.isKeepGood then
-                                    toggleItem.bgImg.color = Color(0.8, 0.5, 0.1, 1)
+                                    toggleItem.bgImg.color = Color(0.85, 0.5, 0.1, 1) -- giữ dòng ngon: cam
                                 else
-                                    toggleItem.bgImg.color = Color(0.2, 0.6, 0.2, 1)
+                                    toggleItem.bgImg.color = Color(0.8, 0.2, 0.2, 1) -- tách: đỏ
                                 end
                                 toggleItem.txt.color = Color.white
                             else
@@ -18054,9 +18017,12 @@ local function CreateModUI()
 
                         toggleItem.btn.onClick:RemoveAllListeners()
                         toggleItem.btn.onClick:AddListener(function()
-                            _G.Mod_SmeltConfig[varName] = not _G.Mod_SmeltConfig[varName]
+                            local newVal = not _G.Mod_SmeltConfig[varName]
+                            _G.Mod_SmeltConfig[varName] = newVal
+                            if varName2 then _G.Mod_SmeltConfig[varName2] = newVal end
                             pcall(function()
-                                CS.UnityEngine.PlayerPrefs.SetInt("Mod_Smelt_" .. varName, _G.Mod_SmeltConfig[varName] and 1 or 0)
+                                CS.UnityEngine.PlayerPrefs.SetInt("Mod_Smelt_" .. varName, newVal and 1 or 0)
+                                if varName2 then CS.UnityEngine.PlayerPrefs.SetInt("Mod_Smelt_" .. varName2, newVal and 1 or 0) end
                                 CS.UnityEngine.PlayerPrefs.Save()
                             end)
                             updateToggleVisual()
