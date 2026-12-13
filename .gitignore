@@ -13,6 +13,8 @@ final/excute_test/exec_cmd.ps1
 final/excute_test/input.txt
 final/excute_test/input.luac
 final/excute_test/output.txt
+final/excute_test/input_*_bak.txt
+final/excute_test/test_scripts/test_vip_*.lua
 
 
 # Next.js & Node.js Dependencies & Builds
