@@ -6953,12 +6953,34 @@ local function CreateModUI()
                         -- Quét 8 ô 1 lần: KHÔNG còn quái -> hút đồ dưới đất -> tele sang bãi kế ngay (không nhích/jiggle).
                         -- Thu hồi đồ rác trong túi để sau khi tới bãi mới (chạy trong lúc đánh), tối đa 1 lần / 10s.
                         if Mod_HasMonsterAroundMe(8) then return end
+                        -- Hết quái ở bãi: Auto Boss đang chạy (không phải Auto Hunt) thì nhờ FSM đọc ô nhớ boss TRƯỚC.
+                        -- Có boss khả thi -> FSM đi luôn (vòng này đứng yên); không có ("nobody") -> mới hút + sang bãi kế.
+                        local sweptAlready = false
+                        if _G.Mod_AutoFarmBoss_Enabled and not isHunt then
+                            local chk = _G.Mod_FarmBossCheck
+                            if chk == nil then
+                                -- Vừa hết quái: hút đồ ngay (1 lần), rồi mới nhờ FSM kiểm tra ô nhớ boss
+                                local ap0 = _G.AutoPick_Enabled and not (_G.Mod_IsKundunMapNow and _G.Mod_IsKundunMapNow())
+                                if _G.Mod_SweepGroundItems and not ap0 then
+                                    pcall(_G.Mod_SweepGroundItems, { allowMove = false })
+                                end
+                                _G.Mod_FarmBossCheck = "pending"
+                                _G.Mod_AutoFarmBoss_WaitTime = 0
+                                return
+                            elseif chk == "pending" then
+                                return
+                            end
+                            _G.Mod_FarmBossCheck = nil
+                            sweptAlready = true
+                        else
+                            _G.Mod_FarmBossCheck = nil
+                        end
                         local now = CS.UnityEngine.Time.realtimeSinceStartup
                         if now - (_G.Mod_LastTrainRotateTime or 0) < 0.3 then return end
                         _G.Mod_LastTrainRotateTime = now
                         -- Khi TỰ ĐỘNG NHẶT đang chạy vòng hút/tách riêng (ngoài map Kundun) thì không hút/tách trùng ở đây
                         local apLoopOn = _G.AutoPick_Enabled and not (_G.Mod_IsKundunMapNow and _G.Mod_IsKundunMapNow())
-                        if _G.Mod_SweepGroundItems and not apLoopOn then
+                        if _G.Mod_SweepGroundItems and not apLoopOn and not sweptAlready then
                             pcall(_G.Mod_SweepGroundItems, { allowMove = false })
                         end
 
@@ -8046,6 +8068,7 @@ local function CreateModUI()
                             local useTeleport = (_G.Mod_AutoFarmBoss_UseTeleport ~= false)
                             local maxStartWait = useTeleport and 3 or 20
                             if isAutoHunt or bestBoss.isAlive or (bestBoss.wait and bestBoss.wait <= maxStartWait) then
+                                _G.Mod_FarmBossCheck = nil -- có boss khả thi: bỏ yêu cầu kiểm tra của vòng bãi farm, đi luôn
                                 LogMsg(string.format("%s: %s (Map: %s)",
                                     isAutoHunt and "[Auto Hunt] Tuần tra Boss" or "Bắt đầu săn",
                                     bestBoss.cfg.name,
@@ -8098,6 +8121,7 @@ local function CreateModUI()
                             else
                                 LogMsg(string.format("Chưa có Boss! Gần nhất: %s còn %ds", bestBoss.cfg.name,
                                     bestBoss.wait))
+                                if _G.Mod_FarmBossCheck == "pending" then _G.Mod_FarmBossCheck = "nobody" end
                                 _G.Mod_AutoFarmBoss_Target = nil
                                 if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
 
@@ -8127,6 +8151,7 @@ local function CreateModUI()
                             end
                         else
                             _G.Mod_AutoFarmBoss_Target = nil
+                            if _G.Mod_FarmBossCheck == "pending" then _G.Mod_FarmBossCheck = "nobody" end
                             if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
 
                             if isAutoHunt then

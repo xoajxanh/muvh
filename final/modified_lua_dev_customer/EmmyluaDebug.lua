@@ -3625,8 +3625,21 @@ local function CreateModUI()
                         end
                     end
                     if _G.Mod_VipHasMonsterAround(8) then _G.Mod_VipEmptyScans = 0 return end
+                    -- Hết quái ở bãi: nhờ FSM đọc ô nhớ boss TRƯỚC. Có boss khả thi -> FSM đi luôn (vòng này đứng yên);
+                    -- không có ("nobody") -> mới hút + sang bãi kế.
+                    do
+                        local chk = _G.Mod_FarmBossCheck
+                        if chk == nil then
+                            _G.Mod_VipSweepOnce() -- vừa hết quái: hút đồ ngay (1 lần), rồi mới nhờ FSM kiểm tra ô nhớ boss
+                            _G.Mod_FarmBossCheck = "pending"
+                            _G.Mod_AutoFarmBoss_WaitTime = 0
+                            return
+                        elseif chk == "pending" then
+                            return
+                        end
+                        _G.Mod_FarmBossCheck = nil
+                    end
                     _G.Mod_VipEmptyScans = 0
-                    _G.Mod_VipSweepOnce()
                     local curIdx = _G.Mod_VipSpotIdx or 1
                     if curIdx > #spots then curIdx = 1 end
                     local nIdx = (curIdx % #spots) + 1
@@ -6006,6 +6019,7 @@ local function CreateModUI()
                             _G.Mod_AutoFarmBoss_Target = bestBoss
                             if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
                             if bestBoss.isAlive or (bestBoss.wait and bestBoss.wait <= 20) then
+                                _G.Mod_FarmBossCheck = nil -- có boss khả thi: bỏ yêu cầu kiểm tra của vòng bãi farm, đi luôn
                                 LogMsg(string.format("Bắt đầu săn: %s (Map: %s)", bestBoss.cfg.name,
                                     GetMapName(bestBoss.mapCfg.mapId)))
                                 _G.Mod_AutoFarmBoss_Target = bestBoss
@@ -6020,6 +6034,7 @@ local function CreateModUI()
                             else
                                 LogMsg(string.format("Chưa có Boss! Gần nhất: %s còn %ds", bestBoss.cfg.name,
                                     bestBoss.wait))
+                                if _G.Mod_FarmBossCheck == "pending" then _G.Mod_FarmBossCheck = "nobody" end
                                 _G.Mod_AutoFarmBoss_Target = nil
                                 if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
 
@@ -6041,6 +6056,7 @@ local function CreateModUI()
                             end
                         else
                             _G.Mod_AutoFarmBoss_Target = nil
+                            if _G.Mod_FarmBossCheck == "pending" then _G.Mod_FarmBossCheck = "nobody" end
                             if _G.ModRefreshAutoBossConfigUI then _G.ModRefreshAutoBossConfigUI() end
 
                             -- =========================================================================
