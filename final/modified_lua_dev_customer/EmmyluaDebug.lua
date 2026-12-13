@@ -3448,6 +3448,60 @@ local function CreateModUI()
         end
 
         -- Đang chuyển/tải map: không gửi lệnh nhặt/tách/tele
+        -- =========================================================================
+        -- [MOD FEATURE]: LUỒNG NGẦM LẤY DỮ LIỆU BOSS (BOSS DATA SERVICE) + Ô NHỚ DÙNG CHUNG
+        -- Mô tả: Mod hoạt động thì cứ mỗi AutoRefreshInterval (cấu hình ở tab Cơ Bản, "Làm mới: Ns") gửi bộ lệnh lấy dữ liệu boss
+        --        (ReqGetBossMapAndCount, ReqAncientBossInfo 16/17, ReqBossStateByType 0/1/2/3). Dữ liệu nạp vào Mod_MapBosses (ô nhớ);
+        --        dấu thời gian Mod_BossData.sentAt ghi lúc GỬI. Auto Boss / bảng Cơ Bản / Kundun chỉ ĐỌC ô nhớ; chức năng nào thấy dữ liệu
+        --        cũ quá 15s thì gọi Mod_RequestBossData() để ép lấy lại. 3 chu kỳ liên tiếp không có dữ liệu mới -> gửi thêm 1 lần cứu.
+        -- =========================================================================
+        _G.Mod_BossData = _G.Mod_BossData or { sentAt = nil, recvAt = nil, lastRecvSeen = nil, misses = 0, lastCycle = -1000000 }
+        _G.Mod_SendBossDataRequests = function()
+            if not (_G.NetManager and _G.MapMessage) then return false end
+            local M = _G.MapMessage
+            pcall(function()
+                if M.ReqGetBossMapAndCount then _G.NetManager.Send(M.ReqGetBossMapAndCount) end
+                if M.ReqAncientBossInfo then
+                    for _, t in ipairs({ 16, 17 }) do _G.NetManager.Send(M.ReqAncientBossInfo, { type = t }) end
+                end
+                if M.ReqBossStateByType then
+                    for _, t in ipairs({ 1, 2, 3, 0 }) do _G.NetManager.Send(M.ReqBossStateByType, { type = t }) end
+                end
+            end)
+            _G.Mod_BossData.sentAt = CS.UnityEngine.Time.realtimeSinceStartup
+            return true
+        end
+        -- Chức năng khác xin dữ liệu: ô nhớ cũ hơn maxAge (mặc định 15s) hoặc chưa từng gửi thì ép lấy lại
+        _G.Mod_RequestBossData = function(maxAge)
+            local bd = _G.Mod_BossData
+            local now = CS.UnityEngine.Time.realtimeSinceStartup
+            if (not bd.sentAt) or (now - bd.sentAt) > (maxAge or 15) then
+                return _G.Mod_SendBossDataRequests()
+            end
+            return false
+        end
+        _G.Mod_StartBossDataService = function()
+            _G.Mod_StartTrackedTimer("BossDataService", 1.0, -1, function()
+                pcall(function()
+                    if _G.Mod_IsActive ~= true then return end
+                    if not (_G.RoleManager and _G.RoleManager.me) then return end
+                    local bd = _G.Mod_BossData
+                    local now = CS.UnityEngine.Time.realtimeSinceStartup
+                    local interval = tonumber(_G.AutoRefreshInterval) or 5
+                    if now - bd.lastCycle < interval then return end
+                    bd.lastCycle = now
+                    if bd.recvAt == bd.lastRecvSeen then bd.misses = bd.misses + 1 else bd.misses = 0 end
+                    bd.lastRecvSeen = bd.recvAt
+                    _G.Mod_SendBossDataRequests()
+                    if bd.misses >= 3 then
+                        bd.misses = 0
+                        _G.Mod_SendBossDataRequests() -- 3 chu kỳ liên tiếp không có dữ liệu mới: gửi thêm 1 lần cứu
+                    end
+                end)
+            end)
+        end
+        _G.Mod_StartBossDataService()
+
         _G.Mod_IsSceneTransitioning = function()
             local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
             local now = CS.UnityEngine.Time.realtimeSinceStartup
@@ -4033,6 +4087,7 @@ local function CreateModUI()
 
                 mapBosses = tempBosses
                 _G.Mod_MapBosses = mapBosses
+                if _G.Mod_BossData then _G.Mod_BossData.recvAt = CS.UnityEngine.Time.realtimeSinceStartup end
                 UpdateBossWatchUIText()
                 if _G.ModUpdateKundunUI then _G.ModUpdateKundunUI() end
             end)
@@ -4049,7 +4104,7 @@ local function CreateModUI()
                 end
             end
             if _G.IsAutoRefresh == nil then
-                _G.IsAutoRefresh = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoRefresh", 0) == 1
+                _G.IsAutoRefresh = true -- luôn lấy dữ liệu boss (ô "Làm mới" chỉ còn là cấu hình thời gian)
             end
             if _G.AutoRefreshInterval == nil then
                 _G.AutoRefreshInterval = CS.UnityEngine.PlayerPrefs.GetInt("Mod_RefreshInterval", 5)
@@ -5482,38 +5537,12 @@ local function CreateModUI()
 
                         -- STATE 2: FETCH DATA & FIND TARGET
                     elseif _G.Mod_AutoFarmBoss_State == 2 then
-                        if currentSec > (_G.Mod_AutoFarmBoss_NextReqTime or 0) then
-                            LogMsg("Gửi yêu cầu lấy Data Boss từ Server...")
-                            if _G.NetManager and _G.MapMessage then
-                                _G.NetManager.Send(_G.MapMessage.ReqGetBossMapAndCount)
-                                _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 16 })
-                                _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 17 })
-                                _G.NetManager.Send(_G.MapMessage.ReqBossStateByType, { type = 1 })
-                                _G.NetManager.Send(_G.MapMessage.ReqBossStateByType, { type = 2 })
-                                _G.NetManager.Send(_G.MapMessage.ReqBossStateByType, { type = 3 })
-                                if _G.ModAutoBossMapVip then
-                                    _G.NetManager.Send(_G.MapMessage.ReqBossStateByType, { type = 0 })
-                                end
-                            end
-                            _G.Mod_AutoFarmBoss_NextReqTime = currentSec + (_G.ModAutoBossMapVip and 5 or 15)
-                            _G.Mod_AutoFarmBoss_ReqSentTime = currentSec
-                            _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + (_G.ModAutoBossMapVip and 1.0 or 2.0)
-                            return
-                        end
-
-                        if _G.Mod_MapBosses ~= _G.Mod_LastMapBossesRef then
-                            _G.Mod_LastMapBossesRef = _G.Mod_MapBosses
-                            _G.Mod_MapBosses_UpdateTime = currentSec
-                        end
-
-                        local timeSinceReq = currentSec - (_G.Mod_AutoFarmBoss_ReqSentTime or 0)
-                        local dataFresh = (_G.Mod_MapBosses_UpdateTime and _G.Mod_MapBosses_UpdateTime >= (_G.Mod_AutoFarmBoss_ReqSentTime or 0))
-
-                        if not dataFresh and timeSinceReq < (_G.ModAutoBossMapVip and 3 or 10) then
+                        -- Đọc ô nhớ dữ liệu boss (luồng ngầm BossDataService nạp). Chỉ ép lấy lại khi dữ liệu cũ quá 15s.
+                        _G.Mod_RequestBossData(15)
+                        if next(_G.Mod_MapBosses or {}) == nil then
+                            -- Ô nhớ chưa có dữ liệu: chờ phản hồi của lệnh đã gửi
                             _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
                             return
-                        elseif not dataFresh then
-                            LogMsg("Server phản hồi chậm. Bắt buộc dùng Data cũ...")
                         end
 
                         local bestBoss = nil
@@ -7553,17 +7582,7 @@ local function CreateModUI()
                         if _G.ModUpdateGoldenChestLabel then _G.ModUpdateGoldenChestLabel() end
                         if _G.ModUpdateKundunUI then _G.ModUpdateKundunUI() end
 
-                        if _G.IsAutoRefresh then
-                            local currentSec = _G.Time.GetServerSecondTime()
-                            if currentSec - _G.LastRefreshSec >= _G.AutoRefreshInterval then
-                                _G.LastRefreshSec = currentSec
-                                if _G.NetManager and _G.MapMessage then
-                                    _G.NetManager.Send(_G.MapMessage.ReqGetBossMapAndCount)
-                                    _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 16 })
-                                    _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 17 })
-                                end
-                            end
-                        end
+                        -- (Việc gửi lệnh lấy dữ liệu boss đã chuyển sang luồng ngầm BossDataService; vòng này chỉ cập nhật giao diện)
                     end
                 end)
             end
@@ -7858,11 +7877,7 @@ local function CreateModUI()
                     if isExpanded then
                         if UpdateFOVLabel then UpdateFOVLabel() end
                         RefreshMainTabs()
-                        if _G.NetManager and _G.MapMessage then
-                            _G.NetManager.Send(_G.MapMessage.ReqGetBossMapAndCount)
-                            _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 16 })
-                            _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 17 })
-                        end
+                        _G.Mod_RequestBossData(15) -- mở menu: đọc ô nhớ, chỉ ép lấy lại nếu cũ quá 15s
                     end
                 else
                     if panelGo and panelGo.activeSelf then panelGo:SetActive(false) end
@@ -7939,11 +7954,7 @@ local function CreateModUI()
 
         local function UpdateRefreshLabel()
             pcall(function()
-                if _G.IsAutoRefresh then
-                    rtTxt.text = "[X] Tự làm mới: " .. _G.AutoRefreshInterval .. "s"
-                else
-                    rtTxt.text = "[ ] Tự làm mới: " .. _G.AutoRefreshInterval .. "s"
-                end
+                rtTxt.text = "Làm mới: " .. _G.AutoRefreshInterval .. "s"
             end)
         end
         UpdateRefreshLabel()
@@ -7972,10 +7983,8 @@ local function CreateModUI()
         local rtBtnComp = refreshToggleGo:AddComponent(typeof(Button))
         rtBtnComp.onClick:AddListener(function()
             pcall(function()
-                _G.IsAutoRefresh = not _G.IsAutoRefresh
-                _G.LastRefreshSec = _G.Time.GetServerSecondTime()
+                -- Không còn hộp tích: luôn lấy dữ liệu theo chu kỳ cấu hình (-/+). Bấm nhãn không làm gì.
                 UpdateRefreshLabel()
-                SaveRefreshSettings()
             end)
         end)
 
@@ -8657,14 +8666,8 @@ local function CreateModUI()
         _G.Mod_KundunNotify.DoScan = function()
             if not _G.AutoPick_KundunNotify_Enabled then return end
             pcall(function()
-                -- Gửi yêu cầu cập nhật tiến độ boss mới nhất từ server
-                if _G.networkRequest and _G.networkRequest.ReqAncientBossInfo then
-                    _G.networkRequest.ReqAncientBossInfo(16)
-                    _G.networkRequest.ReqAncientBossInfo(17)
-                elseif _G.NetManager and _G.MapMessage and _G.MapMessage.ReqAncientBossInfo then
-                    _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 16 })
-                    _G.NetManager.Send(_G.MapMessage.ReqAncientBossInfo, { type = 17 })
-                end
+                -- Tiến độ boss đọc từ ô nhớ (luồng ngầm BossDataService đã gửi 16/17); chỉ ép lấy lại nếu cũ quá 15s
+                _G.Mod_RequestBossData(15)
 
                 local spawnedTC = {}
                 for t = 4, 15 do
