@@ -1013,6 +1013,19 @@ local function CreateModUI()
             if not _G.Mod_ActiveCommands then return false end
             return _G.Mod_ActiveCommands[string.lower(cmd)] == true
         end
+        -- Đang ở bản đồ 3vs3 (TranScriptType.ThreeVsThreeMap = 1095) hay không
+        _G.Mod_IsIn3v3Map = function()
+            local ok, res = pcall(function()
+                local td = _G.TranScriptData
+                if td and td.IsInThreeVsThreeMap then return td.IsInThreeVsThreeMap() end
+                return (_G.SceneData and _G.SceneData.mapId) == 1095
+            end)
+            return ok and res == true
+        end
+        -- Lệnh bí mật chỉ dùng trong 3vs3 (/focusenemy, /fastreborn): có lệnh VÀ đang ở bản đồ 3vs3 mới có hiệu lực
+        _G.Mod_Has3v3Command = function(cmd)
+            return _G.Mod_HasSecretCommand(cmd) and _G.Mod_IsIn3v3Map()
+        end
 
         _G.Mod_ParseSecretCommands(_G.Mod_SecretCommands)
 
@@ -1235,44 +1248,6 @@ local function CreateModUI()
             return m == 250001 or m == 250002 or (string.match(tostring(m), "^270") ~= nil)
         end
         -- Đang chuyển/tải map: không gửi lệnh nhặt/tách/tele (dễ chồng gói tin làm treo màn hình loading)
-        -- =========================================================================
-        -- [MOD FEATURE]: ẨN LỚP PHỦ "DỊCH CHUYỂN - ĐANG TẢI BẢN ĐỒ" (cách B: giữ nguyên luồng game, chỉ làm trong suốt)
-        -- Mô tả: Khi nhân vật đang trong game mà game hiện Loading_LoadingUI / Loading_WaitingUI (đổi map) thì đặt CanvasGroup.alpha = 0
-        --        (vẫn chặn thao tác như cũ, Show/Hide/Refresh của game không đổi). Chưa vào game (đăng nhập) thì để alpha = 1.
-        --        Thay vào đó ghi 1 dòng log ở góc dưới (chỉ hiện khi bật debug: Mod_DebugLog_Enabled hoặc lệnh bí mật /debug).
-        -- =========================================================================
-        _G.Mod_StartMapLoadingOverlayHider = function()
-            local names = { "Loading_LoadingUI", "Loading_WaitingUI" }
-            local wasShown = false
-            _G.Mod_StartTrackedTimer("MapLoadingOverlayHider", 0.1, -1, function()
-                pcall(function()
-                    if not (_G.UIManager and _G.UIManager.IsVisible and _G.UIManager.GetUiByName) then return end
-                    local inGame = (_G.LoginData and _G.LoginData.InGame) and true or false
-                    local anyVisible = false
-                    for _, nm in ipairs(names) do
-                        if _G.UIManager.IsVisible(nm) then
-                            anyVisible = true
-                            local ui = _G.UIManager.GetUiByName(nm)
-                            local go = ui and ui.root and ui.root.gameObject
-                            if go and not go:Equals(nil) then
-                                local cg = go:GetComponent(typeof(CS.UnityEngine.CanvasGroup))
-                                if cg == nil or cg:Equals(nil) then cg = go:AddComponent(typeof(CS.UnityEngine.CanvasGroup)) end
-                                cg.alpha = inGame and 0 or 1
-                            end
-                        end
-                    end
-                    if anyVisible and inGame and not wasShown then
-                        local showDebug = (_G.Mod_DebugLog_Enabled == true) or (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/debug"))
-                        if showDebug and _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                            _G.FloatingWordUtility.QuickMsg("[MAP] Đang chuyển bản đồ... (map " .. tostring(_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or "?") .. ")")
-                        end
-                    end
-                    wasShown = anyVisible
-                end)
-            end)
-        end
-        _G.Mod_StartMapLoadingOverlayHider()
-
         _G.Mod_IsSceneTransitioning = function()
             local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
             local now = CS.UnityEngine.Time.realtimeSinceStartup
@@ -10386,7 +10361,7 @@ local function CreateModUI()
                                                 _G.UIManager.Hide(_G.UIID.Role_ResurgenceUI)
                                             end
                                             -- [MOD FEATURE]: DẬP TẮT ĐỒNG HỒ ĐẾM NGƯỢC 3VS3 (KHI CÓ LỆNH /FASTREBORN)
-                                            local isFastReborn = (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/fastreborn"))
+                                            local isFastReborn = (_G.Mod_Has3v3Command and _G.Mod_Has3v3Command("/fastreborn"))
                                             if isFastReborn and _G.UIID.CountDown then
                                                 _G.UIManager.Hide(_G.UIID.CountDown)
                                             end
@@ -10432,7 +10407,7 @@ local function CreateModUI()
                                                 _G.UIManager.Hide(_G.UIID.Role_ResurgenceUI)
                                             end
                                             -- [MOD FEATURE]: DẬP TẮT ĐỒNG HỒ ĐẾM NGƯỢC 3VS3 (KHI CÓ LỆNH /FASTREBORN)
-                                            local isFastReborn = (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/fastreborn"))
+                                            local isFastReborn = (_G.Mod_Has3v3Command and _G.Mod_Has3v3Command("/fastreborn"))
                                             if isFastReborn and _G.UIID.CountDown then
                                                 _G.UIManager.Hide(_G.UIID.CountDown)
                                             end
@@ -10449,7 +10424,7 @@ local function CreateModUI()
                                     _G.UIManager.Hide(_G.UIID.Role_ResurgenceUI)
                                 end
                                 -- [MOD FEATURE]: DẬP TẮT ĐỒNG HỒ ĐẾM NGƯỢC 3VS3 (KHI CÓ LỆNH /FASTREBORN)
-                                local isFastReborn = (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/fastreborn"))
+                                local isFastReborn = (_G.Mod_Has3v3Command and _G.Mod_Has3v3Command("/fastreborn"))
                                 if isFastReborn and _G.UIID.CountDown and _G.UIManager.IsVisible(_G.UIID.CountDown) then
                                     _G.UIManager.Hide(_G.UIID.CountDown)
                                 end
@@ -12025,7 +12000,7 @@ local function CreateModUI()
                             local orig_ShowReviveCountDown = _G.TipUtility.ShowReviveCountDown
                             if orig_ShowReviveCountDown then
                                 _G.TipUtility.ShowReviveCountDown = function(param)
-                                    local isFastReborn = (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/fastreborn"))
+                                    local isFastReborn = (_G.Mod_Has3v3Command and _G.Mod_Has3v3Command("/fastreborn"))
                                     if isFastReborn then
                                         return
                                     end
@@ -12039,7 +12014,7 @@ local function CreateModUI()
                             local orig_Sport3V3Dead_OnShow = _G.Activity_Sport3V3Dead.OnShow
                             if orig_Sport3V3Dead_OnShow then
                                 _G.Activity_Sport3V3Dead.OnShow = function(self)
-                                    local isFastReborn = (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/fastreborn"))
+                                    local isFastReborn = (_G.Mod_Has3v3Command and _G.Mod_Has3v3Command("/fastreborn"))
                                     if isFastReborn then
                                         pcall(function()
                                             if self.StopTimer then self:StopTimer() end
@@ -12241,7 +12216,7 @@ local function CreateModUI()
 
                                     -- [MOD FEATURE /focusenemy]: ưu tiên khóa người chơi địch thay vì cổng thành / thủy tinh
                                     -- Quét nhanh (0.1s) để địch vừa vào tầm là chiếm target ngay từ cổng/thủy tinh; không có địch thì vẫn đánh cổng/thủy tinh như cũ
-                                    local focusEnemy = _G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/focusenemy")
+                                    local focusEnemy = _G.Mod_Has3v3Command and _G.Mod_Has3v3Command("/focusenemy")
 
                                     local delay = focusEnemy and 0.1 or (_G.Mod_PKScanDelay or 0.8)
                                     if (nowTime - (_G.Mod_LastPKScanTime or 0)) >= delay then
@@ -16698,7 +16673,7 @@ local function CreateModUI()
             local utRt = useTpToggleGo:AddComponent(typeof(RectTransform))
             utRt.anchorMin, utRt.anchorMax, utRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             utRt.anchoredPosition = Vector2(0, -2)
-            utRt.sizeDelta = Vector2(196, 32)
+            utRt.sizeDelta = Vector2(196, 44)
 
             local utBg = GameObject("Bg")
             utBg.transform:SetParent(useTpToggleGo.transform, false)
@@ -16755,9 +16730,9 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, hiddenToggleGo)
             local htRt = hiddenToggleGo:AddComponent(typeof(RectTransform))
             htRt.anchorMin, htRt.anchorMax, htRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            hiddenToggleGo.transform:SetParent(headerContentGo.transform, false)
-            htRt.anchoredPosition = Vector2(0, -48)
-            htRt.sizeDelta = Vector2(140, 32)
+            -- Nằm ngoài popup, ngay dưới nút AUTO BOSS (ô giới hạn số Map Ẩn ở bên phải nút)
+            htRt.anchoredPosition = Vector2(10, -114)
+            htRt.sizeDelta = Vector2(215, 30)
 
             local htBg = GameObject("Bg")
             htBg.transform:SetParent(hiddenToggleGo.transform, false)
@@ -16817,8 +16792,8 @@ local function CreateModUI()
             diamondToggleGo.transform:SetParent(headerContentGo.transform, false)
             local dtRt = diamondToggleGo:AddComponent(typeof(RectTransform))
             dtRt.anchorMin, dtRt.anchorMax, dtRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            dtRt.anchoredPosition = Vector2(0, -94)
-            dtRt.sizeDelta = Vector2(196, 32)
+            dtRt.anchoredPosition = Vector2(0, -56)
+            dtRt.sizeDelta = Vector2(196, 44)
 
             local dtBg = GameObject("Bg")
             dtBg.transform:SetParent(diamondToggleGo.transform, false)
@@ -16887,7 +16862,7 @@ local function CreateModUI()
             local lwLblRt = lootWaitLblGo:AddComponent(typeof(RectTransform))
             lwLblRt.anchorMin, lwLblRt.anchorMax, lwLblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             lootWaitLblGo.transform:SetParent(headerContentGo.transform, false)
-            lwLblRt.anchoredPosition = Vector2(210, -70)
+            lwLblRt.anchoredPosition = Vector2(210, -72)
             lwLblRt.sizeDelta = Vector2(220, 16)
             local lwLblTxt = lootWaitLblGo:AddComponent(typeof(Text))
             lwLblTxt.raycastTarget = false
@@ -16903,8 +16878,8 @@ local function CreateModUI()
             local lwValRt = lootWaitValGo:AddComponent(typeof(RectTransform))
             lwValRt.anchorMin, lwValRt.anchorMax, lwValRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             lootWaitValGo.transform:SetParent(headerContentGo.transform, false)
-            lwValRt.anchoredPosition = Vector2(210, -88)
-            lwValRt.sizeDelta = Vector2(110, 32)
+            lwValRt.anchoredPosition = Vector2(210, -90)
+            lwValRt.sizeDelta = Vector2(110, 40)
             local lwValBg = GameObject("Bg")
             lwValBg.transform:SetParent(lootWaitValGo.transform, false)
             local lwValBgRt = lwValBg:AddComponent(typeof(RectTransform))
@@ -16936,8 +16911,8 @@ local function CreateModUI()
                 local bRt = btnGo:AddComponent(typeof(RectTransform))
                 bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 btnGo.transform:SetParent(headerContentGo.transform, false)
-                bRt.anchoredPosition = Vector2(posX - startX, -88)
-                bRt.sizeDelta = Vector2(48, 32)
+                bRt.anchoredPosition = Vector2(posX - startX, -90)
+                bRt.sizeDelta = Vector2(48, 40)
                 local bImg = btnGo:AddComponent(typeof(Image))
                 bImg.color = btnColor
                 local bTxtGo = GameObject("Text")
@@ -16968,12 +16943,12 @@ local function CreateModUI()
             -- Ô SỐ MAP ẨN TỐI ĐA (cột phải, dưới CHỜ NHẶT ĐỒ): trống/0 = không giới hạn
             do
                 local inGo = GameObject("HiddenLimitInput")
-                inGo.transform:SetParent(headerContentGo.transform, false)
+                inGo.transform:SetParent(panelGo.transform, false)
                 table.insert(_G.AutoBossUIList, inGo)
                 local irt = inGo:AddComponent(typeof(RectTransform))
                 irt.anchorMin, irt.anchorMax, irt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-                irt.anchoredPosition = Vector2(146, -48)
-                irt.sizeDelta = Vector2(50, 32)
+                irt.anchoredPosition = Vector2(231, -114)
+                irt.sizeDelta = Vector2(54, 30)
                 local ibg = inGo:AddComponent(typeof(Image))
                 ibg.color = Color(0.15, 0.15, 0.15, 0.95)
                 local itGo = GameObject("Text")
@@ -17026,8 +17001,8 @@ local function CreateModUI()
             local meRt = mapAnExpGo:AddComponent(typeof(RectTransform))
             meRt.anchorMin, meRt.anchorMax, meRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             mapAnExpGo.transform:SetParent(headerContentGo.transform, false)
-            meRt.anchoredPosition = Vector2(0, -140)
-            meRt.sizeDelta = Vector2(196, 32)
+            meRt.anchoredPosition = Vector2(0, -110)
+            meRt.sizeDelta = Vector2(196, 44)
 
             local meBg = GameObject("Bg")
             meBg.transform:SetParent(mapAnExpGo.transform, false)
@@ -17084,14 +17059,15 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, labelTrainGo)
             local lblRt = labelTrainGo:AddComponent(typeof(RectTransform))
             lblRt.anchorMin, lblRt.anchorMax, lblRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            lblRt.anchoredPosition = Vector2(365, -60)
-            lblRt.sizeDelta = Vector2(345, 16)
+            -- Bỏ nhãn "TỌA ĐỘ TRAIN"; thay bằng tiêu đề khối cài đặt Auto Boss (căn giữa, cùng kiểu tiêu đề popup)
+            lblRt.anchoredPosition = Vector2(10, -58)
+            lblRt.sizeDelta = Vector2(700, 18)
             local lblTxt = labelTrainGo:AddComponent(typeof(Text))
             lblTxt.raycastTarget = false
-            lblTxt.text = "TỌA ĐỘ TRAIN (mapId#x#y;mapId#x#y...):"
-            lblTxt.color = Color(1, 0.85, 0.4, 1)
-            lblTxt.fontSize = 11
-            lblTxt.alignment = TextAnchor.MiddleLeft
+            lblTxt.text = "-- CÀI ĐẶT AUTO BOSS --"
+            lblTxt.color = Color(1, 0.8, 0.2, 1)
+            lblTxt.fontSize = 14
+            lblTxt.alignment = TextAnchor.MiddleCenter
             if defaultFont then lblTxt.font = defaultFont end
 
             local trainTgtGo = GameObject("TrainCoordInput")
@@ -17230,7 +17206,7 @@ local function CreateModUI()
             skipValRt.anchorMin, skipValRt.anchorMax, skipValRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             skipHpValGo.transform:SetParent(headerContentGo.transform, false)
             skipValRt.anchoredPosition = Vector2(210, -20)
-            skipValRt.sizeDelta = Vector2(110, 32)
+            skipValRt.sizeDelta = Vector2(110, 40)
 
             local skipValBg = GameObject("Bg")
             skipValBg.transform:SetParent(skipHpValGo.transform, false)
@@ -17279,7 +17255,7 @@ local function CreateModUI()
                 bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
                 btnGo.transform:SetParent(headerContentGo.transform, false)
                 bRt.anchoredPosition = Vector2(posX - startX, -20)
-                bRt.sizeDelta = Vector2(w, 32)
+                bRt.sizeDelta = Vector2(w, 40)
                 local bImg = btnGo:AddComponent(typeof(Image))
                 bImg.color = btnColor
 
@@ -17551,9 +17527,9 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, manualSmeltBtnGo)
             local manualSmeltRt = manualSmeltBtnGo:AddComponent(typeof(RectTransform))
             manualSmeltRt.anchorMin, manualSmeltRt.anchorMax, manualSmeltRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            manualSmeltRt.anchoredPosition = Vector2(10, -114)
+            manualSmeltRt.anchoredPosition = Vector2(10, -150)
             manualSmeltRt.sizeDelta = Vector2(275, 30)
-            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(289, -114, smeltPopup, 66, panelGo))
+            table.insert(_G.AutoBossUIList, _G.Mod_CreateSettingsBtn(289, -150, smeltPopup, 66, panelGo))
 
             local manualSmeltBgImg = manualSmeltBtnGo:AddComponent(typeof(Image))
             manualSmeltBgImg.color = Color(0.8, 0.2, 0.2, 1)
