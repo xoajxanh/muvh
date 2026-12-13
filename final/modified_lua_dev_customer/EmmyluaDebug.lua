@@ -15,6 +15,8 @@ _G.Mod_Version = "1.0"
 -- ACTIVE SYSTEM CORE (Remote Config & Active Validation)
 --------------------------------------------------------------------------------
 _G.Mod_IsDev = true
+-- [TẠM] Hiện nút EXEC (chạy input.luac) ở bản Customer để team test script. Xoá/đặt false trước khi phát hành thật.
+_G.Mod_ExecBtnCustomer = true
 _G.Mod_IsActive = false
 _G.Mod_ActiveConfig = nil
 _G.Mod_HasFetchedConfig = false
@@ -1688,7 +1690,7 @@ local function CreateModUI()
         ---------------------------------------------------------
         -- Floating Admin EXEC Button (Below VỤT button, Dev Mode Only)
         ---------------------------------------------------------
-        if _G.Mod_IsDev == true then
+        if _G.Mod_IsDev == true or _G.Mod_ExecBtnCustomer == true then
             local adminBtnGo = GameObject("FloatingAdminBtn")
             _G.FloatingAdminBtnGo = adminBtnGo
             adminBtnGo.transform:SetParent(modRoot.transform, false)
@@ -1716,7 +1718,7 @@ local function CreateModUI()
             adminTxt.raycastTarget = false
             if defaultFont then adminTxt.font = defaultFont end
 
-            adminBtnGo:SetActive(_G.Mod_IsDev == true)
+            adminBtnGo:SetActive(_G.Mod_IsDev == true or _G.Mod_ExecBtnCustomer == true)
 
             local adminBtnComp = adminBtnGo:AddComponent(typeof(Button))
             adminBtnComp.onClick:AddListener(function()
@@ -2166,7 +2168,7 @@ local function CreateModUI()
                     _G.FloatingPKBtnGo:SetActive(_G.Mod_IsActive == true)
                 end
                 if _G.FloatingAdminBtnGo and not _G.FloatingAdminBtnGo:Equals(nil) then
-                    _G.FloatingAdminBtnGo:SetActive(_G.Mod_IsDev == true)
+                    _G.FloatingAdminBtnGo:SetActive(_G.Mod_IsDev == true or _G.Mod_ExecBtnCustomer == true)
                 end
                 if _G.authPanelGo and not _G.authPanelGo:Equals(nil) then
                     if _G.Mod_IsActive then
@@ -3501,6 +3503,44 @@ local function CreateModUI()
             end)
         end
         _G.Mod_StartBossDataService()
+
+        -- =========================================================================
+        -- [MOD FEATURE]: ẨN LỚP PHỦ "DỊCH CHUYỂN - ĐANG TẢI BẢN ĐỒ" (cách B: giữ nguyên luồng game, chỉ làm trong suốt)
+        -- Mô tả: Khi nhân vật đang trong game mà game hiện Loading_LoadingUI / Loading_WaitingUI (đổi map) thì đặt CanvasGroup.alpha = 0
+        --        (vẫn chặn thao tác như cũ, Show/Hide/Refresh của game không đổi). Chưa vào game (đăng nhập) thì để alpha = 1.
+        --        Thay vào đó ghi 1 dòng log ở góc dưới (chỉ hiện khi bật debug: Mod_DebugLog_Enabled hoặc lệnh bí mật /debug).
+        -- =========================================================================
+        _G.Mod_StartMapLoadingOverlayHider = function()
+            local names = { "Loading_LoadingUI", "Loading_WaitingUI" }
+            local wasShown = false
+            _G.Mod_StartTrackedTimer("MapLoadingOverlayHider", 0.1, -1, function()
+                pcall(function()
+                    if not (_G.UIManager and _G.UIManager.IsVisible and _G.UIManager.GetUiByName) then return end
+                    local inGame = (_G.LoginData and _G.LoginData.InGame) and true or false
+                    local anyVisible = false
+                    for _, nm in ipairs(names) do
+                        if _G.UIManager.IsVisible(nm) then
+                            anyVisible = true
+                            local ui = _G.UIManager.GetUiByName(nm)
+                            local go = ui and ui.root and ui.root.gameObject
+                            if go and not go:Equals(nil) then
+                                local cg = go:GetComponent(typeof(CS.UnityEngine.CanvasGroup))
+                                if cg == nil or cg:Equals(nil) then cg = go:AddComponent(typeof(CS.UnityEngine.CanvasGroup)) end
+                                cg.alpha = inGame and 0 or 1
+                            end
+                        end
+                    end
+                    if anyVisible and inGame and not wasShown then
+                        local showDebug = (_G.Mod_DebugLog_Enabled == true) or (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/debug"))
+                        if showDebug and _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                            _G.FloatingWordUtility.QuickMsg("[MAP] Đang chuyển bản đồ... (map " .. tostring(_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or "?") .. ")")
+                        end
+                    end
+                    wasShown = anyVisible
+                end)
+            end)
+        end
+        _G.Mod_StartMapLoadingOverlayHider()
 
         _G.Mod_IsSceneTransitioning = function()
             local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
