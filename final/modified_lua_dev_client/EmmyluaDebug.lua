@@ -7544,6 +7544,7 @@ local function CreateModUI()
                         -- STATE 1: IDLE / RETURN HOME (Lorencia)
                     elseif _G.Mod_AutoFarmBoss_State == 1 then
                         if currentMapId == 1001 then
+                            _G.Mod_S1CallFlagTries = 0
                             -- Nếu là Boss đa cổng đang trong tiến trình chuyển sang Cổng 2 từ Lorencia
                             local tgt = _G.Mod_AutoFarmBoss_Target
                             if tgt and tgt.triedSecondSpot and tgt.cfg.transferIds and #tgt.cfg.transferIds > 1 then
@@ -7567,8 +7568,12 @@ local function CreateModUI()
                         end
 
                         -- [MOD FEATURE]: Về Lorencia bằng ReqCallFlag (không tốn Bùa Về Thành, không cần mua bùa)
-                        if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag then
-                            LogMsg("Về Lorencia bằng ReqCallFlag...")
+                        -- Chống cháy: ReqCallFlag 3 lần mà vẫn chưa về được Lorencia thì chuyển sang dùng Bùa Về Thành (hết bùa vẫn tự mua)
+                        if (nowRealtime - (_G.Mod_S1LastPass or 0)) > 15 then _G.Mod_S1CallFlagTries = 0 end
+                        _G.Mod_S1LastPass = nowRealtime
+                        if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag and (_G.Mod_S1CallFlagTries or 0) < 3 then
+                            _G.Mod_S1CallFlagTries = (_G.Mod_S1CallFlagTries or 0) + 1
+                            LogMsg("Về Lorencia bằng ReqCallFlag... (lần " .. tostring(_G.Mod_S1CallFlagTries) .. "/3)")
                             _G.NetManager.Send(_G.MapMessage.ReqCallFlag, { mapId = 1001, line = 1, x = 54, y = 63 })
                             _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 3.0
                             return
