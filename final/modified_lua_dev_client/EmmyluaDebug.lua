@@ -1105,6 +1105,13 @@ local function CreateModUI()
             if m == 240001 then return "hidden" end
             if m == 250001 or m == 250002 or (string.match(tostring(m), "^270") ~= nil) then return "kun" end
             if _G.Mod_IsRunningDungeon or _G.Mod_IsPriorityDungeon or _G.Mod_DungeonSettingsApplied then return "dungeon" end
+            -- Huyết Lâu / Quảng Trường Quỷ nhận diện theo loại phó bản của game (kể cả khi người chơi tự vào, cờ của mod chưa bật):
+            -- nhặt đồ theo cơ chế của game, vòng hút không chạy
+            local td = _G.TranScriptData
+            if td and td.InTranscript and td.InTranscriptType and _G.TranScriptType
+                and (td.InTranscriptType == _G.TranScriptType.BloodCastle or td.InTranscriptType == _G.TranScriptType.DemonPlaza) then
+                return "dungeon"
+            end
             return "other"
         end
         -- Đang ở trong phó bản (Luyện Ngục...) của game
