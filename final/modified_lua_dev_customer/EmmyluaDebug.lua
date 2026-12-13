@@ -16,7 +16,9 @@ _G.Mod_Version = "1.0"
 --------------------------------------------------------------------------------
 _G.Mod_IsDev = true
 -- [TẠM] Hiện nút EXEC (chạy input.luac) ở bản Customer để team test script. Xoá/đặt false trước khi phát hành thật.
-_G.Mod_ExecBtnCustomer = true
+_G.Mod_ExecBtnCustomer = false
+_G.Mod_WriteBossLog = false -- ghi log Auto Boss vào file MyModLog.txt
+_G.Mod_ShowBossLog = false -- [TẠM] hiện log Auto Boss ra màn hình để dò lỗi; đặt false khi xong
 _G.Mod_IsActive = false
 _G.Mod_ActiveConfig = nil
 _G.Mod_HasFetchedConfig = false
@@ -3216,8 +3218,507 @@ local function CreateModUI()
                 { id = 1013709, name = "CB-NG Fenrir" },
             }},
         }
+        -- =========================================================================
+        -- [MOD FEATURE]: MAP VIP BÍ CẢNH (Trang Sức) / THÍ LUYỆN / LUYỆN NGỤC HỘI VIÊN
+        -- Mô tả: Dữ liệu boss sinh từ cfg_Monster_boss theo mapId. Cùng cơ chế với map Hoang Dã (ReqCallFlag, khóa boss theo map).
+        --        ts1-15 = Bí Cảnh Hội Viên 1-15 (105301-105315); tl1-14 = Vùng Thí Luyện Hội Viên 1-14 (106501-106514);
+        --        ln1-13 = Luyện Ngục Khổ Nạn Hội Viên 1-13 (106805,106801-106804,106806-106813).
+        -- =========================================================================
+        _G.Mod_MapsConfig_ts1 = {
+            { mapId = 105301, title = "Bí Cảnh Hội viên 1", bosses = {
+                { id = 10520101, name = "Nhện Băng Khổng Lồ" },
+                { id = 10520102, name = "PN-Nhện Băng" },
+                { id = 10520103, name = "CB-Nhện Băng" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts2 = {
+            { mapId = 105302, title = "Bí Cảnh Hội viên 2", bosses = {
+                { id = 10520101, name = "Nhện Băng Khổng Lồ" },
+                { id = 10520102, name = "PN-Nhện Băng" },
+                { id = 10520103, name = "CB-Nhện Băng" },
+                { id = 10520201, name = "Nhện Khổng Lồ U Linh" },
+                { id = 10520202, name = "Nhện Khổng Lồ U Linh Phẫn Nộ" },
+                { id = 10520203, name = "Nhện Khổng Lồ U Linh Cuồng Bạo" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts3 = {
+            { mapId = 105303, title = "Bí Cảnh Hội viên 3", bosses = {
+                { id = 10520201, name = "Nhện Khổng Lồ U Linh" },
+                { id = 10520202, name = "Nhện Khổng Lồ U Linh Phẫn Nộ" },
+                { id = 10520203, name = "Nhện Khổng Lồ U Linh Cuồng Bạo" },
+                { id = 10520301, name = "Người Khổng Lồ Sét" },
+                { id = 10520302, name = "PN-Người Khổng Lồ Sét" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts4 = {
+            { mapId = 105304, title = "Bí Cảnh Hội viên 4", bosses = {
+                { id = 10520301, name = "Người Khổng Lồ Sét" },
+                { id = 10520302, name = "PN-Người Khổng Lồ Sét" },
+                { id = 10520401, name = "Người Khổng Lồ U Linh" },
+                { id = 10520402, name = "Người Khổng Lồ U Linh Phẫn Nộ" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts5 = {
+            { mapId = 105305, title = "Bí Cảnh Hội viên 5", bosses = {
+                { id = 10520401, name = "Người Khổng Lồ U Linh" },
+                { id = 10520402, name = "Người Khổng Lồ U Linh Phẫn Nộ" },
+                { id = 10520501, name = "Hươu Thủy Tinh" },
+                { id = 10520502, name = "Hươu Thủy Tinh Phẫn Nộ" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts6 = {
+            { mapId = 105306, title = "Bí Cảnh Hội viên 6", bosses = {
+                { id = 10520501, name = "Hươu Thủy Tinh" },
+                { id = 10520502, name = "Hươu Thủy Tinh Phẫn Nộ" },
+                { id = 10520601, name = "Hung Thần Kiêu Ngạo" },
+                { id = 10520602, name = "PN-Hung Thần Kiêu Ngạo" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts7 = {
+            { mapId = 105307, title = "Bí Cảnh Hội viên 7", bosses = {
+                { id = 10520601, name = "Hung Thần Kiêu Ngạo" },
+                { id = 10520602, name = "PN-Hung Thần Kiêu Ngạo" },
+                { id = 10520701, name = "Tektus" },
+                { id = 10520702, name = "PN-Tektus" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts8 = {
+            { mapId = 105308, title = "Bí Cảnh Hội viên 8", bosses = {
+                { id = 10520701, name = "Tektus" },
+                { id = 10520702, name = "PN-Tektus" },
+                { id = 10520801, name = "Kỵ Sĩ Tử Vong" },
+                { id = 10520802, name = "PN-Kỵ Sĩ Tử Vong" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts9 = {
+            { mapId = 105309, title = "Bí Cảnh Hội viên 9", bosses = {
+                { id = 10520801, name = "Kỵ Sĩ Tử Vong" },
+                { id = 10520802, name = "PN-Kỵ Sĩ Tử Vong" },
+                { id = 10520901, name = "Sứ Giả Ác Ma" },
+                { id = 10520902, name = "PN-Sứ Giả Ác Ma" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts10 = {
+            { mapId = 105310, title = "Bí Cảnh Hội viên 10", bosses = {
+                { id = 10520901, name = "Sứ Giả Ác Ma" },
+                { id = 10520902, name = "PN-Sứ Giả Ác Ma" },
+                { id = 10521001, name = "Chiến Sĩ Cuồng Nộ" },
+                { id = 10521002, name = "PN-Chiến Sĩ Thịnh Nộ" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts11 = {
+            { mapId = 105311, title = "Bí Cảnh Hội viên 11", bosses = {
+                { id = 10521001, name = "Chiến Sĩ Cuồng Nộ" },
+                { id = 10521002, name = "PN-Chiến Sĩ Thịnh Nộ" },
+                { id = 10521101, name = "Ma Thủy Dị Hóa Navos" },
+                { id = 10521102, name = "PN-Ma Thủy Dị Hóa Navos" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts12 = {
+            { mapId = 105312, title = "Bí Cảnh Hội viên 12", bosses = {
+                { id = 10521101, name = "Ma Thủy Dị Hóa Navos" },
+                { id = 10521102, name = "PN-Ma Thủy Dị Hóa Navos" },
+                { id = 10521201, name = "Thần Hắc Ám Hodel" },
+                { id = 10521202, name = "PN-Thần Hắc Ám Hodel" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts13 = {
+            { mapId = 105313, title = "Bí Cảnh Hội viên 13", bosses = {
+                { id = 10521201, name = "Thần Hắc Ám Hodel" },
+                { id = 10521202, name = "PN-Thần Hắc Ám Hodel" },
+                { id = 10521301, name = "Tướng Quân Tham Vọng Mammon" },
+                { id = 10521302, name = "PN-Tướng Quân Tham Vọng Mammon" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts14 = {
+            { mapId = 105314, title = "Bí Cảnh Hội viên 14", bosses = {
+                { id = 10521301, name = "Tướng Quân Tham Vọng Mammon" },
+                { id = 10521302, name = "PN-Tướng Quân Tham Vọng Mammon" },
+                { id = 10521401, name = "Ma Vương Bóng Đêm Asmodeus" },
+                { id = 10521402, name = "PN-Ma Vương Bóng Đêm Asmodeus" },
+            }},
+        }
+        _G.Mod_MapsConfig_ts15 = {
+            { mapId = 105315, title = "Bí Cảnh Hội viên 15", bosses = {
+                { id = 10521401, name = "Ma Vương Bóng Đêm Asmodeus" },
+                { id = 10521402, name = "PN-Ma Vương Bóng Đêm Asmodeus" },
+                { id = 10521501, name = "Nguồn Gốc Kinh Hãi Fenrir" },
+                { id = 10521502, name = "PN-Nguồn Gốc Kinh Hãi Fenrir" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl1 = {
+            { mapId = 106501, title = "Thí Luyện Hội viên 1", bosses = {
+                { id = 10640101, name = "Chiến Sĩ Tôm Hùm" },
+                { id = 10640102, name = "NN-Chiến Sĩ Tôm Hùm" },
+                { id = 10640103, name = "TA-Chiến Sĩ Tôm Hùm" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl2 = {
+            { mapId = 106502, title = "Thí Luyện Hội viên 2", bosses = {
+                { id = 10640101, name = "Chiến Sĩ Tôm Hùm" },
+                { id = 10640102, name = "NN-Chiến Sĩ Tôm Hùm" },
+                { id = 10640103, name = "TA-Chiến Sĩ Tôm Hùm" },
+                { id = 10640201, name = "Người Cây Totem" },
+                { id = 10640202, name = "NN-Người Cây Totem" },
+                { id = 10640203, name = "TA-Người Cây Totem" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl3 = {
+            { mapId = 106503, title = "Thí Luyện Hội viên 3", bosses = {
+                { id = 10640101, name = "Chiến Sĩ Tôm Hùm" },
+                { id = 10640102, name = "NN-Chiến Sĩ Tôm Hùm" },
+                { id = 10640103, name = "TA-Chiến Sĩ Tôm Hùm" },
+                { id = 10640201, name = "Người Cây Totem" },
+                { id = 10640202, name = "NN-Người Cây Totem" },
+                { id = 10640203, name = "TA-Người Cây Totem" },
+                { id = 10640301, name = "Ong Chúa Khát Máu" },
+                { id = 10640302, name = "NN-Ong Chúa Khát Máu" },
+                { id = 10640303, name = "TA-Ong Chúa Khát Máu" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl4 = {
+            { mapId = 106504, title = "Thí Luyện Hội viên 4", bosses = {
+                { id = 10640201, name = "Người Cây Totem" },
+                { id = 10640202, name = "NN-Người Cây Totem" },
+                { id = 10640203, name = "TA-Người Cây Totem" },
+                { id = 10640301, name = "Ong Chúa Khát Máu" },
+                { id = 10640302, name = "NN-Ong Chúa Khát Máu" },
+                { id = 10640303, name = "TA-Ong Chúa Khát Máu" },
+                { id = 10640401, name = "Quỷ Dung Nham" },
+                { id = 10640402, name = "NN-Ma Dung Nham" },
+                { id = 10640403, name = "TA-Ma Dung Nham" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl5 = {
+            { mapId = 106505, title = "Thí Luyện Hội viên 5", bosses = {
+                { id = 10640301, name = "Ong Chúa Khát Máu" },
+                { id = 10640302, name = "NN-Ong Chúa Khát Máu" },
+                { id = 10640303, name = "TA-Ong Chúa Khát Máu" },
+                { id = 10640401, name = "Quỷ Dung Nham" },
+                { id = 10640402, name = "NN-Ma Dung Nham" },
+                { id = 10640403, name = "TA-Ma Dung Nham" },
+                { id = 10640501, name = "Quỷ Vương Luyện Ngục" },
+                { id = 10640502, name = "NN-Ma Vương Luyện Ngục" },
+                { id = 10640503, name = "TA-Ma Vương Luyện Ngục" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl6 = {
+            { mapId = 106506, title = "Thí Luyện Hội viên 6", bosses = {
+                { id = 10640401, name = "Quỷ Dung Nham" },
+                { id = 10640402, name = "NN-Ma Dung Nham" },
+                { id = 10640403, name = "TA-Ma Dung Nham" },
+                { id = 10640501, name = "Quỷ Vương Luyện Ngục" },
+                { id = 10640502, name = "NN-Ma Vương Luyện Ngục" },
+                { id = 10640503, name = "TA-Ma Vương Luyện Ngục" },
+                { id = 10640601, name = "Chiến Sĩ Rìu To" },
+                { id = 10640602, name = "NN-Chiến Sĩ Rìu Lớn" },
+                { id = 10640603, name = "TA-Chiến Sĩ Rìu Lớn" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl7 = {
+            { mapId = 106507, title = "Thí Luyện Hội viên 7", bosses = {
+                { id = 10640501, name = "Quỷ Vương Luyện Ngục" },
+                { id = 10640502, name = "NN-Ma Vương Luyện Ngục" },
+                { id = 10640503, name = "TA-Ma Vương Luyện Ngục" },
+                { id = 10640601, name = "Chiến Sĩ Rìu To" },
+                { id = 10640602, name = "NN-Chiến Sĩ Rìu Lớn" },
+                { id = 10640603, name = "TA-Chiến Sĩ Rìu Lớn" },
+                { id = 10640701, name = "Thủ Vệ Giáo Dài" },
+                { id = 10640702, name = "NN-Thủ Vệ Giáo Dài" },
+                { id = 10640703, name = "TA-Thủ Vệ Giáo Dài" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl8 = {
+            { mapId = 106508, title = "Thí Luyện Hội viên 8", bosses = {
+                { id = 10640601, name = "Chiến Sĩ Rìu To" },
+                { id = 10640602, name = "NN-Chiến Sĩ Rìu Lớn" },
+                { id = 10640603, name = "TA-Chiến Sĩ Rìu Lớn" },
+                { id = 10640701, name = "Thủ Vệ Giáo Dài" },
+                { id = 10640702, name = "NN-Thủ Vệ Giáo Dài" },
+                { id = 10640703, name = "TA-Thủ Vệ Giáo Dài" },
+                { id = 10640801, name = "Thủ Vệ Loan Đao" },
+                { id = 10640802, name = "NN-Thủ Vệ Đao Cong" },
+                { id = 10640803, name = "TA-Thủ Vệ Đao Cong" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl9 = {
+            { mapId = 106509, title = "Thí Luyện Hội viên 9", bosses = {
+                { id = 10640701, name = "Thủ Vệ Giáo Dài" },
+                { id = 10640702, name = "NN-Thủ Vệ Giáo Dài" },
+                { id = 10640703, name = "TA-Thủ Vệ Giáo Dài" },
+                { id = 10640801, name = "Thủ Vệ Loan Đao" },
+                { id = 10640802, name = "NN-Thủ Vệ Đao Cong" },
+                { id = 10640803, name = "TA-Thủ Vệ Đao Cong" },
+                { id = 10640901, name = "Thủ Vệ Lam Tinh" },
+                { id = 10640902, name = "NN-Thủ Vệ Lam Tinh" },
+                { id = 10640903, name = "TA-Thủ Vệ Lam Tinh" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl10 = {
+            { mapId = 106510, title = "Thí Luyện Hội viên 10", bosses = {
+                { id = 10640801, name = "Thủ Vệ Loan Đao" },
+                { id = 10640802, name = "NN-Thủ Vệ Đao Cong" },
+                { id = 10640803, name = "TA-Thủ Vệ Đao Cong" },
+                { id = 10640901, name = "Thủ Vệ Lam Tinh" },
+                { id = 10640902, name = "NN-Thủ Vệ Lam Tinh" },
+                { id = 10640903, name = "TA-Thủ Vệ Lam Tinh" },
+                { id = 10641001, name = "Vua Biển Băng Tinh" },
+                { id = 10641002, name = "NN-Vua Biển Băng Tinh" },
+                { id = 10641003, name = "TA-Vua Biển Băng Tinh" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl11 = {
+            { mapId = 106511, title = "Thí Luyện Hội viên 11", bosses = {
+                { id = 10640901, name = "Thủ Vệ Lam Tinh" },
+                { id = 10640902, name = "NN-Thủ Vệ Lam Tinh" },
+                { id = 10640903, name = "TA-Thủ Vệ Lam Tinh" },
+                { id = 10641001, name = "Vua Biển Băng Tinh" },
+                { id = 10641002, name = "NN-Vua Biển Băng Tinh" },
+                { id = 10641003, name = "TA-Vua Biển Băng Tinh" },
+                { id = 10641101, name = "Người Cá Shaman" },
+                { id = 10641102, name = "NN-Người Cá Shaman" },
+                { id = 10641103, name = "TA-Người Cá Shaman" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl12 = {
+            { mapId = 106512, title = "Thí Luyện Hội viên 12", bosses = {
+                { id = 10641001, name = "Vua Biển Băng Tinh" },
+                { id = 10641002, name = "NN-Vua Biển Băng Tinh" },
+                { id = 10641003, name = "TA-Vua Biển Băng Tinh" },
+                { id = 10641101, name = "Người Cá Shaman" },
+                { id = 10641102, name = "NN-Người Cá Shaman" },
+                { id = 10641103, name = "TA-Người Cá Shaman" },
+                { id = 10641201, name = "Người Cá Hai Ngạnh" },
+                { id = 10641202, name = "NN-Người Cá Hai Ngạnh" },
+                { id = 10641203, name = "TA-Người Cá Hai Ngạnh" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl13 = {
+            { mapId = 106513, title = "Thí Luyện Hội viên 13", bosses = {
+                { id = 10641101, name = "Người Cá Shaman" },
+                { id = 10641102, name = "NN-Người Cá Shaman" },
+                { id = 10641103, name = "TA-Người Cá Shaman" },
+                { id = 10641201, name = "Người Cá Hai Ngạnh" },
+                { id = 10641202, name = "NN-Người Cá Hai Ngạnh" },
+                { id = 10641203, name = "TA-Người Cá Hai Ngạnh" },
+                { id = 10641301, name = "Nô Bộc Người Cá" },
+                { id = 10641302, name = "NN-Nô Bộc Người Cá" },
+                { id = 10641303, name = "TA-Nô Bộc Người Cá" },
+            }},
+        }
+        _G.Mod_MapsConfig_tl14 = {
+            { mapId = 106514, title = "Thí Luyện Hội viên 14", bosses = {
+                { id = 10641201, name = "Người Cá Hai Ngạnh" },
+                { id = 10641202, name = "NN-Người Cá Hai Ngạnh" },
+                { id = 10641203, name = "TA-Người Cá Hai Ngạnh" },
+                { id = 10641301, name = "Nô Bộc Người Cá" },
+                { id = 10641302, name = "NN-Nô Bộc Người Cá" },
+                { id = 10641303, name = "TA-Nô Bộc Người Cá" },
+                { id = 10641401, name = "Thủ Hộ Người Cá" },
+                { id = 10641402, name = "NN-Thủ Hộ Người Cá" },
+                { id = 10641403, name = "TA-Thủ Hộ Người Cá" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln1 = {
+            { mapId = 106805, title = "Luyện Ngục Hội viên 1", bosses = {
+                { id = 10670501, name = "Nurmus" },
+                { id = 10670502, name = "NN-Nurmus" },
+                { id = 10670503, name = "TA-Nurmus" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln2 = {
+            { mapId = 106801, title = "Luyện Ngục Hội viên 2", bosses = {
+                { id = 10670101, name = "Ma Tinh Phoenix" },
+                { id = 10670102, name = "NN-Ma Tinh Phoenix" },
+                { id = 10670103, name = "TA-Ma Tinh Phoenix" },
+                { id = 10670501, name = "Nurmus" },
+                { id = 10670502, name = "NN-Nurmus" },
+                { id = 10670503, name = "TA-Nurmus" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln3 = {
+            { mapId = 106802, title = "Luyện Ngục Hội viên 3", bosses = {
+                { id = 10670101, name = "Ma Tinh Phoenix" },
+                { id = 10670102, name = "NN-Ma Tinh Phoenix" },
+                { id = 10670103, name = "TA-Ma Tinh Phoenix" },
+                { id = 10670201, name = "Nars" },
+                { id = 10670202, name = "NN-Nars" },
+                { id = 10670203, name = "TA-Nars" },
+                { id = 10670501, name = "Nurmus" },
+                { id = 10670502, name = "NN-Nurmus" },
+                { id = 10670503, name = "TA-Nurmus" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln4 = {
+            { mapId = 106803, title = "Luyện Ngục Hội viên 4", bosses = {
+                { id = 10670101, name = "Ma Tinh Phoenix" },
+                { id = 10670102, name = "NN-Ma Tinh Phoenix" },
+                { id = 10670103, name = "TA-Ma Tinh Phoenix" },
+                { id = 10670201, name = "Nars" },
+                { id = 10670202, name = "NN-Nars" },
+                { id = 10670203, name = "TA-Nars" },
+                { id = 10670301, name = "Quân Chủ Luyện Ngục" },
+                { id = 10670302, name = "NN-Quân Chủ Luyện Ngục" },
+                { id = 10670303, name = "TA-Quân Chủ Luyện Ngục" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln5 = {
+            { mapId = 106804, title = "Luyện Ngục Hội viên 5", bosses = {
+                { id = 10670201, name = "Nars" },
+                { id = 10670202, name = "NN-Nars" },
+                { id = 10670203, name = "TA-Nars" },
+                { id = 10670301, name = "Quân Chủ Luyện Ngục" },
+                { id = 10670302, name = "NN-Quân Chủ Luyện Ngục" },
+                { id = 10670303, name = "TA-Quân Chủ Luyện Ngục" },
+                { id = 10670401, name = "Tướng Quân Luyện Ngục" },
+                { id = 10670402, name = "NN-Tướng Quân Luyện Ngục" },
+                { id = 10670403, name = "TA-Tướng Quân Luyện Ngục" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln6 = {
+            { mapId = 106806, title = "Luyện Ngục Hội viên 6", bosses = {
+                { id = 10670301, name = "Quân Chủ Luyện Ngục" },
+                { id = 10670302, name = "NN-Quân Chủ Luyện Ngục" },
+                { id = 10670303, name = "TA-Quân Chủ Luyện Ngục" },
+                { id = 10670401, name = "Tướng Quân Luyện Ngục" },
+                { id = 10670402, name = "NN-Tướng Quân Luyện Ngục" },
+                { id = 10670403, name = "TA-Tướng Quân Luyện Ngục" },
+                { id = 10670601, name = "Ma Đao Phủ" },
+                { id = 10670602, name = "NN-Ma Đao Phủ" },
+                { id = 10670603, name = "TA-Ma Đao Phủ" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln7 = {
+            { mapId = 106807, title = "Luyện Ngục Hội viên 7", bosses = {
+                { id = 10670401, name = "Tướng Quân Luyện Ngục" },
+                { id = 10670402, name = "NN-Tướng Quân Luyện Ngục" },
+                { id = 10670403, name = "TA-Tướng Quân Luyện Ngục" },
+                { id = 10670601, name = "Ma Đao Phủ" },
+                { id = 10670602, name = "NN-Ma Đao Phủ" },
+                { id = 10670603, name = "TA-Ma Đao Phủ" },
+                { id = 10670701, name = "Quỷ Biển" },
+                { id = 10670702, name = "NN-Quỷ Biển" },
+                { id = 10670703, name = "TA-Quỷ Biển" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln8 = {
+            { mapId = 106808, title = "Luyện Ngục Hội viên 8", bosses = {
+                { id = 10670601, name = "Ma Đao Phủ" },
+                { id = 10670602, name = "NN-Ma Đao Phủ" },
+                { id = 10670603, name = "TA-Ma Đao Phủ" },
+                { id = 10670701, name = "Quỷ Biển" },
+                { id = 10670702, name = "NN-Quỷ Biển" },
+                { id = 10670703, name = "TA-Quỷ Biển" },
+                { id = 10670801, name = "Mị Ma" },
+                { id = 10670802, name = "NN-Succubus" },
+                { id = 10670803, name = "TA-Succubus" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln9 = {
+            { mapId = 106809, title = "Luyện Ngục Hội viên 9", bosses = {
+                { id = 10670701, name = "Quỷ Biển" },
+                { id = 10670702, name = "NN-Quỷ Biển" },
+                { id = 10670703, name = "TA-Quỷ Biển" },
+                { id = 10670801, name = "Mị Ma" },
+                { id = 10670802, name = "NN-Succubus" },
+                { id = 10670803, name = "TA-Succubus" },
+                { id = 10670901, name = "Thợ Mỏ Ma Tinh" },
+                { id = 10670902, name = "NN-Thợ Mỏ Ma Tinh" },
+                { id = 10670903, name = "TA-Thợ Mỏ Ma Tinh" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln10 = {
+            { mapId = 106810, title = "Luyện Ngục Hội viên 10", bosses = {
+                { id = 10670801, name = "Mị Ma" },
+                { id = 10670802, name = "NN-Succubus" },
+                { id = 10670803, name = "TA-Succubus" },
+                { id = 10670901, name = "Thợ Mỏ Ma Tinh" },
+                { id = 10670902, name = "NN-Thợ Mỏ Ma Tinh" },
+                { id = 10670903, name = "TA-Thợ Mỏ Ma Tinh" },
+                { id = 10671001, name = "Người Khai Thác Ma Tinh" },
+                { id = 10671002, name = "NN-Người Khai Thác Ma Tinh" },
+                { id = 10671003, name = "TA-Người Khai Thác Ma Tinh" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln11 = {
+            { mapId = 106811, title = "Luyện Ngục Hội viên 11", bosses = {
+                { id = 10670901, name = "Thợ Mỏ Ma Tinh" },
+                { id = 10670902, name = "NN-Thợ Mỏ Ma Tinh" },
+                { id = 10670903, name = "TA-Thợ Mỏ Ma Tinh" },
+                { id = 10671001, name = "Người Khai Thác Ma Tinh" },
+                { id = 10671002, name = "NN-Người Khai Thác Ma Tinh" },
+                { id = 10671003, name = "TA-Người Khai Thác Ma Tinh" },
+                { id = 10671201, name = "Quản Đốc Ma Tinh" },
+                { id = 10671202, name = "NN-Quản Đốc Ma Tinh" },
+                { id = 10671203, name = "TA-Quản Đốc Ma Tinh" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln12 = {
+            { mapId = 106812, title = "Luyện Ngục Hội viên 12", bosses = {
+                { id = 10671001, name = "Người Khai Thác Ma Tinh" },
+                { id = 10671002, name = "NN-Người Khai Thác Ma Tinh" },
+                { id = 10671003, name = "TA-Người Khai Thác Ma Tinh" },
+                { id = 10671201, name = "Quản Đốc Ma Tinh" },
+                { id = 10671202, name = "NN-Quản Đốc Ma Tinh" },
+                { id = 10671203, name = "TA-Quản Đốc Ma Tinh" },
+                { id = 10671301, name = "Thủ Vệ Ma Tinh" },
+                { id = 10671302, name = "NN-Thủ Vệ Ma Tinh" },
+                { id = 10671303, name = "TA-Thủ Vệ Ma Tinh" },
+            }},
+        }
+        _G.Mod_MapsConfig_ln13 = {
+            { mapId = 106813, title = "Luyện Ngục Hội viên 13", bosses = {
+                { id = 10671201, name = "Quản Đốc Ma Tinh" },
+                { id = 10671202, name = "NN-Quản Đốc Ma Tinh" },
+                { id = 10671203, name = "TA-Quản Đốc Ma Tinh" },
+                { id = 10671301, name = "Thủ Vệ Ma Tinh" },
+                { id = 10671302, name = "NN-Thủ Vệ Ma Tinh" },
+                { id = 10671303, name = "TA-Thủ Vệ Ma Tinh" },
+                { id = 10671401, name = "Muff" },
+                { id = 10671402, name = "NN-Muff" },
+                { id = 10671403, name = "TA-Muff" },
+            }},
+        }
+        for _, mid in ipairs({ 105301, 105302, 105303, 105304, 105305, 105306, 105307, 105308, 105309, 105310, 105311, 105312, 105313, 105314, 105315, 106501, 106502, 106503, 106504, 106505, 106506, 106507, 106508, 106509, 106510, 106511, 106512, 106513, 106514, 106805, 106801, 106802, 106803, 106804, 106806, 106807, 106808, 106809, 106810, 106811, 106812, 106813 }) do _G.Mod_VipMapIds[#_G.Mod_VipMapIds + 1] = mid end
         _G.Mod_IsVipMapId = {}
         for _, mid in ipairs(_G.Mod_VipMapIds) do _G.Mod_IsVipMapId[mid] = true end
+
+        -- =========================================================================
+        -- [MOD FEATURE]: 4 HỌ MAP VIP (Hoang Dã / Trang Sức / Thí Luyện / Luyện Ngục) + CÔNG TẮC ON TỪNG HỌ
+        -- Mô tả: Mỗi họ có nhiều "tầng" (tag + số: vip1-15, ts1-15, tl1-14, ln1-13) trỏ tới Mod_MapsConfig_<tag><n>.
+        --        Công tắc ON ngoài tab MAP VIP quyết định họ đó có được Auto Boss VIP quét hay không (boss đã chọn trong
+        --        popup CÀI ĐẶT chỉ có hiệu lực khi họ đang ON). Mặc định: chỉ Hoang Dã ON (giữ nguyên hành vi cũ).
+        -- =========================================================================
+        _G.Mod_VipFamilies = {
+            { key = "hd", label = "MAP HOANG DÃ", title = "HOANG DÃ", tag = "vip", tiers = 15,
+              tierLabel = function(n) return "HV" .. tostring(n + 6) .. "(C" .. tostring(n) .. ")" end },
+            { key = "ts", label = "MAP TRANG SỨC", title = "TRANG SỨC", tag = "ts", tiers = 15,
+              tierLabel = function(n) return "Bí Cảnh " .. tostring(n) end },
+            { key = "tl", label = "MAP THÍ LUYỆN", title = "THÍ LUYỆN", tag = "tl", tiers = 14,
+              tierLabel = function(n) return "T.Luyện " .. tostring(n) end },
+            { key = "ln", label = "MAP LUYỆN NGỤC", title = "LUYỆN NGỤC", tag = "ln", tiers = 13,
+              tierLabel = function(n) return "L.Ngục " .. tostring(n) end },
+        }
+        _G.Mod_VipFamOn = {}
+        pcall(function()
+            for _, fam in ipairs(_G.Mod_VipFamilies) do
+                local def = (fam.key == "hd") and 1 or 0
+                _G.Mod_VipFamOn[fam.key] = CS.UnityEngine.PlayerPrefs.GetInt("Mod_VipFamOn_" .. fam.key, def) == 1
+            end
+        end)
+        _G.Mod_VipFamSetOn = function(key, on)
+            _G.Mod_VipFamOn[key] = (on == true)
+            pcall(function()
+                CS.UnityEngine.PlayerPrefs.SetInt("Mod_VipFamOn_" .. key, on and 1 or 0)
+                CS.UnityEngine.PlayerPrefs.Save()
+            end)
+        end
+        _G.Mod_VipAnyFamOn = function()
+            for _, fam in ipairs(_G.Mod_VipFamilies) do
+                if _G.Mod_VipFamOn[fam.key] then return true end
+            end
+            return false
+        end
         -- Chuẩn hóa text trong ô nhập (UI): cùng padding 8px 2 bên, cỡ chữ 14 (placeholder 12), căn trái, không xuống dòng
         _G.Mod_StyleInputText = function(txt, ph)
             pcall(function()
@@ -3261,6 +3762,11 @@ local function CreateModUI()
             if _G.Mod_VipGold and _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then
                 _G.Mod_VipGold.stopRt = CS.UnityEngine.Time.realtimeSinceStartup
             end
+            -- Trả lại thông báo Kundun nếu đã tạm dừng lúc bật Auto Boss VIP
+            if _G.Mod_VipPausedKundun then
+                _G.Mod_VipPausedKundun = nil
+                if _G.AutoPick_KundunNotify_Enabled and _G.Mod_StartKundunNotifyLoop then pcall(_G.Mod_StartKundunNotifyLoop) end
+            end
             _G.Mod_AutoFarmBoss_Enabled = false
             _G.ModAutoBossMapVip = false
             _G.Mod_AutoFarmBoss_State = 0
@@ -3275,6 +3781,20 @@ local function CreateModUI()
         _G.Mod_AutoBoss_Start = function(vip)
             if _G.Mod_AutoFarmBoss_Enabled then _G.Mod_AutoBoss_Stop() end
             _G.ModAutoBossMapVip = (vip == true)
+            if vip == true then
+                -- Auto Boss VIP: tạm dừng Kundun (và mọi nơi ép lấy dữ liệu boss, xem Mod_RequestBossData);
+                -- chỉ còn luồng ngầm lấy FULL dữ liệu boss mỗi 5s vào ô nhớ. Lấy ngay 1 lần để ô nhớ có dữ liệu mới từ đầu.
+                pcall(function()
+                    if _G.Mod_KundunNotifyTimer and _G.Mod_StopKundunNotifyLoop then
+                        _G.Mod_StopKundunNotifyLoop()
+                        _G.Mod_VipPausedKundun = true
+                    end
+                    if _G.Mod_SendBossDataRequests and _G.Mod_BossData then
+                        _G.Mod_SendBossDataRequests()
+                        _G.Mod_BossData.lastCycle = CS.UnityEngine.Time.realtimeSinceStartup
+                    end
+                end)
+            end
             _G.Mod_VipAtFarm = false
             if vip == true and _G.Mod_VipGoldReset then pcall(_G.Mod_VipGoldReset) end -- ghi mốc vàng lúc bắt đầu Auto Boss VIP
             _G.Mod_AutoFarmBoss_Enabled = true
@@ -3359,6 +3879,31 @@ local function CreateModUI()
             return false
         end
 
+        -- Giữ trang sức (khuyên/nhẫn/dây chuyền đồ Bộ - chuyển sinh) mà MỌI dòng đều là "Tỉ lệ Vàng tăng khi diệt quái +10.0%".
+        -- Dính dòng khác -> tách như thường. Nhiều dòng vàng vẫn giữ. Công tắc ở màn hình ngoài tab MAP VIP (PlayerPrefs Mod_VipKeepGold, mặc định BẬT).
+        _G.Mod_VipKeepGold = true
+        pcall(function() _G.Mod_VipKeepGold = (CS.UnityEngine.PlayerPrefs.GetInt("Mod_VipKeepGold", 1) == 1) end)
+        -- Map VIP có rất nhiều boss cùng tên/cùng id trong bản đồ -> chỉ coi là "boss đang đánh" khi con đó nằm trong bán kính r ô quanh nhân vật.
+        -- Không phải map VIP thì luôn trả true (giữ nguyên cách tìm cũ).
+        _G.Mod_VipRoleNearMe = function(role, r)
+            if not (_G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn()) then return true end
+            local me = _G.RoleManager and _G.RoleManager.me
+            if not me or not role then return true end
+            local mc = me.cellPos or me.serverCoord
+            local rc = role.cellPos or role.serverCoord or role.data
+            if not (mc and rc and mc.x and rc.x and mc.y and rc.y) then return true end
+            local dx, dy = (mc.x - rc.x), (mc.y - rc.y)
+            return (dx * dx + dy * dy) <= (r or 3) * (r or 3) + 0.01
+        end
+        _G.Mod_VipIsGoldOnlyJewelry = function(excDesList)
+            if type(excDesList) ~= "table" or #excDesList == 0 then return false end
+            for _, des in ipairs(excDesList) do
+                local s = string.lower(tostring(des or ""))
+                if not (string.find(s, "vàng", 1, true) and string.find(s, "10", 1, true)) then return false end
+            end
+            return true
+        end
+
         -- =========================================================================
         -- [MOD FEATURE]: THỐNG KÊ VÀNG CỦA AUTO BOSS MAP VIP (cày vàng)
         -- Mô tả: Lúc bấm AUTO BOSS VIP ghi mốc Vàng (1000020) và Vàng khóa (1000021) của nhân vật; cứ 10s lấy lại và trừ mốc
@@ -3414,13 +3959,25 @@ local function CreateModUI()
 
         -- Quy đổi line THÔ (SceneData.line trong dữ liệu boss) sang số KÊNH hiển thị (1..cline) giống game: cline = line % mapTbl.cline
         -- (bằng 0 thì = mapTbl.cline). Mod_VipChannels (Kênh 1/2/3 ở tab MAP VIP) lưu theo KÊNH, không phải line thô.
+        -- Số kênh THẬT của từng map hội viên theo bảng cfg_Map_map của game (trường cline; không khai báo = 1 kênh):
+        -- Hội viên tầng 7 (101411) = 3 kênh, tầng 8 (101412) = 2 kênh, tầng 9 trở lên = 1 kênh.
+        -- Map 1 kênh: line thô 1,2,3,4... chỉ là các phiên bản của cùng 1 kênh (đầy 36 người thì server mở phiên bản mới).
+        _G.Mod_VipChannelCounts = { [101411] = 3, [101412] = 2 }
+        _G.Mod_VipChannelCount = function(mapId)
+            return (_G.Mod_VipChannelCounts and _G.Mod_VipChannelCounts[mapId]) or 1
+        end
         _G.Mod_VipChannelOf = function(lineNum, mapId)
-            -- Luôn quy về 3 kênh (nút Kênh 1/2/3), cùng cách game sắp xếp line: line % 3, 0 -> 3
-            local cline = 3
+            -- Quy line thô về kênh theo số kênh của map: line % cline, 0 -> cline (map 1 kênh luôn = 1)
+            local cline = _G.Mod_VipChannelCount(mapId)
             local ln = tonumber(lineNum) or 1
             local ch = ln % cline
             if ch == 0 then ch = cline end
             return ch
+        end
+        -- Kênh có được phép đánh không: map 1 kênh luôn được; map nhiều kênh theo nút Kênh trong tab MAP VIP
+        _G.Mod_VipChannelAllowed = function(lineNum, mapId)
+            if _G.Mod_VipChannelCount(mapId) <= 1 then return true end
+            return (not _G.Mod_VipChannels) or _G.Mod_VipChannels[_G.Mod_VipChannelOf(lineNum, mapId)] == true
         end
 
         -- Bãi farm VIP đa điểm: "mapId#x#y;mapId#x#y" (hỗ trợ dạng cũ "mapId;x#y;x#y")
@@ -3475,6 +4032,8 @@ local function CreateModUI()
         end
         -- Chức năng khác xin dữ liệu: ô nhớ cũ hơn maxAge (mặc định 15s) hoặc chưa từng gửi thì ép lấy lại
         _G.Mod_RequestBossData = function(maxAge)
+            -- Auto Boss VIP chạy: CHỈ luồng ngầm (5s/lần) lấy dữ liệu; mọi nơi khác (Auto Boss thường, Kundun, mở menu) chỉ đọc ô nhớ
+            if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then return false end
             local bd = _G.Mod_BossData
             local now = CS.UnityEngine.Time.realtimeSinceStartup
             if (not bd.sentAt) or (now - bd.sentAt) > (maxAge or 15) then
@@ -3489,8 +4048,10 @@ local function CreateModUI()
                     if not (_G.RoleManager and _G.RoleManager.me) then return end
                     local bd = _G.Mod_BossData
                     local now = CS.UnityEngine.Time.realtimeSinceStartup
-                    local interval = tonumber(_G.AutoRefreshInterval) or 5
-                    if now - bd.lastCycle < interval then return end
+                    -- Auto Boss VIP đang chạy: chu kỳ CỐ ĐỊNH 5s (không theo "Làm mới" ở tab Cơ Bản); dùng sai số 0.2s vì timer nhịp 1s
+                    local vipMode = _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn()
+                    local interval = vipMode and 5 or (tonumber(_G.AutoRefreshInterval) or 5)
+                    if now - bd.lastCycle < (vipMode and (interval - 0.2) or interval) then return end
                     bd.lastCycle = now
                     if bd.recvAt == bd.lastRecvSeen then bd.misses = bd.misses + 1 else bd.misses = 0 end
                     bd.lastRecvSeen = bd.recvAt
@@ -3503,44 +4064,6 @@ local function CreateModUI()
             end)
         end
         _G.Mod_StartBossDataService()
-
-        -- =========================================================================
-        -- [MOD FEATURE]: ẨN LỚP PHỦ "DỊCH CHUYỂN - ĐANG TẢI BẢN ĐỒ" (cách B: giữ nguyên luồng game, chỉ làm trong suốt)
-        -- Mô tả: Khi nhân vật đang trong game mà game hiện Loading_LoadingUI / Loading_WaitingUI (đổi map) thì đặt CanvasGroup.alpha = 0
-        --        (vẫn chặn thao tác như cũ, Show/Hide/Refresh của game không đổi). Chưa vào game (đăng nhập) thì để alpha = 1.
-        --        Thay vào đó ghi 1 dòng log ở góc dưới (chỉ hiện khi bật debug: Mod_DebugLog_Enabled hoặc lệnh bí mật /debug).
-        -- =========================================================================
-        _G.Mod_StartMapLoadingOverlayHider = function()
-            local names = { "Loading_LoadingUI", "Loading_WaitingUI" }
-            local wasShown = false
-            _G.Mod_StartTrackedTimer("MapLoadingOverlayHider", 0.1, -1, function()
-                pcall(function()
-                    if not (_G.UIManager and _G.UIManager.IsVisible and _G.UIManager.GetUiByName) then return end
-                    local inGame = (_G.LoginData and _G.LoginData.InGame) and true or false
-                    local anyVisible = false
-                    for _, nm in ipairs(names) do
-                        if _G.UIManager.IsVisible(nm) then
-                            anyVisible = true
-                            local ui = _G.UIManager.GetUiByName(nm)
-                            local go = ui and ui.root and ui.root.gameObject
-                            if go and not go:Equals(nil) then
-                                local cg = go:GetComponent(typeof(CS.UnityEngine.CanvasGroup))
-                                if cg == nil or cg:Equals(nil) then cg = go:AddComponent(typeof(CS.UnityEngine.CanvasGroup)) end
-                                cg.alpha = inGame and 0 or 1
-                            end
-                        end
-                    end
-                    if anyVisible and inGame and not wasShown then
-                        local showDebug = (_G.Mod_DebugLog_Enabled == true) or (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/debug"))
-                        if showDebug and _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                            _G.FloatingWordUtility.QuickMsg("[MAP] Đang chuyển bản đồ... (map " .. tostring(_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId) or "?") .. ")")
-                        end
-                    end
-                    wasShown = anyVisible
-                end)
-            end)
-        end
-        _G.Mod_StartMapLoadingOverlayHider()
 
         _G.Mod_IsSceneTransitioning = function()
             local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
@@ -4504,9 +5027,27 @@ local function CreateModUI()
                 -- if _G.WriteLog then
                 --     _G.WriteLog("[Mod AutoBoss] " .. tostring(msg))
                 -- end
-                -- if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                --     _G.FloatingWordUtility.QuickMsg("[Auto Boss] " .. tostring(msg))
-                -- end
+                -- Ghi log Auto Boss vào file MyModLog.txt (persistentDataPath) kèm giờ. Tắt: _G.Mod_WriteBossLog = false
+                if _G.Mod_WriteBossLog and _G.WriteLog then
+                    local nowF = CS.UnityEngine.Time.realtimeSinceStartup
+                    local mF = tostring(msg)
+                    -- Chống ghi dồn: cùng nội dung chỉ ghi lại sau 1s
+                    if mF ~= _G.Mod_LastBossFileMsg or (nowF - (_G.Mod_LastBossFileAt or -100)) >= 1 then
+                        _G.Mod_LastBossFileMsg, _G.Mod_LastBossFileAt = mF, nowF
+                        local okT, ts = pcall(function() return CS.System.DateTime.Now:ToString("HH:mm:ss.fff") end)
+                        _G.WriteLog("[AB " .. (okT and ts or "?") .. "] " .. mF)
+                    end
+                end
+                -- [TẠM] Hiện log Auto Boss ở góc trái dưới để dò lỗi đứng chờ. Tắt: _G.Mod_ShowBossLog = false
+                if _G.Mod_ShowBossLog and _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                    local nowL = CS.UnityEngine.Time.realtimeSinceStartup
+                    local m = tostring(msg)
+                    -- Chống tràn: cùng nội dung chỉ hiện lại sau 3s
+                    if m ~= _G.Mod_LastBossLogMsg or (nowL - (_G.Mod_LastBossLogAt or -100)) >= 3 then
+                        _G.Mod_LastBossLogMsg, _G.Mod_LastBossLogAt = m, nowL
+                        pcall(function() _G.FloatingWordUtility.QuickMsg("[AB] " .. m) end)
+                    end
+                end
             end
 
             -- =========================================================================
@@ -4950,6 +5491,14 @@ local function CreateModUI()
                 pcall(function()
                     PerformVacuumItems()
                     local vipAll = _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn()
+                    if vipAll and _G.Mod_VipStoneAuto and _G.Mod_VipDestroyStones then
+                        -- Tự hủy đá CH Bộ: 30 giây / lần
+                        local nowS = CS.UnityEngine.Time.realtimeSinceStartup
+                        if nowS - (_G.Mod_StoneLastAt or -100) >= 30 then
+                            _G.Mod_StoneLastAt = nowS
+                            pcall(_G.Mod_VipDestroyStones, true)
+                        end
+                    end
 
                     local updatedItems = _G.BagInfoData and _G.BagInfoData.TotalItems
                     if not updatedItems and _G.BagInfoData and _G.BagInfoData.GetTotalItems then
@@ -5013,9 +5562,15 @@ local function CreateModUI()
                                         isGood = true
                                     end
 
-                                    -- Auto Boss MAP VIP: thu hồi TOÀN BỘ Trác Việt (áo/giáp/vũ khí), không giữ theo quy tắc nào
-                                    if vipAll and isExcellenceItem and (isArmor or isWeapon) and not _G.Mod_VipProtected(item) then
+                                    -- Auto Boss MAP VIP: thu hồi TOÀN BỘ áo/giáp/vũ khí (cả đồ trắng không có dòng Trác Việt), trừ đồ đã cường hóa/gia cường; giới hạn chuyển xét bên dưới
+                                    if vipAll and (isArmor or isWeapon) and not _G.Mod_VipProtected(item) then
                                         isGood = false
+                                    end
+
+                                    -- Giới hạn "Tách đồ <= C": Trác Việt từ chuyển lớn hơn giới hạn thì GIỮ LẠI, không thu hồi
+                                    if vipAll and not isGood and (_G.Mod_VipSmeltMaxC or 0) > 0 then
+                                        local cLvR = math.floor((tblItem.needLevel or 0) / 400)
+                                        if cLvR > _G.Mod_VipSmeltMaxC then isGood = true end
                                     end
 
                                     local GUID = item.id or (item.data and item.data.id)
@@ -5032,7 +5587,7 @@ local function CreateModUI()
                                 local RecycleWayType = _G.RecycleWayType and _G.RecycleWayType.Bag or 1
                                 pcall(function() _G.networkRequest.ReqItemRecycle(recycleMap, RecycleWayType) end)
                                 if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                                    _G.FloatingWordUtility.QuickMsg("Đã thu hồi " .. tostring(recycleCount) .. " món Trác Việt rác!")
+                                    _G.FloatingWordUtility.QuickMsg("Đã thu hồi " .. tostring(recycleCount) .. " món đồ rác!")
                                 end
                             end
                         end
@@ -5104,7 +5659,12 @@ local function CreateModUI()
                                     shouldSmelt = true
                                 end
                                 if prefix or subType >= 100 then shouldSmelt = true end
-                                if tblEquip and tblEquip.suitId and tonumber(tblEquip.suitId) and tonumber(tblEquip.suitId) ~= 0 then
+                                -- suitId chỉ để nhận ra đồ Bộ CHẤT LIỆU Bộ; đồ thuộc dòng Trác Việt (áo/giáp/vũ khí loại 1-17, 24, 25, 56, 57, 81)
+                                -- kể cả bản TRẮNG không có chữ "Trác Việt-" ở đầu tên cũng mang suitId nhưng KHÔNG tách được
+                                -- ("Vật phẩm này không thể tách") -> không dùng suitId cho nhóm này (nhóm này do bước thu hồi xử lý).
+                                local isTvClassSub = (subType >= 1 and subType <= 17) or subType == 24 or subType == 25
+                                    or subType == 56 or subType == 57 or subType == 81
+                                if (not isTvClassSub) and tblEquip and tblEquip.suitId and tonumber(tblEquip.suitId) and tonumber(tblEquip.suitId) ~= 0 then
                                     shouldSmelt = true
                                 end
                             elseif _G.Mod_SmeltConfig then
@@ -5196,11 +5756,49 @@ local function CreateModUI()
                                 end
                             end
 
+                            -- Auto Boss VIP: chỉ tách đồ từ chuyển (Cn) <= giới hạn người dùng nhập (0/trống = không giới hạn)
+                            if shouldSmelt and vipAll and (_G.Mod_VipSmeltMaxC or 0) > 0 then
+                                local isTvJ = (subType == 18 or subType == 19 or subType == 26)
+                                local cLv = isTvJ and quality or tier
+                                if cLv and cLv > _G.Mod_VipSmeltMaxC then shouldSmelt = false end
+                            end
+
                             -- Bảo vệ tuyệt đối: Đồ đã cường hóa/gia cường không bao giờ bị tách
                             if (vipAll and _G.Mod_VipProtected(item)) or ((not vipAll) and IsEnhancedEquip(item)) then
                                 shouldSmelt = false
                             end
 
+                            -- Auto Boss VIP: giữ trang sức Bộ chỉ có dòng "Tỉ lệ Vàng tăng khi diệt quái +10%"
+                            if shouldSmelt and vipAll and _G.Mod_VipKeepGold and subType >= 34 and subType <= 38 then
+                                local gl = {}
+                                local sInfoG = item.serverInfo or item.serverData or {}
+                                local rawG = item.excellence or sInfoG.excellentList or sInfoG.excellentInfo or sInfoG.excellentAttrs
+                                if _G.RoleEquipUtility then
+                                    if rawG and _G.RoleEquipUtility.GetEquipExcellence then
+                                        pcall(function() gl = _G.RoleEquipUtility.GetEquipExcellence(rawG, tblEquip) end)
+                                    end
+                                    if (not gl or #gl == 0) and _G.RoleEquipUtility.GetEquipExcellenceDesByServerInfo then
+                                        pcall(function() gl = _G.RoleEquipUtility.GetEquipExcellenceDesByServerInfo(sInfoG) end)
+                                    end
+                                end
+                                if (not gl or #gl == 0) and item.GetEquipExcellenceDesList then
+                                    pcall(function() gl = item:GetEquipExcellenceDesList() end)
+                                end
+                                if _G.Mod_VipIsGoldOnlyJewelry(gl) then shouldSmelt = false end
+                            end
+
+                            -- Chặn lặp lệnh tách vô ích: món đã gửi lệnh tách mà vẫn còn trong túi sau 4s = game từ chối -> bỏ qua từ đó
+                            if shouldSmelt and item.id then
+                                _G.Mod_SmeltSent = _G.Mod_SmeltSent or {}
+                                _G.Mod_SmeltFail = _G.Mod_SmeltFail or {}
+                                local sentAt = _G.Mod_SmeltSent[item.id]
+                                if _G.Mod_SmeltFail[item.id] then
+                                    shouldSmelt = false
+                                elseif sentAt and (CS.UnityEngine.Time.realtimeSinceStartup - sentAt) > 4 then
+                                    _G.Mod_SmeltFail[item.id] = true
+                                    shouldSmelt = false
+                                end
+                            end
                             if shouldSmelt and item.id then
                                 table.insert(recycleItems, item.id)
                             elseif vipAll and not vipLeft then
@@ -5216,7 +5814,7 @@ local function CreateModUI()
                     _G.Mod_VipLeftMsgAt = CS.UnityEngine.Time.realtimeSinceStartup
                     pcall(function()
                         if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                            _G.FloatingWordUtility.QuickMsg("[VIP] Không tách: " .. vipLeft)
+                            -- [ẨN] thông báo chẩn đoán "Không tách" (bật lại khi cần dò): _G.FloatingWordUtility.QuickMsg("[VIP] Không tách: " .. vipLeft)
                         end
                     end)
                 end
@@ -5229,6 +5827,11 @@ local function CreateModUI()
                         batchSize = batchSize + 1
                         if batchSize >= 4 or i == #recycleItems then
                             if _G.networkRequest and _G.networkRequest.ReqEquipDecompose then
+                                _G.Mod_SmeltSent = _G.Mod_SmeltSent or {}
+                                local sentNow = CS.UnityEngine.Time.realtimeSinceStartup
+                                for _, bid in ipairs(batch) do
+                                    if not _G.Mod_SmeltSent[bid] then _G.Mod_SmeltSent[bid] = sentNow end
+                                end
                                 _G.networkRequest.ReqEquipDecompose(batch)
                                 LogMsg("Đã gửi yêu cầu tách " .. tostring(batchSize) .. " món trang bị!")
                             end
@@ -5669,17 +6272,13 @@ local function CreateModUI()
                                                             -- Mô tả: Mỗi (boss, kênh) tự chấm điểm / tự bỏ qua riêng, hạ xong kênh này đánh tiếp kênh kia.
                                                             -- =========================================================================
                                                             for _, lineNum in ipairs(bossData.lineNums) do
-                                                                local chAllowed = (not _G.Mod_VipChannels) or _G.Mod_VipChannels[_G.Mod_VipChannelOf(lineNum, mapCfg.mapId)]
+                                                                local chAllowed = _G.Mod_VipChannelAllowed(lineNum, mapCfg.mapId)
                                                                 if chAllowed and currentSec > (_G.Mod_AutoFarmBoss_Ignore[_G.Mod_IgnoreKey(cfg, mapCfg, lineNum)] or 0) then
                                                                     local totalAlive = bossData.aliveCount[lineNum] or 0
                                                                     if totalAlive > 0 then
                                                                         AddCand(lineNum, true, 0)
-                                                                    else
-                                                                        local deadList = bossData.deadTimes[lineNum] or {}
-                                                                        if #deadList > 0 and deadList[1] <= currentSec + 30 then
-                                                                            AddCand(lineNum, false, math.max(0, deadList[1] - currentSec))
-                                                                        end
                                                                     end
+                                                                    -- MAP VIP dịch chuyển thẳng: KHÔNG đón đầu boss sắp hồi sinh, chỉ nhận boss đang sống
                                                                 end
                                                             end
                                                         else
@@ -5721,9 +6320,14 @@ local function CreateModUI()
                         end
 
                         if _G.ModAutoBossMapVip then
-                            for vi = 1, 15 do
-                                local vipCfg = GetMapsConfigByTier("vip" .. tostring(vi))
-                                if vipCfg then CheckConfig(vipCfg, 100 + vi) end
+                            -- Chỉ quét các họ map VIP đang bật ON (Hoang Dã / Trang Sức / Thí Luyện / Luyện Ngục)
+                            for _, fam in ipairs(_G.Mod_VipFamilies) do
+                                if _G.Mod_VipFamOn[fam.key] then
+                                    for vi = 1, fam.tiers do
+                                        local vipCfg = GetMapsConfigByTier(fam.tag .. tostring(vi))
+                                        if vipCfg then CheckConfig(vipCfg, 100 + vi) end
+                                    end
+                                end
                             end
                         end
 
@@ -5758,7 +6362,7 @@ local function CreateModUI()
                                 local raws = {}
                                 for ln in pairs(rawSet) do raws[#raws + 1] = ln end
                                 table.sort(raws)
-                                if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                                if false and _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then -- [ẨN] chẩn đoán
                                     _G.FloatingWordUtility.QuickMsg(string.format("[VIP] line thô: %s | sống K1:%d K2:%d K3:%d | ứng viên K1:%d K2:%d K3:%d",
                                         table.concat(raws, ","), aliveCh[1], aliveCh[2], aliveCh[3], candCh[1], candCh[2], candCh[3]))
                                 end
@@ -5778,13 +6382,19 @@ local function CreateModUI()
                                     pcall(function()
                                         if _G.MonsterData and _G.MonsterData.GetLineNumByMapID then lcn = tostring(_G.MonsterData.GetLineNumByMapID(mid1, bid1)) end
                                     end)
-                                    if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                                    if false and _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then -- [ẨN] chẩn đoán
                                         _G.FloatingWordUtility.QuickMsg(string.format("[VIP] map %s boss %s: %s | GetLineNum=%s", tostring(mid1), tostring(bid1), table.concat(parts, " "), lcn))
                                     end
                                 end
                             end)
                         end
 
+                        if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then
+                            local aliveN = 0
+                            for _, c in ipairs(candidates) do if c.isAlive then aliveN = aliveN + 1 end end
+                            LogMsg(string.format("[VIP] Quét boss: %d ứng viên sống, dữ liệu boss %s", aliveN,
+                                (next(_G.Mod_MapBosses or {}) == nil) and "TRỐNG" or "có"))
+                        end
                         if #candidates > 0 then
                             table.sort(candidates, function(a, b) return a.score > b.score end)
                             bestBoss = candidates[1].obj
@@ -6048,10 +6658,17 @@ local function CreateModUI()
                         --        - Mục tiêu cùng map (kể cả khác kênh) -> State 3 chạy bộ / đổi kênh luôn.
                         --        - Mục tiêu khác map hoặc chưa có mục tiêu -> về Lorencia như luồng cũ.
                         -- =========================================================================
+                        local vipRun = _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn()
+                        if vipRun and bestBoss and not (bestBoss.isAlive or (bestBoss.wait and bestBoss.wait <= 20)) then
+                            -- VIP: boss chưa hồi sinh kịp -> coi như chưa có boss, về bãi farm luôn (không đứng chờ / không về Lorencia)
+                            bestBoss = nil
+                        end
+                        if vipRun and not bestBoss then LogMsg("[VIP] Không có boss sống -> về bãi farm / ở bãi farm") end
                         if _G.Mod_AutoFarmBoss_RescanOnMap then
                             _G.Mod_AutoFarmBoss_RescanOnMap = false
                             local hasReadyTarget = bestBoss and (bestBoss.isAlive or (bestBoss.wait and bestBoss.wait <= 20))
-                            if not hasReadyTarget or bestBoss.mapCfg.mapId ~= currentMapId then
+                            -- VIP tele thẳng (ReqCallFlag) từ bất kỳ đâu nên KHÔNG cần về Lorencia: để nhánh bên dưới chọn boss / về bãi farm
+                            if not vipRun and (not hasReadyTarget or bestBoss.mapCfg.mapId ~= currentMapId) then
                                 _G.Mod_AutoFarmBoss_Target = nil
                                 SetBossState(1, "Quét tại chỗ: không có Boss cùng map -> Về Lorencia")
                                 _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
@@ -6148,7 +6765,7 @@ local function CreateModUI()
                                         if _G.QiJiHelperData and _G.QiJiHelperData.SetAutoFightData and not _G.QiJiHelperData.isAutoFight then
                                             _G.QiJiHelperData.SetAutoFightData(true)
                                         end
-                                        Mod_PerformSmeltItems()
+                                        -- Hút + tách đồ do vòng VipSweepLoop lo (1s hút, 3s tách); ở đây chỉ đọc ô nhớ boss
                                         _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0 -- ở bãi farm: kiểm tra lại danh sách boss mỗi 1s
                                     end
                                     return
@@ -6211,13 +6828,23 @@ local function CreateModUI()
                             -- =========================================================================
                             local isVipMap = _G.Mod_IsVipMapId and _G.Mod_IsVipMapId[target.mapCfg.mapId]
                             if isVipMap and _G.NetManager and _G.NetManager.Send and _G.MapMessage and _G.MapMessage.ReqCallFlag then
-                                LogMsg(string.format("[VIP] ReqCallFlag tele vào Map %s Line %d", GetMapName(target.mapCfg.mapId), target.line or 1))
+                                -- Bay thẳng tới tọa độ boss (cfg_Map_minimap) thay vì đầu map (128,128) rồi mới dịch chuyển lần 2
+                                local landX, landY = target.cfg.posX, target.cfg.posY
+                                -- Chống kẹt: bay tới tọa độ boss 2 lần mà vẫn chưa sang được map -> quay về tọa độ mặc định (128,128) như cũ
+                                target.vipHopTry = (target.vipHopTry or 0) + 1
+                                if target.vipHopTry > 2 then
+                                    landX, landY = 128, 128
+                                elseif not (landX and landY) then
+                                    local okP, sp = pcall(function() return _G.GetBossPosition and _G.GetBossPosition(target.cfg.id, target.mapCfg.mapId) end)
+                                    if okP and sp and sp.x and sp.y then landX, landY = sp.x, sp.y end
+                                end
+                                LogMsg(string.format("[VIP] ReqCallFlag tele vào Map %s Line %d (%s,%s)", GetMapName(target.mapCfg.mapId), target.line or 1, tostring(landX or 128), tostring(landY or 128)))
                                 pcall(function()
                                     _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
                                         mapId = target.mapCfg.mapId,
                                         line = target.line or 1,
-                                        x = target.cfg.posX or 128,
-                                        y = target.cfg.posY or 128
+                                        x = landX or 128,
+                                        y = landY or 128
                                     })
                                 end)
                             else
@@ -6339,7 +6966,7 @@ local function CreateModUI()
                         target.respawnAt = nil
                         if totalCandidates > 0 and aliveCount == 0 then
                             local soonWait = nil
-                            if _G.GetSoonRespawnBossPosition then
+                            if _G.GetSoonRespawnBossPosition and not (_G.Mod_IsVipMapId and _G.Mod_IsVipMapId[target.mapCfg.mapId]) then
                                 soonPos, soonWait = _G.GetSoonRespawnBossPosition(target.cfg.id,
                                     target.mapCfg.mapId, target.line, 25)
                             end
@@ -6479,6 +7106,8 @@ local function CreateModUI()
                         -- =========================================================================
                         local isVipBossMap = _G.Mod_IsVipMapId and _G.Mod_IsVipMapId[target.mapCfg.mapId]
                         if isVipBossMap and target.currentPos and _G.NetManager and _G.NetManager.Send and _G.MapMessage and _G.MapMessage.ReqCallFlag then
+                            -- Luôn gửi tele (kể cả đang đứng sát điểm boss): tele làm game đồng bộ lại vùng nhìn thấy boss vừa hồi
+                            do
                             LogMsg(string.format("[VIP] ReqCallFlag tele tới Boss %s tại (%d,%d)...",
                                 target.cfg.name or "", target.currentPos.x, target.currentPos.y))
                             pcall(function()
@@ -6489,6 +7118,7 @@ local function CreateModUI()
                                     y = target.currentPos.y
                                 })
                             end)
+                            end
                             _G.Mod_AutoFarmBoss_ArrivedAtPos = true
                         else
                             -- Bước B4: Chạy bộ tới tọa độ Boss (khi <= 50m hoặc ở map phó bản hoặc hết đá)
@@ -6599,7 +7229,7 @@ local function CreateModUI()
                                     local idMatch = (tonumber(mId) ~= nil and tonumber(target.cfg.id) ~= nil and tonumber(mId) == tonumber(target.cfg.id))
                                     local isTarget = (_G.RoleManager.me and _G.RoleManager.me.TargetAvatar and _G.RoleManager.me.TargetAvatar == role)
 
-                                    if role.hp and role.hp > 0 and (idMatch or nameMatch or isTarget) then
+                                    if role.hp and role.hp > 0 and not role.isDead and _G.Mod_VipRoleNearMe(role, 3) and (idMatch or nameMatch or isTarget) then
                                         foundBoss = true
                                         bossRoleObj = role
                                         local maxHp = role.maxHp or role.maxHP
@@ -6762,11 +7392,15 @@ local function CreateModUI()
 
                         -- Trường hợp B: Đã tới tọa độ cự ly <= 2m nhưng chưa thấy Boss -> Đón đầu chờ Boss xuất hiện
                         _G.Mod_AutoFarmBoss_BossWait = (_G.Mod_AutoFarmBoss_BossWait or 0) + 1
+                        LogMsg(string.format("[VIP] Đã tới vị trí nhưng chưa thấy boss %s (lần %d)", tostring(target.cfg.name), _G.Mod_AutoFarmBoss_BossWait))
                         -- =========================================================================
                         -- [MOD FEATURE]: THỜI GIAN CHỜ ĐÓN ĐẦU THEO MỐC HỒI SINH (MỐC HỒI + 10S, TỐI THIỂU 20S)
                         -- =========================================================================
                         local waitLimit = 20
-                        if target.respawnAt then
+                        -- MAP VIP: không đón đầu, chỉ chờ 3 nhịp (~3s) cho boss hiện hình sau khi tele rồi quét lại
+                        if _G.Mod_IsVipMapId and _G.Mod_IsVipMapId[target.mapCfg.mapId] then
+                            waitLimit = 3
+                        elseif target.respawnAt then
                             local byRespawn = _G.Mod_AutoFarmBoss_BossWait + (target.respawnAt - currentSec) + 10
                             if byRespawn > waitLimit then waitLimit = math.min(byRespawn, 60) end
                         end
@@ -6815,12 +7449,12 @@ local function CreateModUI()
                                     local isTarget = (_G.RoleManager.me and _G.RoleManager.me.TargetAvatar and _G.RoleManager.me.TargetAvatar == role)
                                     local idMatch = (tonumber(mId) ~= nil and tonumber(target.cfg.id) ~= nil and tonumber(mId) == tonumber(target.cfg.id))
 
-                                    if role.hp and role.hp > 0 and (idMatch or isTarget or nameMatch) then
+                                    if role.hp and role.hp > 0 and not role.isDead and _G.Mod_VipRoleNearMe(role, 3) and (idMatch or isTarget or nameMatch) then
                                         foundBoss = true
                                         local maxHp = role.maxHp or role.maxHP or role.hp or 1
                                         local hpPct = (role.hp / maxHp) * 100
-                                        LogMsg(string.format("Đang đánh %s - HP: %.2f%%", d.name or target.cfg.name,
-                                            hpPct))
+                                        LogMsg(string.format("Đang đánh %s - HP: %.2f%% (hp=%s isDead=%s id=%s)", d.name or target.cfg.name,
+                                            hpPct, tostring(role.hp), tostring(role.isDead), tostring(mId)))
                                         break
                                     end
                                 end
@@ -6829,6 +7463,7 @@ local function CreateModUI()
 
                         if not foundBoss then
                             _G.Mod_AutoFarmBoss_TargetWait = (_G.Mod_AutoFarmBoss_TargetWait or 0) + 1
+                            LogMsg(string.format("[VIP] Không thấy boss còn sống (lần %d) - kiểm tra boss đã chết chưa", _G.Mod_AutoFarmBoss_TargetWait))
                             -- Auto Boss MAP VIP: nhận ra boss chết sau 2 nhịp (~1s) thay vì 6 nhịp (~3s)
                             if _G.Mod_AutoFarmBoss_TargetWait >= ((_G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn()) and 2 or 6) then
                                 LogMsg("Boss chết hoặc biến mất! Tắt AutoFight & chờ nhặt đồ...")
@@ -6851,6 +7486,15 @@ local function CreateModUI()
                                 _G.Mod_AutoFarmBoss_TargetWait = 0
                                 -- Auto Boss MAP VIP: hút đồ + tách ngay lúc boss chết (không đợi vòng 1s)
                                 if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then
+                                    -- Đánh dấu boss này (map + kênh thô) đã chết ngay trong ô nhớ; chu kỳ 5s kế tiếp sẽ ghi đè bằng dữ liệu server
+                                    pcall(function()
+                                        local mb = _G.Mod_MapBosses and _G.Mod_MapBosses[target.mapCfg.mapId]
+                                        local bd2 = mb and mb[target.cfg.id]
+                                        local ln = target.line or 1
+                                        if bd2 and bd2.aliveCount and (bd2.aliveCount[ln] or 0) > 0 then
+                                            bd2.aliveCount[ln] = math.max(0, bd2.aliveCount[ln] - 1)
+                                        end
+                                    end)
                                     pcall(function()
                                         if _G.Mod_VipSweepOnce then _G.Mod_VipSweepOnce() end
                                         if _G.Mod_ExecuteAutoSmelt then _G.Mod_ExecuteAutoSmelt() end
@@ -6889,7 +7533,7 @@ local function CreateModUI()
                         end
 
                         -- Hết 7s chờ nhặt đồ -> Rút về Lorencia
-                        LogMsg("Đã xong 7s nhặt đồ! Rút về Lorencia...")
+                        LogMsg("Xong nhặt/tách đồ -> đọc ô nhớ boss, chọn boss tiếp hoặc về bãi farm")
                         _G.Mod_AutoFarmBoss_Target = nil
                         _G.Mod_AutoFarmBoss_LootStartTime = nil
                         -- =========================================================================
@@ -10728,7 +11372,7 @@ local function CreateModUI()
                 local hvLabel = "HV" .. tostring(vi + 6) .. "(C" .. tostring(vi) .. ")"
                 local vBtn = CreateTierTab(hvLabel, "VIP_TIER_" .. vi)
                 vBtn.go:SetActive(false)
-                vBtn.txt.fontSize = 11
+                vBtn.txt.fontSize = 13
                 vBtn.txt.alignment = TextAnchor.MiddleCenter
                 do
                     local vbrt = vBtn.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
@@ -10744,7 +11388,7 @@ local function CreateModUI()
             for ch = 1, 3 do
                 local chBtn = CreateTierTab("Kênh " .. ch, "VIP_CH_" .. ch)
                 chBtn.go:SetActive(false)
-                chBtn.txt.fontSize = 12
+                chBtn.txt.fontSize = 14
                 chBtn.txt.alignment = TextAnchor.MiddleCenter
                 do
                     local chrt = chBtn.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
@@ -10760,8 +11404,8 @@ local function CreateModUI()
             table.insert(_G.AutoBossUIList, vipScrollGo)
             local vipScrollRt = vipScrollGo:AddComponent(typeof(RectTransform))
             vipScrollRt.anchorMin, vipScrollRt.anchorMax, vipScrollRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
-            vipScrollRt.anchoredPosition = Vector2(10, -394)
-            vipScrollRt.sizeDelta = Vector2(700, 148)
+            vipScrollRt.anchoredPosition = Vector2(10, -190)
+            vipScrollRt.sizeDelta = Vector2(700, 380)
             local vipScrollImg = vipScrollGo:AddComponent(typeof(Image))
             vipScrollImg.color = Color(0, 0, 0, 0.01)
             vipScrollGo:AddComponent(typeof(CS.UnityEngine.UI.Mask)).showMaskGraphic = false
@@ -10895,6 +11539,9 @@ local function CreateModUI()
             vipAutoBtn.btn.onClick:AddListener(function()
                 if _G.Mod_IsVipBossOn() then
                     _G.Mod_AutoBoss_Stop()
+                elseif not _G.Mod_VipAnyFamOn() then
+                    -- Chưa bật ON map nào thì Auto Boss VIP không có gì để quét
+                    if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg("Chưa bật (ON) map VIP nào!") end
                 else
                     _G.Mod_AutoBoss_Start(true)
                 end
@@ -10908,10 +11555,10 @@ local function CreateModUI()
             local vipGoldRt = vipGoldGo:AddComponent(typeof(RectTransform))
             vipGoldRt.anchorMin, vipGoldRt.anchorMax, vipGoldRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
             vipGoldRt.anchoredPosition = Vector2(10, -550)
-            vipGoldRt.sizeDelta = Vector2(700, 22)
+            vipGoldRt.sizeDelta = Vector2(700, 26)
             local vipGoldTxt = vipGoldGo:AddComponent(typeof(Text))
             vipGoldTxt.raycastTarget = false
-            vipGoldTxt.fontSize = 14
+            vipGoldTxt.fontSize = 16
             vipGoldTxt.alignment = TextAnchor.MiddleLeft
             vipGoldTxt.horizontalOverflow = CS.UnityEngine.HorizontalWrapMode.Overflow
             if defaultFont then vipGoldTxt.font = defaultFont end
@@ -10971,6 +11618,240 @@ local function CreateModUI()
                     end)
                 end
             end)
+
+            -- =========================================================================
+            -- [MOD FEATURE]: MAP VIP - MÀN HÌNH NGOÀI GỌN + POPUP CÀI ĐẶT TỪNG HỌ MAP
+            -- Mô tả: Ngoài: 4 hàng [MAP ...: ON/OFF][CÀI ĐẶT], Tọa độ train, AUTO BOSS VIP, thống kê.
+            --        Popup CÀI ĐẶT: chọn Map (tầng) > Kênh > Boss. Công tắc ON ngoài quyết định lựa chọn trong popup có hiệu lực không.
+            -- =========================================================================
+            local vipUI = { fam = {} }
+            for _, fam in ipairs(_G.Mod_VipFamilies) do
+                local tog = MakeVipHeaderBtn(fam.label, "VIP_FAM_" .. fam.key, 10, 245, Color(0.35, 0.2, 0.2, 1))
+                tog.txt.fontSize = 14
+                local setb = MakeVipHeaderBtn("CÀI ĐẶT", "VIP_FAMSET_" .. fam.key, 260, 90, Color(0.2, 0.4, 0.6, 1))
+                setb.txt.fontSize = 12
+                vipUI.fam[fam.key] = { tog = tog, set = setb }
+            end
+            vipUI.keepGold = MakeVipHeaderBtn("GIỮ TRANG SỨC VÀNG TĂNG DIỆT QUÁI", "VIP_KEEPGOLD", 10, 700, Color(0.35, 0.2, 0.2, 1))
+            vipUI.keepGold.txt.fontSize = 14
+            vipUI.keepGold.go:SetActive(false)
+            vipUI.keepGold.btn.onClick:AddListener(function()
+                _G.Mod_VipKeepGold = not _G.Mod_VipKeepGold
+                pcall(function()
+                    CS.UnityEngine.PlayerPrefs.SetInt("Mod_VipKeepGold", _G.Mod_VipKeepGold and 1 or 0)
+                    CS.UnityEngine.PlayerPrefs.Save()
+                end)
+                UpdateTierTabs()
+            end)
+            -- Ô "Tách đồ <= C [ ]": chỉ đồ từ chuyển N trở xuống mới bị tách (trống/0 = không giới hạn)
+            vipUI.smeltLbl = CreateTierTab("", "VIP_SMELTMAX_LBL")
+            vipUI.smeltLbl.go:SetActive(false)
+            vipUI.smeltLbl.txt.fontSize = 14
+            vipUI.smeltLbl.btn.interactable = false
+            vipUI.smeltLbl.img.color = Color(0.2, 0.25, 0.35, 1)
+            vipUI.smeltLbl.txt.text = "<color=#FFFFFF>Tách đồ <= C</color>"
+            do
+                local go = GameObject("VipSmeltMaxInput")
+                go.transform:SetParent(panelGo.transform, false)
+                table.insert(_G.AutoBossUIList, go)
+                local rt = go:AddComponent(typeof(RectTransform))
+                rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                rt.sizeDelta = Vector2(60, 32)
+                local img = go:AddComponent(typeof(Image))
+                img.color = Color(0.15, 0.15, 0.15, 0.95)
+                local tgo = GameObject("Text")
+                tgo.transform:SetParent(go.transform, false)
+                local trt = tgo:AddComponent(typeof(RectTransform))
+                trt.anchorMin, trt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                trt.offsetMin = Vector2(4, 0)
+                trt.offsetMax = Vector2(-4, 0)
+                local txt = tgo:AddComponent(typeof(Text))
+                txt.fontSize = 16
+                txt.alignment = TextAnchor.MiddleCenter
+                txt.color = Color(1, 0.9, 0.4, 1)
+                if defaultFont then txt.font = defaultFont end
+                local fld = go:AddComponent(typeof(CS.UnityEngine.UI.InputField))
+                fld.textComponent = txt
+                fld.characterLimit = 2
+                fld.contentType = CS.UnityEngine.UI.InputField.ContentType.IntegerNumber
+                go:SetActive(false)
+                _G.Mod_VipSmeltMaxC = 0
+                pcall(function() _G.Mod_VipSmeltMaxC = CS.UnityEngine.PlayerPrefs.GetInt("Mod_VipSmeltMaxC", 0) end)
+                fld.text = (_G.Mod_VipSmeltMaxC > 0) and tostring(_G.Mod_VipSmeltMaxC) or ""
+                fld.onEndEdit:AddListener(function(val)
+                    local n = tonumber(val) or 0
+                    if n < 0 then n = 0 end
+                    _G.Mod_VipSmeltMaxC = math.floor(n)
+                    pcall(function()
+                        CS.UnityEngine.PlayerPrefs.SetInt("Mod_VipSmeltMaxC", _G.Mod_VipSmeltMaxC)
+                        CS.UnityEngine.PlayerPrefs.Save()
+                    end)
+                end)
+                vipUI.smeltInGo, vipUI.smeltInRt = go, rt
+            end
+            -- Nút TỰ HỦY ĐÁ CH BỘ + ô "Giữ lại": hủy cả chồng đá (như nút Phá hủy), tối đa 999 viên / lần
+            vipUI.stoneBtn = MakeVipHeaderBtn("TỰ HỦY ĐÁ CH BỘ", "VIP_STONE_BTN", 10, 345, Color(0.5, 0.25, 0.1, 1))
+            vipUI.stoneBtn.txt.fontSize = 14
+            vipUI.stoneBtn.go:SetActive(false)
+            vipUI.stoneLbl = CreateTierTab("", "VIP_STONE_LBL")
+            vipUI.stoneLbl.go:SetActive(false)
+            vipUI.stoneLbl.txt.fontSize = 14
+            vipUI.stoneLbl.btn.interactable = false
+            vipUI.stoneLbl.img.color = Color(0.2, 0.25, 0.35, 1)
+            vipUI.stoneLbl.txt.text = "<color=#FFFFFF>Giữ lại (viên)</color>"
+            _G.Mod_VipStoneKeep = 0
+            pcall(function() _G.Mod_VipStoneKeep = CS.UnityEngine.PlayerPrefs.GetInt("Mod_VipStoneKeep", 0) end)
+            do
+                local go = GameObject("VipStoneKeepInput")
+                go.transform:SetParent(panelGo.transform, false)
+                table.insert(_G.AutoBossUIList, go)
+                local rt = go:AddComponent(typeof(RectTransform))
+                rt.anchorMin, rt.anchorMax, rt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                rt.sizeDelta = Vector2(60, 32)
+                local img = go:AddComponent(typeof(Image))
+                img.color = Color(0.15, 0.15, 0.15, 0.95)
+                local tgo = GameObject("Text")
+                tgo.transform:SetParent(go.transform, false)
+                local trt = tgo:AddComponent(typeof(RectTransform))
+                trt.anchorMin, trt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                trt.offsetMin = Vector2(2, 0)
+                trt.offsetMax = Vector2(-2, 0)
+                local txt = tgo:AddComponent(typeof(Text))
+                txt.fontSize = 15
+                txt.alignment = TextAnchor.MiddleCenter
+                txt.color = Color(1, 0.9, 0.4, 1)
+                if defaultFont then txt.font = defaultFont end
+                local fld = go:AddComponent(typeof(CS.UnityEngine.UI.InputField))
+                fld.textComponent = txt
+                fld.characterLimit = 5
+                fld.contentType = CS.UnityEngine.UI.InputField.ContentType.IntegerNumber
+                go:SetActive(false)
+                fld.text = (_G.Mod_VipStoneKeep > 0) and tostring(_G.Mod_VipStoneKeep) or ""
+                fld.onEndEdit:AddListener(function(val)
+                    local n = tonumber(val) or 0
+                    if n < 0 then n = 0 end
+                    _G.Mod_VipStoneKeep = math.floor(n)
+                    pcall(function()
+                        CS.UnityEngine.PlayerPrefs.SetInt("Mod_VipStoneKeep", _G.Mod_VipStoneKeep)
+                        CS.UnityEngine.PlayerPrefs.Save()
+                    end)
+                end)
+                vipUI.stoneInGo, vipUI.stoneInRt, vipUI.stoneInField = go, rt, fld
+            end
+            -- Hủy đá dư: giữ lại >= số nhập; chỉ hủy nguyên chồng (game không hủy lẻ), tối đa 999 viên / lần bấm
+            local function DestroyStones(silent)
+                local keep = _G.Mod_VipStoneKeep or 0
+                local stacks, total = {}, 0
+                local items = _G.BagInfoData and _G.BagInfoData.TotalItems
+                if not items and _G.BagInfoData and _G.BagInfoData.GetTotalItems then
+                    pcall(function() items = _G.BagInfoData:GetTotalItems() end)
+                end
+                for _, item in pairs(items or {}) do
+                    local tb = item and (item.tblItem or (item.data and item.data.tblItem))
+                    if tb and tb.name == "Đá Cường Hóa Bộ" then
+                        local c = item.count or (item.data and item.data.count) or 1
+                        local gid = item.id or (item.data and item.data.id)
+                        if gid and (tb.destroy == nil or tb.destroy == 0) then
+                            stacks[#stacks + 1] = { id = gid, cnt = c }
+                        end
+                        total = total + c
+                    end
+                end
+                table.sort(stacks, function(a, b) return a.cnt > b.cnt end)
+                local budget = math.min(999, total - keep)
+                local destroyed = 0
+                local nowT = CS.UnityEngine.Time.realtimeSinceStartup
+                _G.Mod_StoneSent = _G.Mod_StoneSent or {}
+                for _, st in ipairs(stacks) do
+                    local sentAt = _G.Mod_StoneSent[st.id]
+                    if sentAt and nowT - sentAt < 5 then
+                        budget = budget - st.cnt -- vừa gửi lệnh hủy chồng này, chờ game cập nhật túi
+                    elseif st.cnt <= budget - destroyed then
+                        _G.Mod_StoneSent[st.id] = nowT
+                        local ok = pcall(function() _G.networkRequest.ReqDestroyItem(st.id) end)
+                        if ok then destroyed = destroyed + st.cnt end
+                    end
+                end
+                if _G.FloatingWordUtility and (not silent or destroyed > 0) then
+                    _G.FloatingWordUtility.QuickMsg(destroyed > 0
+                        and ("Đã hủy " .. destroyed .. " Đá Cường Hóa Bộ")
+                        or ("Không có đá để hủy (đang có " .. total .. ", giữ lại " .. keep .. ")"))
+                end
+            end
+            _G.Mod_VipDestroyStones = DestroyStones
+            -- Công tắc TỰ HỦY: khi ON, vòng tách + thu hồi của AUTO FARM GOLD hủy luôn đá dư (PerformBagRecycle gọi)
+            _G.Mod_VipStoneAuto = false
+            pcall(function() _G.Mod_VipStoneAuto = CS.UnityEngine.PlayerPrefs.GetInt("Mod_VipStoneAuto", 0) == 1 end)
+            vipUI.stoneBtn.btn.onClick:AddListener(function()
+                _G.Mod_VipStoneAuto = not _G.Mod_VipStoneAuto
+                pcall(function()
+                    CS.UnityEngine.PlayerPrefs.SetInt("Mod_VipStoneAuto", _G.Mod_VipStoneAuto and 1 or 0)
+                    CS.UnityEngine.PlayerPrefs.Save()
+                end)
+                UpdateTierTabs()
+            end)
+            vipUI.farmTitle = CreateTierTab("", "VIP_FARM_TITLE")
+            vipUI.farmTitle.go:SetActive(false)
+            vipUI.farmTitle.txt.fontSize = 13
+            vipUI.farmTitle.txt.alignment = TextAnchor.MiddleLeft
+            vipUI.farmTitle.btn.interactable = false
+            vipUI.farmTitle.txt.text = "<color=#FFD700>Tọa độ train</color>"
+
+            -- Popup toàn panel (che màn hình ngoài khi mở): đặt SAU mọi widget ngoài để nằm trên cùng
+            vipUI.popup = GameObject("VipSettingPopup")
+            vipUI.popup.transform:SetParent(panelGo.transform, false)
+            table.insert(_G.AutoBossUIList, vipUI.popup)
+            do
+                local prt = vipUI.popup:AddComponent(typeof(RectTransform))
+                prt.anchorMin, prt.anchorMax, prt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+                prt.anchoredPosition = Vector2(0, 0)
+                prt.sizeDelta = Vector2(720, 580)
+                local pimg = vipUI.popup:AddComponent(typeof(Image))
+                pimg.color = Color(0.05, 0.05, 0.08, 0.99)
+            end
+            vipUI.popup:SetActive(false)
+            vipUI.popTitle = CreateTierTab("", "VIP_POP_TITLE")
+            vipUI.popTitle.txt.fontSize = 18
+            vipUI.popTitle.txt.alignment = TextAnchor.MiddleLeft
+            vipUI.popTitle.btn.interactable = false
+            vipUI.popStatus = CreateTierTab("", "VIP_POP_STATUS")
+            vipUI.popStatus.txt.fontSize = 14
+            vipUI.popStatus.txt.alignment = TextAnchor.MiddleLeft
+            vipUI.popStatus.btn.interactable = false
+            vipUI.popClose = CreateTierTab("<color=#FFFFFF>X  ĐÓNG</color>", "VIP_POP_CLOSE")
+            vipUI.popClose.txt.text = "<b>X  ĐÓNG</b>" -- CreateTierTab không gán label nên phải set text ở đây
+            vipUI.popClose.txt.fontSize = 15
+            vipUI.popClose.txt.color = Color.white
+            vipUI.popClose.txt.alignment = TextAnchor.MiddleCenter
+            vipUI.popClose.img.color = Color(0.6, 0.2, 0.2, 1)
+            for _, w in ipairs({ vipUI.popTitle, vipUI.popStatus, vipUI.popClose }) do
+                w.go.transform:SetParent(vipUI.popup.transform, false)
+                w.go:SetActive(true)
+            end
+            for _, vd in ipairs(vipTierBtns) do vd.btn.go.transform:SetParent(vipUI.popup.transform, false) end
+            for ch = 1, 3 do vipChannelBtns[ch].go.transform:SetParent(vipUI.popup.transform, false) end
+            vipScrollGo.transform:SetParent(vipUI.popup.transform, false)
+
+            function vipUI.place(go, x, y, w, h)
+                local r = go:GetComponent(typeof(CS.UnityEngine.RectTransform))
+                if r then r.anchoredPosition = Vector2(x, y); r.sizeDelta = Vector2(w, h) end
+            end
+            -- Số boss đã chọn của 1 họ map (hiện trên nút CÀI ĐẶT)
+            function vipUI.selCount(fam)
+                local n = 0
+                for vi = 1, fam.tiers do
+                    for _, mc in ipairs(GetMapsConfigByTier(fam.tag .. tostring(vi)) or {}) do
+                        for _, cfg in ipairs(mc.bosses or {}) do
+                            local k = _G.Mod_BossKey(cfg, mc)
+                            if _G.Mod_AutoFarmBoss_Config[k] == nil then
+                                _G.Mod_AutoFarmBoss_Config[k] = CS.UnityEngine.PlayerPrefs.GetInt("Mod_AutoBoss_" .. k, 0) == 1
+                            end
+                            if _G.Mod_AutoFarmBoss_Config[k] then n = n + 1 end
+                        end
+                    end
+                end
+                return n
+            end
 
             local vipConfigPool = {}
             local function CreateVipConfigBtn(idx)
@@ -11374,6 +12255,16 @@ local function CreateModUI()
                 -- =========================================================================
                 for _, vd in ipairs(vipTierBtns) do vd.btn.go:SetActive(false) end
                 for ch = 1, 3 do vipChannelBtns[ch].go:SetActive(false) end
+                for _, fb in pairs(vipUI.fam) do fb.tog.go:SetActive(false); fb.set.go:SetActive(false) end
+                vipUI.farmTitle.go:SetActive(false)
+                vipUI.keepGold.go:SetActive(false)
+                vipUI.smeltLbl.go:SetActive(false)
+                vipUI.smeltInGo:SetActive(false)
+                vipUI.stoneBtn.go:SetActive(false)
+                vipUI.stoneLbl.go:SetActive(false)
+                vipUI.stoneInGo:SetActive(false)
+                vipUI.popup:SetActive(false)
+                if not vipOn then _G.ModVipPopupFam = nil end
                 vipScrollGo:SetActive(false)
                 bossScrollGo:SetActive(false)
                 vipAutoBtn.go:SetActive(false)
@@ -11389,29 +12280,131 @@ local function CreateModUI()
                 end
 
                 if vipOn then
-                    if not _G.ModAutoBossVipTier then _G.ModAutoBossVipTier = "vip1" end
-                    vipAutoBtn.go:SetActive(true)
-                    vipGoldGo:SetActive(true)
-                    if _G.Mod_IsVipBossOn() and _G.Mod_VipGoldRefresh then _G.Mod_VipGoldRefresh() end
-                    vipPosMinusBtn.go:SetActive(true)
-                    vipPosPlusBtn.go:SetActive(true)
-                    vipFarmInputGo:SetActive(true)
+                    -- Họ map đang mở popup CÀI ĐẶT (nil = đang ở màn hình ngoài)
+                    local popFam = nil
+                    if _G.ModVipPopupFam then
+                        for _, fm in ipairs(_G.Mod_VipFamilies) do
+                            if fm.key == _G.ModVipPopupFam then popFam = fm end
+                        end
+                        if not popFam then _G.ModVipPopupFam = nil end
+                    end
+                    local mainShow = (popFam == nil)
+
+                    -- =====================================================================
+                    -- MÀN HÌNH NGOÀI: 4 hàng [MAP ...: ON/OFF][CÀI ĐẶT], Tọa độ train, AUTO BOSS VIP, thống kê
+                    -- =====================================================================
+                    for fi, fam in ipairs(_G.Mod_VipFamilies) do
+                        local fb = vipUI.fam[fam.key]
+                        local on = _G.Mod_VipFamOn[fam.key] == true
+                        local x0 = 10 + ((fi - 1) % 2) * 355
+                        local y0 = -232 - math.floor((fi - 1) / 2) * 40
+                        fb.tog.go:SetActive(mainShow)
+                        fb.set.go:SetActive(mainShow)
+                        vipUI.place(fb.tog.go, x0, y0, 250, 34)
+                        vipUI.place(fb.set.go, x0 + 255, y0, 90, 34)
+                        -- Không ghi ON/OFF: màu nền thể hiện (xanh lá = ON, đỏ sẫm = OFF)
+                        fb.tog.txt.text = "<color=" .. (on and "#FFFFFF" or "#BBBBBB") .. ">" .. fam.label .. "</color>"
+                        fb.tog.img.color = on and Color(0.12, 0.38, 0.2, 1) or Color(0.35, 0.2, 0.2, 1)
+                        local selN = mainShow and vipUI.selCount(fam) or 0
+                        fb.set.txt.text = "CÀI ĐẶT" .. (selN > 0 and (" (" .. selN .. ")") or "")
+                        local famKey = fam.key
+                        fb.tog.btn.onClick:RemoveAllListeners()
+                        fb.tog.btn.onClick:AddListener(function()
+                            _G.Mod_VipFamSetOn(famKey, not _G.Mod_VipFamOn[famKey])
+                            UpdateTierTabs()
+                        end)
+                        fb.set.btn.onClick:RemoveAllListeners()
+                        fb.set.btn.onClick:AddListener(function()
+                            _G.ModVipPopupFam = famKey
+                            local savedTag = ""
+                            pcall(function() savedTag = CS.UnityEngine.PlayerPrefs.GetString("Mod_VipFamTier_" .. famKey, "") end)
+                            _G.ModAutoBossVipTier = (savedTag ~= "" and savedTag) or (fam.tag .. "1")
+                            UpdateTierTabs()
+                        end)
+                    end
+
+                    vipUI.farmTitle.go:SetActive(mainShow)
+                    vipUI.place(vipUI.farmTitle.go, 10, -318, 300, 22)
+                    vipPosMinusBtn.go:SetActive(mainShow)
+                    vipPosPlusBtn.go:SetActive(mainShow)
+                    vipUI.place(vipPosMinusBtn.go, 10, -344, 110, 32)
+                    vipUI.place(vipPosPlusBtn.go, 125, -344, 110, 32)
+                    vipFarmInputGo:SetActive(mainShow)
+                    vipFarmInputRt.anchoredPosition = Vector2(240, -344)
+                    vipFarmInputRt.sizeDelta = Vector2(470, 32)
                     vipFarmInputField.text = _G.Mod_VipFarm_ReturnCoord or ""
+                    vipAutoBtn.go:SetActive(mainShow)
+                    vipUI.keepGold.go:SetActive(mainShow)
+                    vipUI.place(vipUI.keepGold.go, 10, -384, 345, 32)
+                    vipUI.smeltLbl.go:SetActive(mainShow)
+                    vipUI.place(vipUI.smeltLbl.go, 365, -384, 275, 32)
+                    vipUI.smeltInGo:SetActive(mainShow)
+                    vipUI.smeltInRt.anchoredPosition = Vector2(650, -384)
+                    vipUI.keepGold.txt.text = "<color=" .. (_G.Mod_VipKeepGold and "#FFFFFF" or "#BBBBBB") .. ">GIỮ TRANG SỨC VÀNG TĂNG DIỆT QUÁI</color>"
+                    vipUI.keepGold.img.color = _G.Mod_VipKeepGold and Color(0.12, 0.38, 0.2, 1) or Color(0.35, 0.2, 0.2, 1)
+                    vipUI.stoneBtn.go:SetActive(mainShow)
+                    vipUI.stoneBtn.txt.text = "<color=" .. (_G.Mod_VipStoneAuto and "#FFFFFF" or "#BBBBBB") .. ">TỰ HỦY ĐÁ CH BỘ</color>"
+                    vipUI.stoneBtn.img.color = _G.Mod_VipStoneAuto and Color(0.12, 0.38, 0.2, 1) or Color(0.35, 0.2, 0.2, 1)
+                    vipUI.place(vipUI.stoneBtn.go, 10, -428, 345, 32)
+                    vipUI.stoneLbl.go:SetActive(mainShow)
+                    vipUI.place(vipUI.stoneLbl.go, 365, -428, 275, 32)
+                    vipUI.stoneInGo:SetActive(mainShow)
+                    vipUI.stoneInRt.anchoredPosition = Vector2(650, -428)
+                    vipUI.stoneInField.text = (_G.Mod_VipStoneKeep or 0) > 0 and tostring(_G.Mod_VipStoneKeep) or ""
+                    vipUI.place(vipAutoBtn.go, 10, -472, 700, 42)
+                    vipAutoBtn.txt.fontSize = 16
+                    vipGoldGo:SetActive(mainShow)
+                    vipGoldRt.anchoredPosition = Vector2(10, -550) -- ghim đáy panel, không neo theo nút AUTO FARM GOLD
+                    if mainShow and _G.Mod_IsVipBossOn() and _G.Mod_VipGoldRefresh then _G.Mod_VipGoldRefresh() end
                     UpdateVipToggle()
+
+                    if mainShow then
+                        vipScrollGo:SetActive(false)
+                        if _G.Mod_FarmStatsUI and _G.Mod_FarmStatsUI.go and not _G.Mod_FarmStatsUI.go:Equals(nil) then
+                            _G.Mod_FarmStatsUI.go:SetActive(false)
+                        end
+                        return
+                    end
+
+                    -- =====================================================================
+                    -- POPUP CÀI ĐẶT: chọn Map (tầng) > Kênh > Boss. Có hiệu lực khi họ map này đang ON ở ngoài.
+                    -- =====================================================================
+                    vipUI.popup:SetActive(true)
+                    vipUI.popup.transform:SetAsLastSibling()
+                    local famOn = _G.Mod_VipFamOn[popFam.key] == true
+                    vipUI.popTitle.txt.text = "<color=#FFD700>CÀI ĐẶT " .. popFam.label .. "</color>"
+                    vipUI.place(vipUI.popTitle.go, 10, -10, 560, 30)
+                    vipUI.popStatus.txt.text = famOn
+                        and "<color=#66FF66>Đang BẬT (ON) ở ngoài - các lựa chọn bên dưới có hiệu lực.</color>"
+                        or "<color=#FF7777>Đang TẮT (OFF) ở ngoài - bật ON ngoài màn hình thì lựa chọn mới có hiệu lực.</color>"
+                    vipUI.place(vipUI.popStatus.go, 10, -42, 700, 22)
+                    vipUI.place(vipUI.popClose.go, 620, -10, 90, 30)
+                    vipUI.popClose.btn.onClick:RemoveAllListeners()
+                    vipUI.popClose.btn.onClick:AddListener(function()
+                        _G.ModVipPopupFam = nil
+                        UpdateTierTabs()
+                    end)
+
+                    -- Tầng đang chọn của họ này (tag + số); sai họ/hết dải thì về tầng 1
+                    do
+                        local n = tonumber(string.match(tostring(_G.ModAutoBossVipTier or ""), "^" .. popFam.tag .. "(%d+)$"))
+                        if not n or n < 1 or n > popFam.tiers then _G.ModAutoBossVipTier = popFam.tag .. "1" end
+                    end
 
                     for vi = 1, 15 do
                         local vd = vipTierBtns[vi]
-                        vd.btn.go:SetActive(true)
-                        local isSel = (_G.ModAutoBossVipTier == vd.tag)
-                        local hvNum = vi + 6
-                        vd.btn.txt.text = "<color=" .. (isSel and "#00FF00" or "#AAAAAA") .. ">HV" .. hvNum .. "(C" .. vi .. ")</color>"
-                        vd.btn.img.color = isSel and Color(0.15, 0.4, 0.15, 1) or Color(0.2, 0.2, 0.2, 0.8)
+                        local tag = popFam.tag .. tostring(vi)
+                        vd.btn.go:SetActive(vi <= popFam.tiers)
+                        local isSel = (_G.ModAutoBossVipTier == tag)
+                        vd.btn.txt.text = "<color=" .. (isSel and "#FFFFFF" or "#AAAAAA") .. ">" .. popFam.tierLabel(vi) .. "</color>"
+                        vd.btn.img.color = isSel and Color(0.12, 0.38, 0.2, 1) or Color(0.2, 0.2, 0.2, 0.8)
                         vd.btn.btn.onClick:RemoveAllListeners()
-                        local clickTag = vd.tag
+                        local clickTag = tag
+                        local famKey2 = popFam.key
                         vd.btn.btn.onClick:AddListener(function()
                             _G.ModAutoBossVipTier = clickTag
                             pcall(function()
-                                CS.UnityEngine.PlayerPrefs.SetString("ModAutoBossVipTier", clickTag)
+                                CS.UnityEngine.PlayerPrefs.SetString("Mod_VipFamTier_" .. famKey2, clickTag)
                                 CS.UnityEngine.PlayerPrefs.Save()
                             end)
                             UpdateTierTabs()
@@ -11420,14 +12413,20 @@ local function CreateModUI()
                         if vbrt then
                             local col = (vi - 1) % 8
                             local row = math.floor((vi - 1) / 8)
-                            vbrt.anchoredPosition = Vector2(10 + col * 88, -322 - row * 34)
+                            vbrt.anchoredPosition = Vector2(10 + col * 88, -72 - row * 34)
                             vbrt.sizeDelta = Vector2(84, 30)
                         end
                     end
 
+                    -- Số kênh theo map của tầng đang chọn (tầng 7 = 3, tầng 8 = 2, còn lại = 1)
+                    local vipChCount = 1
+                    for _, mc in ipairs(GetMapsConfigByTier(_G.ModAutoBossVipTier) or {}) do
+                        local c = _G.Mod_VipChannelCount(mc.mapId)
+                        if c > vipChCount then vipChCount = c end
+                    end
                     for ch = 1, 3 do
                         local chBtn = vipChannelBtns[ch]
-                        chBtn.go:SetActive(true)
+                        chBtn.go:SetActive(ch <= vipChCount)
                         local chOn = _G.Mod_VipChannels[ch]
                         -- Đang đánh/đi tới kênh nào thì nhãn kênh đó đỏ "=>" giống boss mục tiêu bên dưới
                         local curCh = nil
@@ -11435,15 +12434,20 @@ local function CreateModUI()
                         if _G.Mod_IsVipBossOn() and tg and tg.mapCfg and tg.line and _G.Mod_IsVipMapId and _G.Mod_IsVipMapId[tg.mapCfg.mapId] then
                             curCh = _G.Mod_VipChannelOf(tg.line, tg.mapCfg.mapId)
                         end
-                        if curCh == ch then
-                            chBtn.txt.text = "<color=#FF0000>=> Kênh " .. ch .. "</color>"
+                        if vipChCount <= 1 then
+                            -- Map chỉ có 1 kênh: không có gì để chọn, mọi phiên bản (line) đều được đánh
+                            chBtn.txt.text = "<color=#FFFFFF>Kênh 1</color>"
+                            chOn = true
+                        elseif curCh == ch then
+                            chBtn.txt.text = "<color=#FFFFFF>=> Kênh " .. ch .. "</color>"
                         else
-                            chBtn.txt.text = "<color=" .. (chOn and "#00FF00" or "#777777") .. ">Kênh " .. ch .. "</color>"
+                            chBtn.txt.text = "<color=" .. (chOn and "#FFFFFF" or "#999999") .. ">Kênh " .. ch .. "</color>"
                         end
-                        chBtn.img.color = chOn and Color(0.15, 0.4, 0.15, 1) or Color(0.2, 0.2, 0.2, 0.8)
+                        chBtn.img.color = chOn and Color(0.12, 0.38, 0.2, 1) or Color(0.2, 0.2, 0.2, 0.8)
                         chBtn.btn.onClick:RemoveAllListeners()
                         local clickCh = ch
                         chBtn.btn.onClick:AddListener(function()
+                            if vipChCount <= 1 then return end
                             _G.Mod_VipChannels[clickCh] = not _G.Mod_VipChannels[clickCh]
                             pcall(function()
                                 CS.UnityEngine.PlayerPrefs.SetInt("Mod_VipChannel_" .. clickCh, _G.Mod_VipChannels[clickCh] and 1 or 0)
@@ -11452,7 +12456,7 @@ local function CreateModUI()
                             UpdateTierTabs()
                         end)
                         local chrt = chBtn.go:GetComponent(typeof(CS.UnityEngine.RectTransform))
-                        if chrt then chrt.anchoredPosition = Vector2(10 + (ch - 1) * 117, -276); chrt.sizeDelta = Vector2(111, 30) end
+                        if chrt then chrt.anchoredPosition = Vector2(10 + (ch - 1) * 117, -146); chrt.sizeDelta = Vector2(111, 30) end
                     end
 
                     vipScrollGo:SetActive(true)
@@ -11529,9 +12533,13 @@ local function CreateModUI()
                                         if isTarget then nameLabel = "<color=#FF0000>=> " .. cfg.name .. "</color>" end
 
                                         if killedCount > 0 then
-                                            if isLimitReached then
+                                            if isLimitReached and _G.Mod_AutoFarmBoss_Config[vKey] then
                                                 bData.img.color = Color(0.4, 0.35, 0.2, 1)
                                                 bData.txt.text = nameLabel .. "\n<color=#FFCC00>(" .. killedCount .. "/" .. maxLimit .. ")</color>"
+                                            elseif isLimitReached then
+                                                -- Đạt giới hạn và đã TẮT: màu xám như boss đang tắt
+                                                bData.img.color = Color(0.3, 0.3, 0.3, 1)
+                                                bData.txt.text = nameLabel .. "\n<color=#777777>(" .. killedCount .. "/" .. maxLimit .. ")</color>"
                                             elseif _G.Mod_AutoFarmBoss_Config[vKey] then
                                                 bData.img.color = Color(0.2, 0.5, 0.2, 1)
                                                 bData.txt.text = nameLabel .. "\n<color=#FFFFFF>(" .. killedCount .. (maxLimit and maxLimit > 0 and ("/" .. maxLimit) or "") .. ")</color>"
@@ -11689,10 +12697,15 @@ local function CreateModUI()
                                         end
 
                                         if killedCount > 0 then
-                                            if isLimitReached then
+                                            if isLimitReached and _G.Mod_AutoFarmBoss_Config[cfg.id] then
                                                 bData.img.color = Color(0.4, 0.35, 0.2, 1)
                                                 bData.txt.text = nameLabel ..
                                                     "\n<color=#FFCC00>(" .. killedCount .. "/" .. maxLimit .. ")</color>"
+                                            elseif isLimitReached then
+                                                -- Đạt giới hạn và đã TẮT: màu xám như boss đang tắt
+                                                bData.img.color = Color(0.3, 0.3, 0.3, 1)
+                                                bData.txt.text = nameLabel ..
+                                                    "\n<color=#777777>(" .. killedCount .. "/" .. maxLimit .. ")</color>"
                                             elseif _G.Mod_AutoFarmBoss_Config[cfg.id] then
                                                 bData.img.color = Color(0.2, 0.5, 0.2, 1)
                                                 bData.txt.text = nameLabel ..
