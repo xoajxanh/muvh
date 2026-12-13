@@ -3591,7 +3591,9 @@ local function CreateModUI()
                 __newindex = function(t, k, v)
                     rawset(t, k, v)
                     pcall(function()
-                        if v and not v:Equals(nil) and v.transform.parent == panelGo.transform then
+                        -- Watermark (neo mép phải dưới) và nút ZOOM (neo mép phải giữa) bám mép PANEL, không nằm trong khung phóng/dịch
+                        local keepOnPanel = v and not v:Equals(nil) and (v.name == "WatermarkText" or v.name == "ZoomVerticalBtn")
+                        if v and not v:Equals(nil) and not keepOnPanel and v.transform.parent == panelGo.transform then
                             v.transform:SetParent(rootGo.transform, false)
                         end
                     end)
@@ -3623,7 +3625,8 @@ local function CreateModUI()
             for _, go in ipairs(_G.CoBanUIList) do
                 if go and not go:Equals(nil) then
                     -- phần tử nào còn nằm ngoài khung CoBanRoot (SetParent sau lúc chèn) thì đưa vào
-                    if _G.Mod_CoBanRoot and go.transform.parent == panelGo.transform then
+                    if _G.Mod_CoBanRoot and go.transform.parent == panelGo.transform
+                        and go.name ~= "WatermarkText" and go.name ~= "ZoomVerticalBtn" then
                         go.transform:SetParent(_G.Mod_CoBanRoot.transform, false)
                     end
                     go:SetActive(isCharInGame and _G.ModMainTab == "CO_BAN")
