@@ -348,6 +348,9 @@ if ($choice -eq 2 -or $choice -eq 4) {
         $content = [System.IO.File]::ReadAllText($customerLua, $utf8NoBom)
         $content = $content.Replace("_G.Mod_IsDev = true", "_G.Mod_IsDev = false")
         $content = $content.Replace("_G.Mod_IsAdmin = true", "_G.Mod_IsAdmin = false")
+        $content = $content.Replace("_G.Mod_ExecBtnCustomer = true", "_G.Mod_ExecBtnCustomer = false")
+        $content = $content.Replace("_G.Mod_LogEnabled = true", "_G.Mod_LogEnabled = false")
+        $content = $content.Replace("_G.Mod_QuietMsg = false", "_G.Mod_QuietMsg = true")
         [System.IO.File]::WriteAllText($customerLua, $content, $utf8NoBom)
         Write-Host "-> Da set _G.Mod_IsDev = false va _G.Mod_IsAdmin = false cho Customer" -ForegroundColor Green
     }
