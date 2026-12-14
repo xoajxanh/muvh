@@ -19,6 +19,8 @@ _G.Mod_IsDev = true
 _G.Mod_ExecBtnCustomer = false
 _G.Mod_WriteBossLog = false -- ghi log Auto Boss vào file MyModLog.txt
 _G.Mod_ShowBossLog = false -- [TẠM] hiện log Auto Boss ra màn hình để dò lỗi; đặt false khi xong
+_G.Mod_LogEnabled = false -- false = không ghi MyModLog.txt / Debug.LogError (WriteLog tắt hẳn)
+_G.Mod_QuietMsg = true -- true = ẩn thông báo tự động của mod (Auto Boss, tele, nhặt, tìm thấy boss...); thông báo bấm nút/kích hoạt/cảnh báo token & bùa vẫn hiện
 _G.Mod_IsActive = false
 _G.Mod_ActiveConfig = nil
 _G.Mod_HasFetchedConfig = false
@@ -965,7 +967,7 @@ function EmmyluaDebug.InitEmmyluaDebug(obj)
     _G.Mod_IsActive = false
     _G.Mod_ActiveConfig = nil
 
-    _G.Mod_IsDebug = true
+    _G.Mod_IsDebug = false
     _G.Mod_DebugMsg = function(msg)
         if _G.Mod_IsDebug then
             if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg(msg) end
@@ -1002,6 +1004,7 @@ _G.ModInitialized = true
 _G.ModCallbacks = {}
 
 local function WriteLog(msg)
+    if _G.Mod_LogEnabled ~= true then return end
     pcall(function()
         local logPath = CS.UnityEngine.Application.persistentDataPath .. "/MyModLog.txt"
         local finalMsg = tostring(msg)
@@ -1018,6 +1021,10 @@ local function WriteLog(msg)
     end)
 end
 _G.WriteLog = WriteLog
+_G.Mod_AutoMsg = function(m)
+    if _G.Mod_QuietMsg then return end
+    if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then _G.FloatingWordUtility.QuickMsg(m) end
+end
 
 _G.Mod_BossStateMap = _G.Mod_BossStateMap or {}
 
@@ -3962,9 +3969,10 @@ local function CreateModUI()
         -- Số kênh THẬT của từng map hội viên theo bảng cfg_Map_map của game (trường cline; không khai báo = 1 kênh):
         -- Hội viên tầng 7 (101411) = 3 kênh, tầng 8 (101412) = 2 kênh, tầng 9 trở lên = 1 kênh.
         -- Map 1 kênh: line thô 1,2,3,4... chỉ là các phiên bản của cùng 1 kênh (đầy 36 người thì server mở phiên bản mới).
-        _G.Mod_VipChannelCounts = { [101411] = 3, [101412] = 2 }
+        -- MẶC ĐỊNH MỌI MAP VIP = 3 KÊNH: server vẫn nhận line 1/2/3 ở mọi tầng (game chỉ giấu giao diện kênh 2,3), quái vẫn khác nhau theo kênh.
+        _G.Mod_VipChannelCounts = {}
         _G.Mod_VipChannelCount = function(mapId)
-            return (_G.Mod_VipChannelCounts and _G.Mod_VipChannelCounts[mapId]) or 1
+            return (_G.Mod_VipChannelCounts and _G.Mod_VipChannelCounts[mapId]) or 3
         end
         _G.Mod_VipChannelOf = function(lineNum, mapId)
             -- Quy line thô về kênh theo số kênh của map: line % cline, 0 -> cline (map 1 kênh luôn = 1)
@@ -4439,7 +4447,7 @@ local function CreateModUI()
                                                 end
                                             end
                                             if _G.FloatingWordUtility then
-                                                _G.FloatingWordUtility.QuickMsg("Đã gửi lệnh Thoát Phó Bản!")
+                                                _G.Mod_AutoMsg("Đã gửi lệnh Thoát Phó Bản!")
                                             end
                                         end)
                                     end)
@@ -4514,7 +4522,7 @@ local function CreateModUI()
 
                                             if currentMapId ~= targetMapId or currentLine ~= targetLine then
                                                 if _G.FloatingWordUtility then
-                                                    _G.FloatingWordUtility.QuickMsg("Dịch chuyển tới " ..
+                                                    _G.Mod_AutoMsg("Dịch chuyển tới " ..
                                                         targetBossName .. "...")
                                                 end
 
@@ -4554,7 +4562,7 @@ local function CreateModUI()
                                                 if targetPos then
                                                     if _G.FloatingWordUtility then
                                                         local st = alivePos and "Boss SỐNG" or "vị trí Boss"
-                                                        _G.FloatingWordUtility.QuickMsg("Di chuyển đến " ..
+                                                        _G.Mod_AutoMsg("Di chuyển đến " ..
                                                             st ..
                                                             " " ..
                                                             targetBossName ..
@@ -4570,7 +4578,7 @@ local function CreateModUI()
                                                     end
                                                 else
                                                     if _G.FloatingWordUtility then
-                                                        _G.FloatingWordUtility.QuickMsg("Chưa có tọa độ Boss " ..
+                                                        _G.Mod_AutoMsg("Chưa có tọa độ Boss " ..
                                                             targetBossName)
                                                     end
                                                 end
@@ -5587,7 +5595,7 @@ local function CreateModUI()
                                 local RecycleWayType = _G.RecycleWayType and _G.RecycleWayType.Bag or 1
                                 pcall(function() _G.networkRequest.ReqItemRecycle(recycleMap, RecycleWayType) end)
                                 if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                                    _G.FloatingWordUtility.QuickMsg("Đã thu hồi " .. tostring(recycleCount) .. " món đồ rác!")
+                                    _G.Mod_AutoMsg("Đã thu hồi " .. tostring(recycleCount) .. " món đồ rác!")
                                 end
                             end
                         end
@@ -7092,6 +7100,27 @@ local function CreateModUI()
                                     _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.2
                                     return
                                 else
+                                    -- Hết Ấn Dịch Chuyển -> tự mua 1 gói (GoodId 20322 = 50 ấn, 6000 Vàng khóa), vài giây mới mua lại
+                                    if (nowRealtime - (_G.Mod_LastBuyTpStone or -100)) >= 4 then
+                                        local totalGold = 0
+                                        pcall(function()
+                                            local ci = _G.BagInfoData and _G.BagInfoData.CoinInfos
+                                            if ci then totalGold = (tonumber(ci[1000021] or 0) or 0) + (tonumber(ci[1000020] or 0) or 0) end
+                                        end)
+                                        if totalGold >= 6000 then
+                                            _G.Mod_LastBuyTpStone = nowRealtime
+                                            pcall(function()
+                                                if _G.networkRequest and _G.networkRequest.ReqBuy then
+                                                    _G.networkRequest.ReqBuy(20322, 1)
+                                                elseif _G.NetManager and _G.ItemBuyMessage and _G.ItemBuyMessage.ReqBuy then
+                                                    _G.NetManager.Send(_G.ItemBuyMessage.ReqBuy, { goodId = 20322, buyCount = 1 })
+                                                end
+                                            end)
+                                            LogMsg("Hết Ấn Dịch Chuyển -> Tự động mua 50 ấn từ Shop (GoodId 20322 x1)...")
+                                            _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.5
+                                            return
+                                        end
+                                    end
                                     LogMsg(string.format("[Hoang Dã] Cách Boss %s %.1fm (>%dm) nhưng hết Ấn Dịch Chuyển. Bắt đầu chạy bộ!",
                                         target.cfg.name or "", dist, wildTpDist))
                                 end
@@ -7702,7 +7731,7 @@ local function CreateModUI()
                                         if targetPos and _G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.MoveTo then
                                             _G.RoleManager.me:MoveTo({ x = targetPos.x, y = targetPos.y }, 0)
                                             if _G.FloatingWordUtility then
-                                                _G.FloatingWordUtility.QuickMsg("Đã tới Map! Tự động chạy tới " ..
+                                                _G.Mod_AutoMsg("Đã tới Map! Tự động chạy tới " ..
                                                     pMove.bossName ..
                                                     " (" .. targetPos.x .. ", " .. targetPos.y .. ")...")
                                             end
@@ -7758,7 +7787,7 @@ local function CreateModUI()
                                                     msg = msg .. " - BẠN CHƯA BẬT NHẶT NHANH"
                                                 end
                                                 if _G.FloatingWordUtility then
-                                                    _G.FloatingWordUtility.QuickMsg(msg)
+                                                    _G.Mod_AutoMsg(msg)
                                                 end
                                                 break
                                             end
@@ -10456,7 +10485,7 @@ local function CreateModUI()
             lblRt.sizeDelta = Vector2(325, 15)
             local lblTxt = labelTrainGo:AddComponent(typeof(Text))
             lblTxt.raycastTarget = false
-            lblTxt.text = "TỌA ĐỘ TRAIN (x#y):"
+            lblTxt.text = "TỌA ĐỘ FARM (x#y):"
             lblTxt.color = Color(1, 0.85, 0.4, 1)
             lblTxt.fontSize = 11
             lblTxt.alignment = TextAnchor.MiddleLeft
@@ -10571,7 +10600,7 @@ local function CreateModUI()
                             CS.UnityEngine.PlayerPrefs.SetString("Mod_AutoReturnPos_Coords", coordStr)
                             CS.UnityEngine.PlayerPrefs.Save()
                             if _G.FloatingWordUtility then
-                                _G.FloatingWordUtility.QuickMsg("Đã lưu tọa độ train: " .. coordStr)
+                                _G.FloatingWordUtility.QuickMsg("Đã lưu tọa độ farm: " .. coordStr)
                             end
                         end
                     end
@@ -11361,7 +11390,7 @@ local function CreateModUI()
             _G.Mod_VipChannels = _G.Mod_VipChannels or { true, true, true }
             pcall(function()
                 for ch = 1, 3 do
-                    local sv = CS.UnityEngine.PlayerPrefs.GetInt("Mod_VipChannel_" .. ch, 1)
+                    local sv = CS.UnityEngine.PlayerPrefs.GetInt("Mod_VipChannel3_" .. ch, 1)
                     _G.Mod_VipChannels[ch] = (sv == 1)
                 end
             end)
@@ -11632,7 +11661,7 @@ local function CreateModUI()
                 setb.txt.fontSize = 12
                 vipUI.fam[fam.key] = { tog = tog, set = setb }
             end
-            vipUI.keepGold = MakeVipHeaderBtn("GIỮ TRANG SỨC VÀNG TĂNG DIỆT QUÁI", "VIP_KEEPGOLD", 10, 700, Color(0.35, 0.2, 0.2, 1))
+            vipUI.keepGold = MakeVipHeaderBtn("GIỮ TRANG SỨC +% VÀNG", "VIP_KEEPGOLD", 10, 700, Color(0.35, 0.2, 0.2, 1))
             vipUI.keepGold.txt.fontSize = 14
             vipUI.keepGold.go:SetActive(false)
             vipUI.keepGold.btn.onClick:AddListener(function()
@@ -11686,11 +11715,12 @@ local function CreateModUI()
                         CS.UnityEngine.PlayerPrefs.SetInt("Mod_VipSmeltMaxC", _G.Mod_VipSmeltMaxC)
                         CS.UnityEngine.PlayerPrefs.Save()
                     end)
+                    pcall(UpdateTierTabs)
                 end)
                 vipUI.smeltInGo, vipUI.smeltInRt = go, rt
             end
             -- Nút TỰ HỦY ĐÁ CH BỘ + ô "Giữ lại": hủy cả chồng đá (như nút Phá hủy), tối đa 999 viên / lần
-            vipUI.stoneBtn = MakeVipHeaderBtn("TỰ HỦY ĐÁ CH BỘ", "VIP_STONE_BTN", 10, 345, Color(0.5, 0.25, 0.1, 1))
+            vipUI.stoneBtn = MakeVipHeaderBtn("TỰ HỦY ĐÁ CHUYỂN BỘ", "VIP_STONE_BTN", 10, 345, Color(0.5, 0.25, 0.1, 1))
             vipUI.stoneBtn.txt.fontSize = 14
             vipUI.stoneBtn.go:SetActive(false)
             vipUI.stoneLbl = CreateTierTab("", "VIP_STONE_LBL")
@@ -11795,7 +11825,7 @@ local function CreateModUI()
             vipUI.farmTitle.txt.fontSize = 13
             vipUI.farmTitle.txt.alignment = TextAnchor.MiddleLeft
             vipUI.farmTitle.btn.interactable = false
-            vipUI.farmTitle.txt.text = "<color=#FFD700>Tọa độ train</color>"
+            vipUI.farmTitle.txt.text = "<color=#FFD700>Tọa độ farm</color>"
 
             -- Popup toàn panel (che màn hình ngoài khi mở): đặt SAU mọi widget ngoài để nằm trên cùng
             vipUI.popup = GameObject("VipSettingPopup")
@@ -12339,11 +12369,12 @@ local function CreateModUI()
                     vipUI.smeltLbl.go:SetActive(mainShow)
                     vipUI.place(vipUI.smeltLbl.go, 365, -384, 275, 32)
                     vipUI.smeltInGo:SetActive(mainShow)
+                    vipUI.smeltLbl.txt.text = ((_G.Mod_VipSmeltMaxC or 0) > 0) and "<color=#FFFFFF>Tách đồ <= C</color>" or "<color=#FF8080>KHÔNG TÁCH/THU HỒI ĐỒ</color>"
                     vipUI.smeltInRt.anchoredPosition = Vector2(650, -384)
-                    vipUI.keepGold.txt.text = "<color=" .. (_G.Mod_VipKeepGold and "#FFFFFF" or "#BBBBBB") .. ">GIỮ TRANG SỨC VÀNG TĂNG DIỆT QUÁI</color>"
+                    vipUI.keepGold.txt.text = "<color=" .. (_G.Mod_VipKeepGold and "#FFFFFF" or "#BBBBBB") .. ">GIỮ TRANG SỨC +% VÀNG</color>"
                     vipUI.keepGold.img.color = _G.Mod_VipKeepGold and Color(0.12, 0.38, 0.2, 1) or Color(0.35, 0.2, 0.2, 1)
                     vipUI.stoneBtn.go:SetActive(mainShow)
-                    vipUI.stoneBtn.txt.text = "<color=" .. (_G.Mod_VipStoneAuto and "#FFFFFF" or "#BBBBBB") .. ">TỰ HỦY ĐÁ CH BỘ</color>"
+                    vipUI.stoneBtn.txt.text = "<color=" .. (_G.Mod_VipStoneAuto and "#FFFFFF" or "#BBBBBB") .. ">TỰ HỦY ĐÁ CHUYỂN BỘ</color>"
                     vipUI.stoneBtn.img.color = _G.Mod_VipStoneAuto and Color(0.12, 0.38, 0.2, 1) or Color(0.35, 0.2, 0.2, 1)
                     vipUI.place(vipUI.stoneBtn.go, 10, -428, 345, 32)
                     vipUI.stoneLbl.go:SetActive(mainShow)
@@ -12450,7 +12481,7 @@ local function CreateModUI()
                             if vipChCount <= 1 then return end
                             _G.Mod_VipChannels[clickCh] = not _G.Mod_VipChannels[clickCh]
                             pcall(function()
-                                CS.UnityEngine.PlayerPrefs.SetInt("Mod_VipChannel_" .. clickCh, _G.Mod_VipChannels[clickCh] and 1 or 0)
+                                CS.UnityEngine.PlayerPrefs.SetInt("Mod_VipChannel3_" .. clickCh, _G.Mod_VipChannels[clickCh] and 1 or 0)
                                 CS.UnityEngine.PlayerPrefs.Save()
                             end)
                             UpdateTierTabs()
@@ -14777,7 +14808,7 @@ _G.Mod_StartFindHoaLongLoop = function()
             local bossName = (fName and fName ~= "") and fName or "HỎA LONG"
             local msg = string.format("🔥 [TÌM THẤY BOSS] %s tại tọa độ (%d, %d) - Cách %d ô!", bossName, fx, fy, math.floor(fDist))
             if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
-                _G.FloatingWordUtility.QuickMsg(msg)
+                _G.Mod_AutoMsg(msg)
             end
             return
         end
