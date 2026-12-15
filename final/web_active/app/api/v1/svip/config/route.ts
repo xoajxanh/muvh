@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, ensureInitialSeed } from '@/lib/db';
 import { attachNotification } from '@/lib/notification';
+import crypto from 'crypto';
 import { listTxns, computeCoverage, buildTokenString } from '@/lib/transactions';
 
 export const dynamic = 'force-dynamic';
@@ -128,9 +129,22 @@ async function handleCheck(req: NextRequest): Promise<NextResponse> {
       console.error('[SVIP Update] Failed to update lastOnline:', updateErr);
     }
 
+    // Cờ bật tab MAP VIP (AUTO FARM GOLD) cho Client không admin; ký theo mã máy + cờ + hạn để Client kiểm tra
+    const mapVip = Boolean(token.activeTabMapVip);
+    const mapVipExp = Math.floor(cov.end.getTime() / 1000);
+    const mapVipSalt = process.env.MOD_SECRET_SALT || 'MUVH_SECRET_SALT_XOAI';
+    const mapVipSig = crypto
+      .createHash('md5')
+      .update(`${cleanSn}|${mapVip ? 1 : 0}|${mapVipExp}${mapVipSalt}`)
+      .digest('hex')
+      .toLowerCase();
+
     return NextResponse.json({
       success: true,
       status: 'ACTIVE',
+      mapVip,
+      mapVipExp,
+      mapVipSig,
       isExpired: false,
       token: buildTokenString(token, cov.start, cov.end),
       expireAt: cov.end,

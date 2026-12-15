@@ -1350,6 +1350,7 @@ local function CreateModUI()
                 pcall(function()
                     if _G.Mod_IsActive ~= true or not _G.Mod_IsVipBossOn() then return end
                     if _G.Mod_IsSceneTransitioning() then return end
+                    if _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then return end -- vừa tele: không hút/tách
                     local me = _G.RoleManager and _G.RoleManager.me
                     if not me or me.isDead then return end
                     _G.Mod_VipSweepOnce()
@@ -1368,21 +1369,19 @@ local function CreateModUI()
         _G.Mod_VipHasMonsterAround = function(range)
             local me = _G.RoleManager and _G.RoleManager.me
             if not me or not (_G.RoleManager and _G.RoleManager.GetRolesByType) then return true end
+            -- Vừa ReqCallFlag < 1.5s: danh sách quái còn là của chỗ cũ -> chưa kết luận "hết quái" (coi như còn)
+            if _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then return true end
             local meX = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
             local meY = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
             local roles = _G.RoleManager.GetRolesByType(2)
             if not roles then return false end
             for _, role in pairs(roles) do
-                local rHp = role and (role.hp or (role.data and role.data.hp))
-                if role and not role.isDead and (rHp == nil or rHp > 0) then
-                    local ownerId = role.ownerId or (role.data and role.data.ownerId) or role.masterId or 0
-                    local isSummon = role.isSummon or (role.data and role.data.isSummon)
-                    if (ownerId == 0 or ownerId == nil) and not isSummon then
-                        local rX = role.serverCoord and role.serverCoord.x or (role.cellPos and role.cellPos.x) or 0
-                        local rY = role.serverCoord and role.serverCoord.y or (role.cellPos and role.cellPos.y) or 0
-                        if rX > 0 and rY > 0 and math.max(math.abs(meX - rX), math.abs(meY - rY)) <= range then
-                            return true
-                        end
+                -- Quái còn sống theo nguyên tắc Map Ẩn: HP > 0, không tính quái triệu hồi
+                if _G.Mod_IsLiveFieldMonster and _G.Mod_IsLiveFieldMonster(role) then
+                    local rX = role.serverCoord and role.serverCoord.x or (role.cellPos and role.cellPos.x) or 0
+                    local rY = role.serverCoord and role.serverCoord.y or (role.cellPos and role.cellPos.y) or 0
+                    if rX > 0 and rY > 0 and math.max(math.abs(meX - rX), math.abs(meY - rY)) <= range then
+                        return true
                     end
                 end
             end
@@ -1393,6 +1392,8 @@ local function CreateModUI()
             _G.Mod_StartTrackedTimer("VipSpotRotate", 0.2, -1, function()
                 pcall(function()
                     if _G.Mod_IsActive ~= true or not _G.Mod_IsVipBossOn() then return end
+                    if _G.Mod_IsNoRecallMap and _G.Mod_IsNoRecallMap() then return end -- map tranh đấu/sự kiện: không xoay/kéo bãi
+                    if _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then return end -- vừa tele: đứng yên 1.5s
                     if (_G.Mod_AutoFarmBoss_State or 0) >= 3 then _G.Mod_VipEmptyScans = 0; _G.Mod_VipAtFarm = false return end
                     -- Chỉ xoay khi đã về tới bãi farm (cờ do bước "hết boss -> về bãi farm" đặt), không cần so map
                     if _G.Mod_IsSceneTransitioning() then return end
@@ -1417,7 +1418,8 @@ local function CreateModUI()
                             return
                         else
                             rt.arrived = rt.arrived or now
-                            if now - rt.arrived < 0.4 then _G.Mod_VipEmptyScans = 0 return end
+                            -- Tới nơi vẫn phải đủ 1.5s kể từ lệnh tele mới đọc quái bãi mới
+                            if now - rt.arrived < 0.4 or (_G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled()) then _G.Mod_VipEmptyScans = 0 return end
                             _G.Mod_VipRotateTarget = nil
                         end
                     end
@@ -1596,6 +1598,113 @@ local function CreateModUI()
             if _G.Mod_AutoUseExpCard_Enabled == nil then _G.Mod_AutoUseExpCard_Enabled = false end
         end
 
+
+        -- =========================================================================
+        -- [MOD FEATURE]: LỊCH SỬ KILL BOSS (AUTO BOSS THƯỜNG)
+        -- Mỗi lần diệt boss ghi 1 dòng: số thứ tự tăng dần, tên map viết tắt, tên boss, thời gian diệt (giây), giờ bắt đầu đánh.
+        -- Lưu PlayerPrefs "Mod_BossHistory" (tối đa 200 dòng gần nhất); số thứ tự "Mod_BossHistorySeq" chỉ reset khi bấm Xóa lịch sử.
+        -- =========================================================================
+        _G.Mod_BossHistoryMax = 200
+        _G.Mod_BossHistory_Load = function()
+            if _G.Mod_BossHistory then return _G.Mod_BossHistory end
+            local list = {}
+            pcall(function()
+                local str = CS.UnityEngine.PlayerPrefs.GetString("Mod_BossHistory", "")
+                for line in string.gmatch(str, "[^\n]+") do
+                    local seq, ts, dur, avg, hp, map, boss = string.match(line, "^(%d+)|(%d+)|(%d+)|(%d+)|(%d+)|([^|]*)|(.*)$")
+                    if not seq then -- định dạng cũ chưa có cột máu boss
+                        seq, ts, dur, avg, map, boss = string.match(line, "^(%d+)|(%d+)|(%d+)|(%d+)|([^|]*)|(.*)$")
+                        hp = 0
+                    end
+                    if seq then
+                        list[#list + 1] = { seq = tonumber(seq), ts = tonumber(ts), dur = tonumber(dur), avg = tonumber(avg), hp = tonumber(hp), map = map, boss = boss }
+                    end
+                end
+                _G.Mod_BossHistorySeq = CS.UnityEngine.PlayerPrefs.GetInt("Mod_BossHistorySeq", 0)
+            end)
+            if #list > 0 and (_G.Mod_BossHistorySeq or 0) < list[#list].seq then _G.Mod_BossHistorySeq = list[#list].seq end
+            _G.Mod_BossHistory = list
+            return list
+        end
+        _G.Mod_BossHistory_Save = function()
+            pcall(function()
+                local parts = {}
+                for _, e in ipairs(_G.Mod_BossHistory or {}) do
+                    parts[#parts + 1] = string.format("%d|%d|%d|%d|%d|%s|%s", e.seq, e.ts or 0, e.dur or 0, math.floor(e.avg or 0), math.floor(e.hp or 0),
+                        (string.gsub(tostring(e.map or ""), "[|\n]", " ")), (string.gsub(tostring(e.boss or ""), "[|\n]", " ")))
+                end
+                CS.UnityEngine.PlayerPrefs.SetString("Mod_BossHistory", table.concat(parts, "\n"))
+                CS.UnityEngine.PlayerPrefs.SetInt("Mod_BossHistorySeq", _G.Mod_BossHistorySeq or 0)
+                CS.UnityEngine.PlayerPrefs.Save()
+            end)
+        end
+        -- Viết tắt tên map: bỏ phần trong ngoặc, lấy chữ cái đầu mỗi từ (từ bắt đầu bằng số thì giữ nguyên số), vd "Rừng Sông Mờ (Chuyển 7)" -> "RSM"
+        _G.Mod_AbbrevMapName = function(name)
+            name = tostring(name or "")
+            name = string.gsub(name, "%b()", "")
+            name = string.gsub(name, "%b[]", "")
+            local out = {}
+            for w in string.gmatch(name, "[^%s%-]+") do
+                if string.match(w, "^%d") then
+                    out[#out + 1] = w
+                else
+                    out[#out + 1] = string.match(w, "^[\0-\127\194-\244][\128-\191]*") or ""
+                end
+            end
+            local r = string.upper(table.concat(out))
+            if r == "" then r = "?" end
+            return r
+        end
+        -- Mã map + thứ tự boss trong map: Hoang Dã -> HD, Trang Sức -> TS, Thí Luyện -> TL, Luyện Ngục -> LN; boss thứ n trong danh sách của map -> HD1, HD2, TS1...
+        _G.Mod_BossHistoryCode = function(mapCfg, bossCfg, mapName)
+            local title = tostring(mapCfg and mapCfg.title or "")
+            local code
+            if string.find(title, "Hoang Dã", 1, true) then code = "HD"
+            elseif string.find(title, "Trang Sức", 1, true) then code = "TS"
+            elseif string.find(title, "Thí Luyện", 1, true) then code = "TL"
+            elseif string.find(title, "Luyện Ngục", 1, true) then code = "LN"
+            else code = _G.Mod_AbbrevMapName(mapName ~= nil and mapName or title) end
+            local idx = nil
+            if mapCfg and mapCfg.bosses and bossCfg then
+                local n = 0
+                for _, b in ipairs(mapCfg.bosses) do
+                    if not b.isExitBtn then
+                        n = n + 1
+                        if b.id == bossCfg.id then idx = n break end
+                    end
+                end
+            end
+            idx = idx or (bossCfg and bossCfg.col) or nil
+            return code .. (idx and tostring(idx) or "")
+        end
+        -- Rút gọn số: >= 1 tỷ "x.yzB", >= 1 triệu "x.yzM", >= 1 nghìn "x.yzK", dưới 1000 hiện đủ
+        _G.Mod_FormatBigNum = function(v)
+            v = math.floor(tonumber(v) or 0)
+            if v >= 1000000000 then return string.format("%.2fB", v / 1000000000) end
+            if v >= 1000000 then return string.format("%.2fM", v / 1000000) end
+            if v >= 1000 then return string.format("%.2fK", v / 1000) end
+            return tostring(v)
+        end
+        -- code: mã map + thứ tự boss (vd "HD1"); startHp: máu boss lúc bắt đầu đánh -> AVG DMG = startHp / thời gian đánh (giây)
+        _G.Mod_BossHistory_Add = function(code, bossName, durSec, startTs, startHp)
+            local list = _G.Mod_BossHistory_Load()
+            _G.Mod_BossHistorySeq = (_G.Mod_BossHistorySeq or 0) + 1
+            local avg = 0
+            if startHp and startHp > 0 then avg = startHp / math.max(durSec or 0, 1) end
+            list[#list + 1] = {
+                seq = _G.Mod_BossHistorySeq, ts = startTs or os.time(), dur = math.max(0, math.floor(durSec or 0)),
+                avg = math.floor(avg), hp = math.floor(startHp or 0), map = tostring(code or "?"), boss = tostring(bossName or "?"),
+            }
+            while #list > (_G.Mod_BossHistoryMax or 200) do table.remove(list, 1) end
+            _G.Mod_BossHistory_Save()
+            if _G.Mod_RefreshBossHistoryUI then pcall(_G.Mod_RefreshBossHistoryUI) end
+        end
+        _G.Mod_BossHistory_Clear = function()
+            _G.Mod_BossHistory = {}
+            _G.Mod_BossHistorySeq = 0
+            _G.Mod_BossHistory_Save()
+            if _G.Mod_RefreshBossHistoryUI then pcall(_G.Mod_RefreshBossHistoryUI) end
+        end
 
         -- =========================================================================
         -- [MOD FEATURE]: THỐNG KÊ SĂN BOSS & ĐI MAP ẨN (FARM STATS & PERSISTENCE)
@@ -1892,6 +2001,7 @@ local function CreateModUI()
                     -- Vòng NHẶT + TÁCH + THU HỒI dùng chung: chạy khi Tự nhặt bật HOẶC AUTO BOSS thường đang chạy.
                     -- AUTO FARM GOLD có vòng riêng (VipSweepLoop) nên bỏ qua ở đây để không chạy trùng.
                     if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then return end
+                    if _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then return end -- vừa tele: đứng yên 1.5s
                     if not (_G.AutoPick_Enabled or (_G.Mod_IsNormalBossOn and _G.Mod_IsNormalBossOn())) then return end
                     if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return why("chưa xác thực") end
                     local cat = _G.Mod_GetPickMapCategory()
@@ -3817,6 +3927,7 @@ local function CreateModUI()
             for _, go in ipairs(_G.AutoBossUIList) do
                 if go and not go:Equals(nil) then go:SetActive(isCharInGame and _G.ModMainTab == "AUTO_BOSS") end
             end
+            if _G.Mod_RefreshBossHistoryUI then pcall(_G.Mod_RefreshBossHistoryUI) end -- panel Lịch sử boss theo tab
             if _G.Mod_IsAdmin then
                 for _, go in ipairs(_G.AdminUIList) do
                     if go and not go:Equals(nil) then go:SetActive(_G.ModMainTab == "ADMIN") end
@@ -5521,7 +5632,33 @@ local function CreateModUI()
             Mod_AutoBloodCastle_Enabled = "AUTO HL",
             Mod_AutoDemonPlaza_Enabled = "AUTO QTQ",
             Mod_AutoHunt_Enabled = "AUTO HUNT",
+            AutoPick_Enabled = "TỰ ĐỘNG NHẶT", -- farm gold có vòng hút đồ riêng 1s/lần; tắt khi bật, trả lại khi dừng (xem Mod_GoldRestorePrev)
         }
+        -- Trạng thái trước khi bật AUTO FARM GOLD của các nút phải TRẢ LẠI khi dừng (chỉ trả nếu lúc đó đang ON)
+        _G.Mod_GoldPrev = nil
+        _G.Mod_GoldRestorePrev = function()
+            local prev = _G.Mod_GoldPrev
+            _G.Mod_GoldPrev = nil
+            if not prev then return end
+            pcall(function()
+                if prev.autoPick then
+                    _G.AutoPick_Enabled = true
+                    CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoPick_Enabled", 1)
+                    CS.UnityEngine.PlayerPrefs.SetInt("AutoPick_Enabled", 1)
+                    if _G.Mod_UpdateToggleUI then _G.Mod_UpdateToggleUI("AutoPick_Enabled") end
+                    if _G.ModUpdateCountText then pcall(_G.ModUpdateCountText) end
+                    if _G.EventManager and _G.Event and _G.Event.QiJiHelper_SetAutoPickup then
+                        _G.EventManager.Dispatch(_G.Event.QiJiHelper_SetAutoPickup)
+                    end
+                end
+                if prev.hidden then
+                    _G.Mod_AutoFarmBoss_EnterHiddenMap = true
+                    CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoFarmBoss_EnterHiddenMap", 1)
+                    if _G.Mod_UpdateHiddenToggle then pcall(_G.Mod_UpdateHiddenToggle) end
+                end
+                CS.UnityEngine.PlayerPrefs.Save()
+            end)
+        end
         _G.Mod_GoldFarmBlocked = function(varName)
             if not (_G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn()) then return false end
             local nm = _G.Mod_GoldFarmLockedVars[varName]
@@ -5533,6 +5670,7 @@ local function CreateModUI()
         end
 
         _G.Mod_AutoBoss_Stop = function()
+            local wasVip = _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn()
             -- Dừng AUTO FARM GOLD: chốt đồng hồ thời gian farm
             if _G.Mod_VipGold and _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then
                 _G.Mod_VipGold.stopRt = CS.UnityEngine.Time.realtimeSinceStartup
@@ -5553,6 +5691,8 @@ local function CreateModUI()
                 if _G.PathFinderManager and _G.PathFinderManager.ResetData then _G.PathFinderManager.ResetData() end
                 if _G.RoleManager and _G.RoleManager.me and _G.RoleManager.me.StopMove then _G.RoleManager.me:StopMove() end
             end)
+            -- Dừng AUTO FARM GOLD: trả lại Tự động nhặt / Tự vào Map Ẩn nếu trước đó đang ON
+            if wasVip and _G.Mod_GoldRestorePrev then _G.Mod_GoldRestorePrev() end
         end
 
         -- vip=false: AUTO BOSS thường (như cũ). vip=true: AUTO FARM GOLD (map VIP) - tắt AUTO BOSS, AUTO HL, AUTO QTQ, Auto Hunt
@@ -5562,14 +5702,25 @@ local function CreateModUI()
             if vip == true then
                 pcall(function()
                     -- Tắt HL / QTQ / Auto Hunt (lưu cả PlayerPrefs) để không ai chen vào quy trình farm gold
+                    _G.Mod_GoldPrev = {}
                     for varName, _ in pairs(_G.Mod_GoldFarmLockedVars) do
                         if _G[varName] then
+                            if varName == "AutoPick_Enabled" then _G.Mod_GoldPrev.autoPick = true end
                             _G[varName] = false
-                            local prefKey = string.sub(varName, 1, 4) == "Mod_" and varName or ("Mod_" .. varName)
-                            CS.UnityEngine.PlayerPrefs.SetInt(prefKey, 0)
-                            if _G.Mod_UpdateToggleUI then _G.Mod_UpdateToggleUI(varName) end
+                            -- Tự động nhặt: chỉ tắt tạm trong bộ nhớ (giữ PlayerPrefs) để đóng game giữa chừng vẫn không mất cài đặt
+                            if varName ~= "AutoPick_Enabled" then
+                                local prefKey = string.sub(varName, 1, 4) == "Mod_" and varName or ("Mod_" .. varName)
+                                CS.UnityEngine.PlayerPrefs.SetInt(prefKey, 0)
+                            end
                         end
+                        if _G.Mod_UpdateToggleUI then _G.Mod_UpdateToggleUI(varName) end
                     end
+                    -- Tắt Tự vào Map Ẩn (nhớ trạng thái để trả lại khi dừng), cập nhật nút
+                    if _G.Mod_AutoFarmBoss_EnterHiddenMap then
+                        _G.Mod_GoldPrev.hidden = true
+                        _G.Mod_AutoFarmBoss_EnterHiddenMap = false -- chỉ tắt tạm trong bộ nhớ, giữ PlayerPrefs
+                    end
+                    if _G.Mod_UpdateHiddenToggle then pcall(_G.Mod_UpdateHiddenToggle) end
                     _G.Mod_AutoHunt_KundunActive = false
                     CS.UnityEngine.PlayerPrefs.Save()
                 end)
@@ -5604,8 +5755,7 @@ local function CreateModUI()
                 end
                 if vip == true then
                     -- AUTO FARM GOLD hút đồ 1s/lần bằng vòng riêng -> tắt nhặt tự động của game cho khỏi đụng nhau
-                    _G.AutoPick_Enabled = false
-                    CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoPick_Enabled", 0)
+                    _G.AutoPick_Enabled = false -- chỉ tắt tạm trong bộ nhớ, giữ PlayerPrefs
                     _G.Mod_ActiveSpamItems = nil
                     if _G.Mod_ReleaseCombatOverride then _G.Mod_ReleaseCombatOverride("AUTO_PICK") end
                     CS.UnityEngine.PlayerPrefs.Save()
@@ -5624,6 +5774,30 @@ local function CreateModUI()
             if _G.Mod_UpdateNormalToggle then pcall(_G.Mod_UpdateNormalToggle) end
             if _G.Mod_UpdateVipToggle then pcall(_G.Mod_UpdateVipToggle) end
         end
+
+        -- KHUNG GIỜ NGHỈ AUTO FARM GOLD: 7:50 -> 8:05 sáng (giờ hệ thống máy). Trong khung giờ này AUTO FARM GOLD tự tắt,
+        -- chuyển sang AUTO BOSS thường (về bãi farm của AUTO BOSS thường) và không bật lại được cho tới khi hết khung giờ.
+        _G.Mod_GoldFarmInRestWindow = function()
+            local t = os.date("*t")
+            local secs = t.hour * 3600 + t.min * 60 + t.sec
+            return secs >= (7 * 3600 + 50 * 60) and secs <= (8 * 3600 + 5 * 60)
+        end
+        _G.Mod_StartGoldRestWindowLoop = function()
+            _G.Mod_StartTrackedTimer("GoldRestWindow", 2, -1, function()
+                pcall(function()
+                    if not (_G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn()) then return end
+                    if not _G.Mod_GoldFarmInRestWindow() then return end
+                    if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                        _G.FloatingWordUtility.QuickMsg("Khung giờ 7:50-8:05: tự tắt AUTO FARM GOLD, quay về bãi AUTO BOSS thường")
+                    end
+                    LogMsg("[GOLD] Khung giờ 7:50-8:05 -> tắt AUTO FARM GOLD, chuyển AUTO BOSS thường")
+                    _G.Mod_AutoBoss_Stop()      -- trả lại Tự động nhặt / Tự vào Map Ẩn như lúc dừng thường
+                    _G.Mod_AutoBoss_Start(false) -- AUTO BOSS thường: FSM tự về bãi farm (Mod_BossFarmStep)
+                    _G.Mod_AutoBoss_RefreshToggles()
+                end)
+            end)
+        end
+        _G.Mod_StartGoldRestWindowLoop()
 
         -- Lưu lựa chọn boss + giới hạn của MAP VIP vào 1 chuỗi PlayerPrefs "Mod_VipBossSel" (key:bật:giới hạn;...), nạp lại khi mở game
         _G.Mod_VipSelSave = function()
@@ -6051,11 +6225,7 @@ local function CreateModUI()
                         if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg("HP không đủ để dịch chuyển") end
                         return
                     end
-                    if _G.TranScriptData and _G.TranScriptData.InTranscript then
-                        if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg("Vui lòng thoát phó bản trước!") end
-                        return
-                    end
-
+                    -- Dùng ReqCallFlag cho mọi map (kể cả đang ở trong phó bản): bay thẳng sang map khác, không cần thoát phó bản
                     local spotIdx = spotIndex or 1
                     local targetX, targetY = nil, nil
                     if _G.GetBossSpotCoord then
@@ -6078,17 +6248,28 @@ local function CreateModUI()
                         targetTransferId = cfg.transferId
                     end
 
-                    if cfg.useCallFlag and targetX and targetY then
-                        if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag then
-                            _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
-                                mapId = mapCfg.mapId,
-                                line = validLineNum or 1,
-                                x = targetX,
-                                y = targetY
-                            })
-                            if _G.FloatingWordUtility then
-                                _G.FloatingWordUtility.QuickMsg(string.format("Đang bay tới %s (Boss %d: %d, %d)", tostring(cfg.name), spotIdx, targetX, targetY))
-                            end
+                    -- Map phó bản (không khai báo tọa độ boss): ưu tiên tọa độ boss theo Minimap, rồi tọa độ điểm của cổng, cuối cùng (128,128)
+                    if not (cfg.useCallFlag and targetX and targetY) then
+                        local landX, landY = nil, nil
+                        if cfg.posX and cfg.posY then
+                            landX, landY = cfg.posX, cfg.posY
+                        else
+                            local okP, sp = pcall(function() return _G.GetBossPosition and _G.GetBossPosition(cfg.id, mapCfg.mapId) end)
+                            if okP and sp and sp.x and sp.y then landX, landY = sp.x, sp.y end
+                        end
+                        targetX = landX or targetX or 128
+                        targetY = landY or targetY or 128
+                    end
+
+                    if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag then
+                        _G.NetManager.Send(_G.MapMessage.ReqCallFlag, {
+                            mapId = mapCfg.mapId,
+                            line = validLineNum or 1,
+                            x = targetX,
+                            y = targetY
+                        })
+                        if _G.FloatingWordUtility then
+                            _G.FloatingWordUtility.QuickMsg(string.format("Đang bay tới %s (Boss %d: %d, %d)", tostring(cfg.name), spotIdx, targetX, targetY))
                         end
                     elseif targetTransferId and _G.SceneController and _G.SceneController.OnReqTransferTransmitMap then
                         -- [MOD FEATURE]: bay đúng kênh thô - KHÔNG gửi changeLine (giống bảng Boss của game)
@@ -8266,6 +8447,119 @@ local function CreateModUI()
                 return spots
             end
 
+            -- =========================================================================
+            -- [MOD FEATURE]: QUY TẮC CHUNG VỀ BÃI FARM
+            --  1) Mọi ReqCallFlag (đi đâu cũng tính) được ghi mốc thời gian; sau lệnh tele phải chờ tối thiểu 1.5s mới được
+            --     đọc quái ở bãi (danh sách quái lúc đó còn là của chỗ cũ / chưa nạp xong) và mới được gửi lệnh tele tiếp.
+            --  2) "Quái còn sống" theo nguyên tắc Map Ẩn: có HP > 0, không tính quái triệu hồi.
+            --  3) Map đang tranh đấu / sự kiện: KHÔNG kéo về bãi farm (tránh lôi nhân vật rời trận).
+            -- =========================================================================
+            _G.Mod_CallFlagMinWait = 1.5
+            _G.Mod_InstallCallFlagTracker = function()
+                if _G.Mod_CallFlagTrackerOn then return end
+                local NM = _G.NetManager
+                if not (NM and type(NM.Send) == "function" and _G.MapMessage and _G.MapMessage.ReqCallFlag) then return end
+                local orig = NM.Send
+                local ok = pcall(function()
+                    NM.Send = function(id, ...)
+                        if id == _G.MapMessage.ReqCallFlag then
+                            _G.Mod_LastCallFlagAt = CS.UnityEngine.Time.realtimeSinceStartup
+                        end
+                        return orig(id, ...) -- tail call: không thêm tầng gọi (log debug đọc debug.getinfo theo tầng)
+                    end
+                end)
+                _G.Mod_CallFlagTrackerOn = ok and true or nil
+            end
+            -- Đã qua tối thiểu minSec (mặc định 1.5s) kể từ lệnh ReqCallFlag gần nhất chưa
+            _G.Mod_CallFlagSettled = function(minSec)
+                -- AUTO HUNT chạy ổn theo nhịp riêng: không áp quy tắc chờ 1.5s sau tele
+                if _G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive() then return true end
+                local now = CS.UnityEngine.Time.realtimeSinceStartup
+                return (now - (_G.Mod_LastCallFlagAt or -100)) >= (minSec or _G.Mod_CallFlagMinWait or 1.5)
+            end
+            -- Quái còn sống theo nguyên tắc Map Ẩn: HP > 0 (đọc được), không chết, không phải quái triệu hồi / có chủ
+            _G.Mod_IsLiveFieldMonster = function(role)
+                if not role or role.isDead then return false end
+                local hp = role.hp or (role.data and role.data.hp)
+                if not (hp and hp > 0) then return false end
+                if role.isSummon or (role.data and role.data.isSummon) then return false end
+                local ownerId = role.ownerId or (role.data and role.data.ownerId) or role.masterId or 0
+                if ownerId ~= 0 and ownerId ~= nil then return false end
+                -- Thêm đúng các điều kiện mà AutoFight của game dùng để chọn quái (RoleManager.GetRolesByTypeAndRangeAlive +
+                -- RoleTargetManager.GetCanAttackRole): chọn được, không tàng hình, không cùng phe, đánh được, loại monsterType 5004.
+                -- Con nào game không đánh được thì không tính là "còn quái" (tránh kẹt bãi vì vật thể/xác không đánh được).
+                local ok, pass = pcall(function()
+                    if role.CanSelect and not role:CanSelect() then return false end
+                    if role.CloakingState then return false end
+                    if role.IsSameCamp and role:IsSameCamp() == true then return false end
+                    if role.data and role.data.monsterType == 5004 then return false end
+                    local RTM = _G.RoleTargetManager
+                    if RTM and RTM.GetCanAttackRole and not RTM.GetCanAttackRole(role) then return false end
+                    return true
+                end)
+                if ok and pass == false then return false end
+                return true
+            end
+
+            -- Map tranh đấu / sự kiện (Thách Đấu BOSS Guild, Đoạt Cờ Guild/Tranh Bá, Tranh Bá Bốn Phương, Khốn Thú Đấu,
+            -- Khe Hở Thời Không, 3vs3, Map Ẩn, HL, QTQ, Kundun...) - không kéo về bãi farm
+            _G.Mod_NoRecallMapIds = {
+                [240001] = true, -- Map Ẩn
+                [1013] = true, [1013001] = true, -- Thách Đấu BOSS Guild
+                [10206] = true, [10207] = true, -- Đoạt Cờ Guild / Đoạt Cờ Tranh Bá
+                [103921] = true, -- Tranh Bá Bốn Phương
+                [1077] = true, -- Khốn Thú Đấu
+                [103910] = true, [103911] = true, -- Khe Hở Thời Không
+                [1095] = true, -- 3vs3
+                [1072] = true, -- Cổng Thành Chiến Liên Server
+                [1010] = true, [1012] = true, -- QTQ / HL (sảnh)
+                [250001] = true, [250002] = true, -- Khu Xương Cốt (Kundun)
+            }
+            -- Map mà chính mod đi tới để farm (bãi train, map boss các chuyển, map VIP, Lorencia): không bao giờ coi là "liên server tranh đấu"
+            _G.Mod_IsModFarmMap = function(m)
+                if m == 1001 then return true end
+                if _G.Mod_IsVipMapId and _G.Mod_IsVipMapId[m] then return true end
+                local found = false
+                pcall(function()
+                    for _, sp in ipairs(_G.Mod_ResolveTrainSpots(_G.Mod_TrainCoord or "")) do
+                        if sp.map == m then found = true return end
+                    end
+                    for i = 1, 15 do
+                        local cfg = _G["Mod_MapsConfig_c" .. i]
+                        if cfg then
+                            for _, mc in ipairs(cfg) do
+                                if mc.mapId == m then found = true return end
+                            end
+                        end
+                    end
+                end)
+                return found
+            end
+            _G.Mod_IsHLQTQMapNow = function()
+                local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+                if (m >= 1012000 and m <= 1012099) or (m >= 1010000 and m <= 1010099) then return true end
+                local td = _G.TranScriptData
+                if td and td.InTranscript and td.InTranscriptType and _G.TranScriptType
+                    and (td.InTranscriptType == _G.TranScriptType.BloodCastle or td.InTranscriptType == _G.TranScriptType.DemonPlaza) then
+                    return true
+                end
+                return false
+            end
+            _G.Mod_IsNoRecallMap = function()
+                local m = (_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0
+                if _G.Mod_NoRecallMapIds[m] then return true end
+                if _G.Mod_IsKundunMapNow and _G.Mod_IsKundunMapNow() then return true end
+                if _G.Mod_IsHLQTQMapNow() then return true end
+                if _G.Mod_IsIn3v3Map and _G.Mod_IsIn3v3Map() then return true end
+                local td = _G.TranScriptData
+                if td and td.InTranscript and td.InTranscriptType and _G.TranScriptType
+                    and (td.InTranscriptType == _G.TranScriptType.KSBattle or td.InTranscriptType == _G.TranScriptType.ThreeVsThreeMap
+                        or td.InTranscriptType == _G.TranScriptType.VacantSpace or td.InTranscriptType == _G.TranScriptType.ZoomSecretRealm) then
+                    return true
+                end
+                return false
+            end
+
             -- Đảm bảo nhân vật đang TỰ ĐÁNH khi ở bãi train (xoay bãi / quái quanh người): nếu AutoFight đã bị tắt
             -- (sau tele, đổi map, đánh boss...) mà không ai bật lại thì nhân vật đứng im giữa bầy quái.
             _G.Mod_EnsureTrainAutoFight = function()
@@ -8279,8 +8573,16 @@ local function CreateModUI()
                 end
             end
 
-            local function Mod_PerformAutoTrainAndSmelt()
+            local function Mod_PerformAutoTrainAndSmelt(allowFromHLQTQ)
                 local isStillReturning, isChangingMap = false, false
+                -- Map tranh đấu/sự kiện: không kéo về bãi (riêng bước quay về sau HL/QTQ của chính mod được phép rời HL/QTQ)
+                if _G.Mod_IsNoRecallMap and _G.Mod_IsNoRecallMap()
+                    and not (allowFromHLQTQ and _G.Mod_IsHLQTQMapNow and _G.Mod_IsHLQTQMapNow()
+                        and not (_G.Mod_NoRecallMapIds and _G.Mod_NoRecallMapIds[(_G.SceneData and (_G.SceneData.mapId or _G.SceneData.groupId)) or 0])) then
+                    return false, false
+                end
+                -- Vừa ReqCallFlag: đứng yên 1.5s chờ game tele xong (báo "đang về bãi" để bên gọi chờ)
+                if _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then return true, false end
                 pcall(function()
                     Mod_PerformSmeltItems()
 
@@ -8355,7 +8657,9 @@ local function CreateModUI()
                             local sameMapGaveUp = (curMap == wildMapId) and (not loadingNow) and (not waitingPrev) and ((_G.Mod_TrainGoTries or 0) >= 2)
                             if loadingNow and _G.Mod_FsmDbg then _G.Mod_FsmDbg("TRAIN-GO", "đang Loading -> không gửi lệnh về bãi") end
                             if sameMapGaveUp and _G.Mod_FsmDbg then _G.Mod_FsmDbg("TRAIN-GO", string.format("đã đúng map bãi, gửi %d lệnh vẫn cách %.1f ô -> coi như đã tới", _G.Mod_TrainGoTries or 0, dist)) end
-                            if (not waitingPrev) and (not loadingNow) and (not sameMapGaveUp) and nowRealtime - (_G.Mod_LastTrainTeleportTime or 0) >= 1.0 then
+                            -- Sau BẤT KỲ ReqCallFlag nào (kể cả của chỗ khác) phải chờ tối thiểu 1.5s mới gửi lệnh tele tiếp
+                            local flagSettled = (not _G.Mod_CallFlagSettled) or _G.Mod_CallFlagSettled()
+                            if (not waitingPrev) and (not loadingNow) and (not sameMapGaveUp) and flagSettled and nowRealtime - (_G.Mod_LastTrainTeleportTime or 0) >= 1.0 then
                                 _G.Mod_LastTrainTeleportTime = nowRealtime
                                 if _G.NetManager and _G.MapMessage and _G.MapMessage.ReqCallFlag and wildMapId then
                                     -- Gửi lệnh triệu hồi đến map hoang dã bãi train tại tọa độ (tx, ty)
@@ -8444,22 +8748,28 @@ local function CreateModUI()
             local function Mod_HasMonsterAroundMe(range)
                 local me = _G.RoleManager and _G.RoleManager.me
                 if not me or not (_G.RoleManager and _G.RoleManager.GetRolesByType) then return true end
+                -- Vừa ReqCallFlag < 1.5s: danh sách quái còn là của chỗ cũ -> chưa kết luận "hết quái" (coi như còn)
+                if _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then return true end
                 local meX = me.serverCoord and me.serverCoord.x or (me.cellPos and me.cellPos.x) or 0
                 local meY = me.serverCoord and me.serverCoord.y or (me.cellPos and me.cellPos.y) or 0
                 local roles = _G.RoleManager.GetRolesByType(2)
                 if not roles then return false end
                 for _, role in pairs(roles) do
-                    -- Chỉ loại quái đã chết; hp không đọc được (nil) vẫn tính là còn sống
-                    local rHp = role and (role.hp or (role.data and role.data.hp))
-                    if role and not role.isDead and (rHp == nil or rHp > 0) then
-                        local ownerId = role.ownerId or (role.data and role.data.ownerId) or role.masterId or 0
-                        local isSummon = role.isSummon or (role.data and role.data.isSummon)
-                        if (ownerId == 0 or ownerId == nil) and not isSummon then
-                            local rX = role.serverCoord and role.serverCoord.x or (role.cellPos and role.cellPos.x) or 0
-                            local rY = role.serverCoord and role.serverCoord.y or (role.cellPos and role.cellPos.y) or 0
-                            if rX > 0 and rY > 0 and math.max(math.abs(meX - rX), math.abs(meY - rY)) <= range then
-                                return true
-                            end
+                    -- Quái còn sống theo nguyên tắc Map Ẩn: HP > 0, không tính quái triệu hồi
+                    if _G.Mod_IsLiveFieldMonster(role) then
+                        local rX = role.serverCoord and role.serverCoord.x or (role.cellPos and role.cellPos.x) or 0
+                        local rY = role.serverCoord and role.serverCoord.y or (role.cellPos and role.cellPos.y) or 0
+                        if rX > 0 and rY > 0 and math.max(math.abs(meX - rX), math.abs(meY - rY)) <= range then
+                            -- Ghi lại con quái đang chặn việc "hết quái" (để log chẩn đoán khi kẹt không chuyển bãi)
+                            pcall(function()
+                                local rd = role.data or {}
+                                _G.Mod_LastBlockingMonster = string.format("%s id=%s hp=%s/%s cách %d ô owner=%s type=%s",
+                                    tostring(rd.name or role.name or "?"), tostring(rd.configId or rd.monsterId or rd.templateId or "?"),
+                                    tostring(role.hp or rd.hp), tostring(role.maxHp or role.maxHP or rd.maxHp),
+                                    math.max(math.abs(meX - rX), math.abs(meY - rY)), tostring(rd.owner or role.ownerId or rd.ownerId or 0),
+                                    tostring(role.RoleType or rd.roleType or "?"))
+                            end)
+                            return true
                         end
                     end
                 end
@@ -8493,6 +8803,8 @@ local function CreateModUI()
                     pcall(function()
                         if not (_G.Mod_IsActive and _G.Mod_IsActive()) then return end
                         if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then return end -- AUTO FARM GOLD có vòng xoay bãi riêng
+                        if _G.Mod_IsNoRecallMap and _G.Mod_IsNoRecallMap() then return end -- map tranh đấu/sự kiện: không xoay/kéo bãi
+                        if _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then return end -- vừa tele: đứng yên 1.5s
                         -- AUTO BOSS thường: FSM (Mod_BossFarmStep) tự lo toàn bộ bãi farm; vòng này chỉ còn phục vụ Hunt / HL / QTQ
                         if _G.Mod_IsNormalBossOn and _G.Mod_IsNormalBossOn() and not (_G.Mod_IsAutoHuntActive and _G.Mod_IsAutoHuntActive())
                             and not _G.Mod_AutoBloodCastle_Enabled and not _G.Mod_AutoDemonPlaza_Enabled then return end
@@ -8546,8 +8858,12 @@ local function CreateModUI()
                                 _G.Mod_TrainEmptyScans = 0
                                 if _G.Mod_FsmDbg then _G.Mod_FsmDbg("ROTATE", string.format("chờ tới bãi (%d,%d), còn cách %d ô, %.1fs", rt.x, rt.y, dR, nowR - rt.t)) end
                                 return
+                            elseif _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then
+                                -- Tới nơi nhưng chưa đủ 1.5s kể từ lệnh tele: danh sách quái chưa chắc là của bãi mới
+                                _G.Mod_TrainEmptyScans = 0
+                                return
                             else
-                                -- Đã tới bãi mới: quái đã hiện sẵn, xét xoay tiếp ngay (không đứng chờ thêm)
+                                -- Đã tới bãi mới và đủ 1.5s: xét xoay tiếp
                                 if _G.Mod_FsmDbg then _G.Mod_FsmDbg("ROTATE", "đã tới bãi mới, xét xoay tiếp") end
                                 _G.Mod_TrainRotateTarget = nil
                             end
@@ -8629,6 +8945,12 @@ local function CreateModUI()
                     _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
                     return
                 end
+                -- Map Ẩn / HL / QTQ / Kun / tranh đấu guild / 3vs3...: không kéo về bãi farm (tránh lôi nhân vật rời trận)
+                if _G.Mod_IsNoRecallMap and _G.Mod_IsNoRecallMap() then
+                    L("norecall", "[BÃI] Đang ở map tranh đấu/sự kiện -> không kéo về bãi farm")
+                    _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
+                    return
+                end
                 if _G.Mod_InDungeonNow() and currentMapId ~= 1001 then
                     LogMsg("[BÃI] Hết boss, đang ở phó bản -> thoát phó bản")
                     _G.Mod_AutoFarmBoss_State = 1
@@ -8640,6 +8962,8 @@ local function CreateModUI()
                     if sp.x and sp.y and sp.map then spots[#spots + 1] = sp end
                 end
                 local function SendCallFlag(sp)
+                    -- Sau BẤT KỲ ReqCallFlag nào phải chờ tối thiểu 1.5s mới gửi lệnh tele tiếp
+                    if _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then return false end
                     if nowRealtime - (_G.Mod_LastFarmCallFlag or -100) < 0.6 then return false end
                     _G.Mod_LastFarmCallFlag = nowRealtime
                     local line = 1
@@ -8693,6 +9017,11 @@ local function CreateModUI()
                 if _G.Mod_EnsureTrainAutoFight then _G.Mod_EnsureTrainAutoFight() end
                 if _G.Mod_HasMonsterAroundMe and _G.Mod_HasMonsterAroundMe(8) then
                     L("fight" .. idx, string.format("[BÃI %d] Đang farm quái", idx))
+                    -- Chẩn đoán: cứ 10s ghi con quái đang được tính là "còn quái" (nếu thấy quái lạ không đánh được -> đây là thủ phạm kẹt bãi)
+                    if nowRealtime - (_G.Mod_FarmBlockLogAt or -100) >= 10 then
+                        _G.Mod_FarmBlockLogAt = nowRealtime
+                        LogMsg("[BÃI] Còn quái quanh người: " .. tostring(_G.Mod_LastBlockingMonster or "?"))
+                    end
                     _G.Mod_FarmEmptySwept = false
                     _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
                     return
@@ -8842,6 +9171,9 @@ local function CreateModUI()
                     end
                     return
                 end
+
+                -- Vừa ReqCallFlag (đi đâu cũng tính): đứng yên 1.5s, không làm gì cả để game tele cho xong
+                if _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then return end
 
                 local currentMapId = _G.SceneData and _G.SceneData.mapId
                 local currentSec = _G.Time.GetServerSecondTime and _G.Time.GetServerSecondTime() or os.time()
@@ -9862,6 +10194,11 @@ local function CreateModUI()
                             -- =========================================================================
                             -- [MOD FEATURE]: AUTO FARM GOLD - Khi hết boss VIP, ReqCallFlag về vị trí farm VIP
                             -- =========================================================================
+                            -- Map tranh đấu/sự kiện: không kéo về bãi farm
+                            if _G.Mod_IsNoRecallMap and _G.Mod_IsNoRecallMap() then
+                                _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 1.0
+                                return
+                            end
                             if _G.ModAutoBossMapVip then
                                 LogMsg("[GOLD] Không có boss sống -> về bãi farm / ở bãi farm")
                             end
@@ -9887,6 +10224,11 @@ local function CreateModUI()
                                         if pMe.cellPos then meX, meY = pMe.cellPos.x, pMe.cellPos.y
                                         elseif pMe.serverCoord then meX, meY = pMe.serverCoord.x, pMe.serverCoord.y end
                                         far = math.max(math.abs(meX - vtx), math.abs(meY - vty)) > 3
+                                    end
+                                    if far and _G.Mod_CallFlagSettled and not _G.Mod_CallFlagSettled() then
+                                        -- Vừa tele (bất kỳ đâu) chưa đủ 1.5s: chờ, không gửi chồng lệnh
+                                        _G.Mod_AutoFarmBoss_WaitTime = nowRealtime + 0.5
+                                        return
                                     end
                                     if far then
                                         _G.Mod_VipAtFarm = false
@@ -11154,7 +11496,9 @@ local function CreateModUI()
                                             local bDist = (px and py and bx and by) and math.sqrt((px - bx) * (px - bx) + (py - by) * (py - by)) or 0
                                             -- Chỉ bay/chạy lại gần Boss khi thật sự xa (mặc định > 5 ô); trong tầm đó để AutoFight tự áp sát,
                                             -- không ép về đúng ô của Boss (gây giật / nhích liên tục khi vừa đánh vừa tiến lại).
-                                            if bDist > (_G.MOD_BOSS_APPROACH_DIST or 5.0) and me then
+                                            -- Bật DÙNG DỊCH CHUYỂN: bỏ luật ép lại gần (đã tele tới nơi, thấy quái là đánh; AutoFight tự đứng ở tầm chiêu,
+                                            -- ép lại gần sẽ giằng co với chiêu rải vùng). Đứng nhìn không trừ máu quá 12s -> chốt chặn bên dưới tự bỏ, chọn boss khác.
+                                            if bDist > (_G.MOD_BOSS_APPROACH_DIST or 5.0) and me and _G.Mod_AutoFarmBoss_UseTeleport == false then
                                                 if me.SetAutoFight then me:SetAutoFight("None") end
                                                 if me.StopAutoFight then me:StopAutoFight() end
                                                 if _G.EventManager and _G.EventManager.Dispatch and _G.Event and _G.Event.Role_StopAutoFight then
@@ -11192,6 +11536,29 @@ local function CreateModUI()
                                             local maxHp = role.maxHp or role.maxHP or role.hp or 1
                                             local rawPct = (role.hp / maxHp) * 100
                                             local hpPct = math.max(0.01, rawPct)
+                                            -- Mốc BẮT ĐẦU ĐÁNH (cho Lịch sử boss): không tính lúc vừa tới thấy boss sống.
+                                            -- Chỉ khi boss đủ điều kiện đánh (chưa bị KS) VÀ mình đã thật sự vào đánh:
+                                            --   owner là mình, hoặc boss chưa có chủ mà máu đã giảm so với lúc mới thấy.
+                                            -- Máu boss lúc bắt đầu = máu lúc mới thấy (trước khi mình gây sát thương).
+                                            if target.histSeenRole ~= role then
+                                                target.histSeenRole = role
+                                                target.histSeenHp = tonumber(role.hp)
+                                                target.histStartRt, target.histStartTs, target.histStartHp = nil, nil, nil
+                                            end
+                                            if not target.histStartRt then
+                                                local ownH = d and d.owner
+                                                local meH = _G.RoleManager and _G.RoleManager.me
+                                                local isMineH = (ownH ~= nil) and meH and (tostring(ownH) == tostring(meH.id))
+                                                local isUnownedH = (ownH == nil) or tostring(ownH) == "0"
+                                                local skipH = _G.Mod_AutoBoss_SkipHpPct or 90
+                                                local eligibleH = isMineH or (isUnownedH and hpPct >= skipH)
+                                                local engagedH = isMineH or (isUnownedH and target.histSeenHp and tonumber(role.hp) and tonumber(role.hp) < target.histSeenHp)
+                                                if eligibleH and engagedH then
+                                                    target.histStartRt = nowRealtime
+                                                    target.histStartTs = os.time()
+                                                    target.histStartHp = target.histSeenHp or tonumber(role.hp)
+                                                end
+                                            end
                                             if _G.Mod_LastFightLogName ~= (d.name or target.cfg.name) then
                                                 _G.Mod_LastFightLogName = d.name or target.cfg.name
                                                 LogMsg(string.format("[BOSS] Đang đánh %s", tostring(d.name or target.cfg.name)))
@@ -11278,6 +11645,7 @@ local function CreateModUI()
                                 end
                                 if adRole and adCfg then
                                     LogMsg("Chuyển sang boss khác trong danh sách: " .. tostring(adCfg.name) .. " - tiếp tục đánh.")
+                                    target.histStartRt, target.histStartTs, target.histStartHp, target.histSeenRole, target.histSeenHp = nil, nil, nil, nil, nil
                                     target.cfg = adCfg
                                     target.mapCfg = adMap
                                     target.sawAlive = false
@@ -11310,6 +11678,15 @@ local function CreateModUI()
                                 _G.Mod_FarmStats = _G.Mod_FarmStats or { hidden = 0, bosses = {} }
                                 -- Chỉ cộng số đếm khi thật sự đã đánh boss khả thi (từng thấy boss sống / thấy nó chết)
                                 if bossIsDead or target.sawAlive then
+                                    -- Lịch sử boss (chỉ AUTO BOSS thường, và chỉ khi có mốc bắt đầu đánh)
+                                    if target.histStartRt and not (_G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn()) then
+                                        pcall(function()
+                                            local mName = GetMapName and GetMapName(target.mapCfg.mapId) or nil
+                                            local code = _G.Mod_BossHistoryCode(target.mapCfg, target.cfg, mName)
+                                            _G.Mod_BossHistory_Add(code, target.cfg.name, nowRealtime - target.histStartRt, target.histStartTs, target.histStartHp)
+                                        end)
+                                    end
+                                    target.histStartRt, target.histStartTs, target.histStartHp, target.histSeenRole, target.histSeenHp = nil, nil, nil, nil, nil
                                     local kKey = _G.Mod_BossKey(target.cfg, target.mapCfg)
                                     _G.Mod_FarmStats.bosses[kKey] = (_G.Mod_FarmStats.bosses[kKey] or 0) +
                                         1
@@ -11413,6 +11790,7 @@ local function CreateModUI()
                                 local tg = _G.Mod_AutoFarmBoss_Target
                                 tg.cfg = aCfg
                                 tg.mapCfg = aMap
+                                tg.histStartRt, tg.histStartTs, tg.histStartHp, tg.histSeenRole, tg.histSeenHp = nil, nil, nil, nil, nil
                                 tg.sawAlive = false
                                 _G.Mod_AutoFarmBoss_DidLootMove = false
                                 _G.Mod_AutoFarmBoss_LootStartTime = nil
@@ -13169,12 +13547,11 @@ local function CreateModUI()
                             _G.Mod_LockTarget_Enabled = snap.LockTarget_Enabled or false
                             _G.Mod_AutoReturnPos_Enabled = snap.AutoReturnPos_Enabled or false
 
-                            -- Hết phiên: Tắt cả HS KC lẫn HS Free
-                            _G.Mod_AutoResurrect_Here_Enabled = false
-                            _G.Mod_AutoResurrect_Free_Enabled = false
-
-                            -- Hết phiên: Tắt Tự Động Nhặt
-                            _G.AutoPick_Enabled = false
+                            -- Hết phiên: trả HS KC / HS Free / Tự Động Nhặt về đúng trạng thái người chơi đã cài TRƯỚC phiên Kundun
+                            -- (trước đây ép tắt hết và ghi PlayerPrefs = 0 nên vào lại game bị mất cài đặt)
+                            _G.Mod_AutoResurrect_Here_Enabled = snap.AutoResurrect_Here == true
+                            _G.Mod_AutoResurrect_Free_Enabled = snap.AutoResurrect_Free == true
+                            _G.AutoPick_Enabled = snap.AutoPick == true
 
                             _G.IsAutoRefresh = snap.IsAutoRefresh or false
                             _G.Mod_ShowKundunHP = (snap.ShowKundunHP ~= nil) and snap.ShowKundunHP or true
@@ -13183,10 +13560,10 @@ local function CreateModUI()
                             CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoGuildPK_Enabled", _G.Mod_AutoGuildPK_Enabled and 1 or 0)
                             CS.UnityEngine.PlayerPrefs.SetInt("Mod_LockTarget_Enabled", _G.Mod_LockTarget_Enabled and 1 or 0)
                             CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoReturnPos_Enabled", _G.Mod_AutoReturnPos_Enabled and 1 or 0)
-                            CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoResurrect_Here_Enabled", 0)
-                            CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoResurrect_Free_Enabled", 0)
-                            CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoPick_Enabled", 0)
-                            CS.UnityEngine.PlayerPrefs.SetInt("AutoPick_Enabled", 0)
+                            CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoResurrect_Here_Enabled", _G.Mod_AutoResurrect_Here_Enabled and 1 or 0)
+                            CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoResurrect_Free_Enabled", _G.Mod_AutoResurrect_Free_Enabled and 1 or 0)
+                            CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoPick_Enabled", _G.AutoPick_Enabled and 1 or 0)
+                            CS.UnityEngine.PlayerPrefs.SetInt("AutoPick_Enabled", _G.AutoPick_Enabled and 1 or 0)
                             CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoRefresh", _G.IsAutoRefresh and 1 or 0)
                             CS.UnityEngine.PlayerPrefs.SetInt("Mod_ShowKundunHP", _G.Mod_ShowKundunHP and 1 or 0)
                             pcall(function() CS.UnityEngine.PlayerPrefs.Save() end)
@@ -13734,6 +14111,7 @@ local function CreateModUI()
                         end
                     end
 
+                    if _G.Mod_InstallCallFlagTracker then _G.Mod_InstallCallFlagTracker() end
                     if _G.Mod_AutoFarmBoss_Update then
                         if _G.Mod_FsmDbgTick then _G.Mod_FsmDbgTick() else _G.Mod_AutoFarmBoss_Update() end
                     end
@@ -14404,7 +14782,7 @@ local function CreateModUI()
                     pcall(function()
                         -- Chỉ quay về bãi train nếu người dùng đã cài tọa độ bãi train (Mod_TrainCoord)
                         if _G.Mod_PerformAutoTrainAndSmelt and _G.Mod_TrainCoord and _G.Mod_TrainCoord ~= "" then
-                            _G.Mod_PerformAutoTrainAndSmelt()
+                            _G.Mod_PerformAutoTrainAndSmelt(true)
                             returned = true
 
                             -- Khôi phục trạng thái cho Auto Boss nếu đang bật
@@ -15558,6 +15936,14 @@ local function CreateModUI()
                                 if _G.CheckModAuth and _G.CheckModAuth(apiObj.token, true) then
                                     _G.ModAuthValid = true
                                     _G.Mod_IsOnlineVerified = true
+                                    -- Tab MAP VIP (AUTO FARM GOLD) cho Client không admin: web bật cờ, chữ ký = md5(mãMáy|cờ|hạn..salt)
+                                    pcall(function()
+                                        local want = (apiObj.mapVip == true)
+                                        local exp = tonumber(apiObj.mapVipExp) or 0
+                                        local sigOk = tostring(apiObj.mapVipSig or "") == Mod_GetMD5(
+                                            Mod_GetDeviceCode() .. "|" .. (want and "1" or "0") .. "|" .. tostring(math.floor(exp)) .. "MUVH_SECRET_SALT_XOAI")
+                                        _G.Mod_Config_ActiveMapVipTab = (want and sigOk) and true or false
+                                    end)
                                     _G.Mod_ActiveStatusMsg = "Đã kích hoạt SVIP thành công!"
                                     if callback then callback(true, true, _G.Mod_ActiveStatusMsg) end
                                 else
@@ -15566,6 +15952,7 @@ local function CreateModUI()
                                     if callback then callback(true, false, _G.Mod_ActiveStatusMsg) end
                                 end
                             elseif apiObj and apiObj.error then
+                                _G.Mod_Config_ActiveMapVipTab = false
                                 MarkAuthInvalid()
                                 _G.Mod_ActiveStatusMsg = _G.Mod_ExtractJsonString(payload, "error") or tostring(apiObj.error)
                                 if callback then callback(true, false, _G.Mod_ActiveStatusMsg) end
@@ -15614,7 +16001,7 @@ local function CreateModUI()
                     "Mod_ShowKundunHP", "Mod_AutoResurrect_Enabled", "Mod_AutoResurrect_Free_Enabled",
                     "Mod_AutoResurrect_Here_Enabled", "Mod_PKScanDelay", "Mod_AutoReturnPos_Enabled",
                     "Mod_AutoReturnPos_Coords", "Mod_AutoReturnPosDelay", "Mod_AutoReturnPos_MapId",
-                    "Mod_FarmStatsData", "Mod_AnStatsDate", "Mod_AnStatsData", "ModMainTab",
+                    "Mod_FarmStatsData", "Mod_BossHistory", "Mod_BossHistorySeq", "Mod_AnStatsDate", "Mod_AnStatsData", "ModMainTab",
                     "Mod_PrimaryTier", "Mod_SecondaryTier", "Mod_FOV", "Mod_AutoRefresh",
                     "Mod_RefreshInterval", "AutoPick_Mode", "AutoPick_Enabled", "Mod_AutoPick_Limit",
                     "Mod_CustomAttackRange", "Mod_CustomAttackRangeMultiplier", "Mod_RunSpeedMultiplier",
@@ -18609,8 +18996,16 @@ local function CreateModUI()
                 if _G.Mod_AutoFarmBoss_EnterHiddenMap == nil then _G.Mod_AutoFarmBoss_EnterHiddenMap = false end
             end
             UpdateHiddenToggle()
+            _G.Mod_UpdateHiddenToggle = UpdateHiddenToggle
 
             htBtn.onClick:AddListener(function()
+                -- AUTO FARM GOLD đang chạy: khóa Tự vào Map Ẩn (sẽ được trả lại khi dừng nếu trước đó đang ON)
+                if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then
+                    if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                        _G.FloatingWordUtility.QuickMsg("Đang AUTO FARM GOLD - không bật được TỰ VÀO MAP ẨN")
+                    end
+                    return
+                end
                 _G.Mod_AutoFarmBoss_EnterHiddenMap = not _G.Mod_AutoFarmBoss_EnterHiddenMap
                 pcall(function()
                     CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoFarmBoss_EnterHiddenMap",
@@ -19889,6 +20284,8 @@ local function CreateModUI()
             vipAutoBtn.btn.onClick:AddListener(function()
                 if _G.Mod_IsVipBossOn() then
                     _G.Mod_AutoBoss_Stop()
+                elseif _G.Mod_GoldFarmInRestWindow and _G.Mod_GoldFarmInRestWindow() then
+                    if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg("Khung giờ 7:50-8:05: không bật được AUTO FARM GOLD") end
                 elseif not _G.Mod_VipAnyFamOn() then
                     -- Chưa bật ON map nào thì Auto Boss VIP không có gì để quét
                     if _G.FloatingWordUtility then _G.FloatingWordUtility.QuickMsg("Chưa bật (ON) map nào để AUTO FARM GOLD!") end
@@ -20350,6 +20747,7 @@ local function CreateModUI()
             end
 
             UpdateTierTabs = function()
+                if _G.Mod_RefreshBossHistoryUI then pcall(_G.Mod_RefreshBossHistoryUI) end -- ẩn/hiện panel Lịch sử boss (view thường / VIP / tab khác)
                 if _G.ModMainTab ~= "AUTO_BOSS" then return end
 
                 local currentTiers = GetAvailableTiers and GetAvailableTiers() or { "C7", "C8" }
@@ -20451,8 +20849,13 @@ local function CreateModUI()
                     tBtn.go:SetActive(false)
                 end
 
-                -- Tab MAP VIP (AUTO FARM GOLD): chỉ hiện khi có mã bí mật /goldfarm
-                local vipAllowed = (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/goldfarm")) == true
+                -- Tab MAP VIP (AUTO FARM GOLD): Admin dùng mã bí mật /goldfarm; Client không admin phải được web bật (token SVIP)
+                local vipAllowed
+                if _G.Mod_IsAdmin == true then
+                    vipAllowed = (_G.Mod_HasSecretCommand and _G.Mod_HasSecretCommand("/goldfarm")) == true
+                else
+                    vipAllowed = (_G.Mod_Config_ActiveMapVipTab == true)
+                end
                 if not vipAllowed then
                     _G.ModAutoBossVipView = false
                     if _G.Mod_IsVipBossOn and _G.Mod_IsVipBossOn() then
@@ -21064,6 +21467,253 @@ local function CreateModUI()
                     sTxt.alignment = TextAnchor.MiddleLeft
                     if defaultFont then sTxt.font = defaultFont end
                     _G.Mod_FarmStatsUI.sTxt = sTxt
+
+                    -- Nút "Lịch sử boss" (text link gạch chân vàng) ở góc phải dưới; nằm trong khung thống kê nên ẩn/hiện theo view thường
+                    local hbGo = GameObject("BossHistoryLink")
+                    hbGo.transform:SetParent(containerGo.transform, false)
+                    local hbRt = hbGo:AddComponent(typeof(RectTransform))
+                    hbRt.anchorMin, hbRt.anchorMax, hbRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(1, 1)
+                    hbRt.anchoredPosition = Vector2(700, 0)
+                    hbRt.sizeDelta = Vector2(120, 30)
+                    local hbImg = hbGo:AddComponent(typeof(Image))
+                    hbImg.color = Color(0, 0, 0, 0.01)
+                    local hbTxtGo = GameObject("Text")
+                    hbTxtGo.transform:SetParent(hbGo.transform, false)
+                    local hbTxtRt = hbTxtGo:AddComponent(typeof(RectTransform))
+                    hbTxtRt.anchorMin, hbTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                    hbTxtRt.sizeDelta = Vector2(0, 0)
+                    local hbTxt = hbTxtGo:AddComponent(typeof(Text))
+                    hbTxt.raycastTarget = false
+                    hbTxt.text = "Lịch sử boss"
+                    hbTxt.color = Color(1, 0.85, 0.1, 1)
+                    hbTxt.fontSize = 14
+                    hbTxt.alignment = TextAnchor.MiddleRight
+                    if defaultFont then hbTxt.font = defaultFont end
+                    local ulW = 86
+                    pcall(function() ulW = math.ceil(hbTxt.preferredWidth) end)
+                    local ulGo = GameObject("Underline")
+                    ulGo.transform:SetParent(hbGo.transform, false)
+                    local ulRt = ulGo:AddComponent(typeof(RectTransform))
+                    ulRt.anchorMin, ulRt.anchorMax, ulRt.pivot = Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)
+                    ulRt.anchoredPosition = Vector2(0, 5)
+                    ulRt.sizeDelta = Vector2(ulW, 1)
+                    local ulImg = ulGo:AddComponent(typeof(Image))
+                    ulImg.color = Color(1, 0.85, 0.1, 1)
+                    ulImg.raycastTarget = false
+                    local hbBtn = hbGo:AddComponent(typeof(Button))
+                    hbBtn.onClick:AddListener(function()
+                        _G.Mod_BossHistoryOpen = not _G.Mod_BossHistoryOpen
+                        if _G.Mod_BossHistoryOpen and _G.Mod_BossHistoryUI and _G.Mod_BossHistoryUI.scroll then
+                            pcall(function() _G.Mod_BossHistoryUI.scroll.verticalNormalizedPosition = 1 end)
+                        end
+                        if _G.Mod_RefreshBossHistoryUI then _G.Mod_RefreshBossHistoryUI() end
+                    end)
+                end
+
+                -- PANEL LỊCH SỬ BOSS: ngay bên phải panel Mod, cùng chiều cao; ScrollView dọc + thanh cuộn nhỏ; nút Xóa lịch sử ghim đáy
+                if not _G.Mod_BossHistoryUI or _G.Mod_BossHistoryUI.go:Equals(nil) then
+                    local ROWH = 56
+                    local hpGo = GameObject("BossHistoryPanel")
+                    hpGo.transform:SetParent(panelGo.transform, false)
+                    local hpRt = hpGo:AddComponent(typeof(RectTransform))
+                    hpRt.anchorMin, hpRt.anchorMax, hpRt.pivot = Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)
+                    hpRt.anchoredPosition = Vector2(724, 0)
+                    hpRt.sizeDelta = Vector2(380, 620)
+                    local hpImg = hpGo:AddComponent(typeof(Image))
+                    hpImg.color = Color(0.05, 0.05, 0.06, 0.95)
+                    hpGo:SetActive(false)
+
+                    local scGo = GameObject("HistoryScroll")
+                    scGo.transform:SetParent(hpGo.transform, false)
+                    local scRt = scGo:AddComponent(typeof(RectTransform))
+                    scRt.anchorMin, scRt.anchorMax, scRt.pivot = Vector2(0, 0), Vector2(1, 1), Vector2(0.5, 0.5)
+                    scRt.offsetMin = Vector2(6, 46)
+                    scRt.offsetMax = Vector2(-6, -34)
+                    local scImg = scGo:AddComponent(typeof(Image))
+                    scImg.color = Color(0, 0, 0, 0.01)
+                    local scRect = scGo:AddComponent(typeof(CS.UnityEngine.UI.ScrollRect))
+                    scRect.horizontal = false
+                    scRect.vertical = true
+                    scRect.movementType = CS.UnityEngine.UI.ScrollRect.MovementType.Clamped
+                    scRect.scrollSensitivity = 25
+                    local vpGo = GameObject("Viewport")
+                    vpGo.transform:SetParent(scGo.transform, false)
+                    local vpRt = vpGo:AddComponent(typeof(RectTransform))
+                    vpRt.anchorMin, vpRt.anchorMax, vpRt.pivot = Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)
+                    vpRt.offsetMin = Vector2(0, 0)
+                    vpRt.offsetMax = Vector2(-10, 0)
+                    vpGo:AddComponent(typeof(CS.UnityEngine.UI.RectMask2D))
+                    local ctGo = GameObject("Content")
+                    ctGo.transform:SetParent(vpGo.transform, false)
+                    local ctRt = ctGo:AddComponent(typeof(RectTransform))
+                    ctRt.anchorMin, ctRt.anchorMax, ctRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
+                    ctRt.anchoredPosition = Vector2(0, 0)
+                    ctRt.sizeDelta = Vector2(0, 10)
+                    scRect.viewport = vpRt
+                    scRect.content = ctRt
+
+                    -- Thanh cuộn dọc nhỏ (luôn hiện)
+                    pcall(function()
+                        local sbGo = GameObject("Scrollbar")
+                        sbGo.transform:SetParent(scGo.transform, false)
+                        local sbRt = sbGo:AddComponent(typeof(RectTransform))
+                        sbRt.anchorMin, sbRt.anchorMax, sbRt.pivot = Vector2(1, 0), Vector2(1, 1), Vector2(1, 0.5)
+                        sbRt.anchoredPosition = Vector2(0, 0)
+                        sbRt.sizeDelta = Vector2(6, 0)
+                        local sbImg = sbGo:AddComponent(typeof(Image))
+                        sbImg.color = Color(1, 1, 1, 0.08)
+                        local slGo = GameObject("SlidingArea")
+                        slGo.transform:SetParent(sbGo.transform, false)
+                        local slRt = slGo:AddComponent(typeof(RectTransform))
+                        slRt.anchorMin, slRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                        slRt.sizeDelta = Vector2(0, 0)
+                        local hdGo = GameObject("Handle")
+                        hdGo.transform:SetParent(slGo.transform, false)
+                        local hdRt = hdGo:AddComponent(typeof(RectTransform))
+                        hdRt.anchorMin, hdRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                        hdRt.sizeDelta = Vector2(0, 0)
+                        local hdImg = hdGo:AddComponent(typeof(Image))
+                        hdImg.color = Color(1, 0.85, 0.1, 0.7)
+                        local sb = sbGo:AddComponent(typeof(CS.UnityEngine.UI.Scrollbar))
+                        sb.handleRect = hdRt
+                        sb.targetGraphic = hdImg
+                        sb.direction = CS.UnityEngine.UI.Scrollbar.Direction.BottomToTop
+                        scRect.verticalScrollbar = sb
+                        -- Chỉ hiện khi nội dung dài hơn khung (chưa có gì để cuộn thì ẩn)
+                        scRect.verticalScrollbarVisibility = CS.UnityEngine.UI.ScrollRect.ScrollbarVisibility.AutoHide
+                    end)
+
+                    -- Dòng thông báo khi chưa có lịch sử
+                    local emGo = GameObject("Empty")
+                    emGo.transform:SetParent(ctGo.transform, false)
+                    local emRt = emGo:AddComponent(typeof(RectTransform))
+                    emRt.anchorMin, emRt.anchorMax, emRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
+                    emRt.anchoredPosition = Vector2(0, -10)
+                    emRt.sizeDelta = Vector2(0, 24)
+                    local emTxt = emGo:AddComponent(typeof(Text))
+                    emTxt.raycastTarget = false
+                    emTxt.text = "Chưa có lịch sử kill boss"
+                    emTxt.fontSize = 13
+                    emTxt.alignment = TextAnchor.MiddleCenter
+                    emTxt.color = Color(0.6, 0.6, 0.6, 1)
+                    if defaultFont then emTxt.font = defaultFont end
+
+                    -- Nút X đóng panel (góc phải trên)
+                    local xGo = GameObject("CloseHistoryBtn")
+                    xGo.transform:SetParent(hpGo.transform, false)
+                    local xRt = xGo:AddComponent(typeof(RectTransform))
+                    xRt.anchorMin, xRt.anchorMax, xRt.pivot = Vector2(1, 1), Vector2(1, 1), Vector2(1, 1)
+                    xRt.anchoredPosition = Vector2(-6, -6)
+                    xRt.sizeDelta = Vector2(24, 24)
+                    local xImg = xGo:AddComponent(typeof(Image))
+                    xImg.color = Color(0.6, 0.2, 0.2, 1)
+                    local xTxtGo = GameObject("Text")
+                    xTxtGo.transform:SetParent(xGo.transform, false)
+                    local xTxtRt = xTxtGo:AddComponent(typeof(RectTransform))
+                    xTxtRt.anchorMin, xTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                    xTxtRt.sizeDelta = Vector2(0, 0)
+                    local xTxt = xTxtGo:AddComponent(typeof(Text))
+                    xTxt.raycastTarget = false
+                    xTxt.text = "X"
+                    xTxt.color = Color.white
+                    xTxt.fontSize = 14
+                    xTxt.alignment = TextAnchor.MiddleCenter
+                    if defaultFont then xTxt.font = defaultFont end
+                    local xBtn = xGo:AddComponent(typeof(Button))
+                    xBtn.onClick:AddListener(function()
+                        _G.Mod_BossHistoryOpen = false
+                        if _G.Mod_RefreshBossHistoryUI then _G.Mod_RefreshBossHistoryUI() end
+                    end)
+
+                    -- Nút Xóa lịch sử (ghim đáy panel)
+                    local clGo = GameObject("ClearHistoryBtn")
+                    clGo.transform:SetParent(hpGo.transform, false)
+                    local clRt = clGo:AddComponent(typeof(RectTransform))
+                    clRt.anchorMin, clRt.anchorMax, clRt.pivot = Vector2(0, 0), Vector2(1, 0), Vector2(0.5, 0)
+                    clRt.anchoredPosition = Vector2(0, 8)
+                    clRt.sizeDelta = Vector2(-16, 30)
+                    local clImg = clGo:AddComponent(typeof(Image))
+                    clImg.color = Color(0.6, 0.2, 0.2, 1)
+                    local clTxtGo = GameObject("Text")
+                    clTxtGo.transform:SetParent(clGo.transform, false)
+                    local clTxtRt = clTxtGo:AddComponent(typeof(RectTransform))
+                    clTxtRt.anchorMin, clTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+                    clTxtRt.sizeDelta = Vector2(0, 0)
+                    local clTxt = clTxtGo:AddComponent(typeof(Text))
+                    clTxt.raycastTarget = false
+                    clTxt.text = "Xóa lịch sử"
+                    clTxt.color = Color.white
+                    clTxt.fontSize = 14
+                    clTxt.alignment = TextAnchor.MiddleCenter
+                    if defaultFont then clTxt.font = defaultFont end
+                    local clBtn = clGo:AddComponent(typeof(Button))
+                    clBtn.onClick:AddListener(function()
+                        if _G.Mod_BossHistory_Clear then _G.Mod_BossHistory_Clear() end
+                    end)
+
+                    local ui = { go = hpGo, scroll = scRect, contentRt = ctRt, emptyGo = emGo, rows = {} }
+                    _G.Mod_BossHistoryUI = ui
+
+                    local function MakeRow()
+                        local rGo = GameObject("HistRow")
+                        rGo.transform:SetParent(ctGo.transform, false)
+                        local rRt = rGo:AddComponent(typeof(RectTransform))
+                        rRt.anchorMin, rRt.anchorMax, rRt.pivot = Vector2(0, 1), Vector2(1, 1), Vector2(0, 1)
+                        rRt.sizeDelta = Vector2(0, ROWH - 4)
+                        local rImg = rGo:AddComponent(typeof(Image))
+                        rImg.color = Color(0.17, 0.17, 0.2, 0.7)
+                        rImg.raycastTarget = false
+                        local function MakeTxt(name, ax0, ax1, px, py, w, size, italic)
+                            local g = GameObject(name)
+                            g.transform:SetParent(rGo.transform, false)
+                            local r = g:AddComponent(typeof(RectTransform))
+                            r.anchorMin, r.anchorMax, r.pivot = Vector2(ax0, 1), Vector2(ax1, 1), Vector2(0, 1)
+                            r.anchoredPosition = Vector2(px, py)
+                            r.sizeDelta = Vector2(w, size + 7)
+                            local t = g:AddComponent(typeof(Text))
+                            t.raycastTarget = false
+                            t.fontSize = size
+                            t.alignment = TextAnchor.MiddleLeft
+                            t.color = Color(1, 1, 1, 1)
+                            t.supportRichText = true
+                            if italic then t.fontStyle = CS.UnityEngine.FontStyle.Italic end
+                            if defaultFont then t.font = defaultFont end
+                            return t
+                        end
+                        -- Dòng 1: #số HD1-Tên boss (máu): thời gian; Dòng 2: 2 cột 50/50 (Bắt đầu | AVG DMG)
+                        local t1 = MakeTxt("Line1", 0, 1, 8, -4, -16, 15, false)
+                        local t2 = MakeTxt("Line2L", 0, 0.5, 8, -29, -12, 13, true)
+                        local t3 = MakeTxt("Line2R", 0.5, 1, 4, -29, -12, 13, true)
+                        return { go = rGo, rt = rRt, t1 = t1, t2 = t2, t3 = t3 }
+                    end
+
+                    _G.Mod_RefreshBossHistoryUI = function()
+                        local u = _G.Mod_BossHistoryUI
+                        if not u or u.go:Equals(nil) then return end
+                        local show = (_G.Mod_BossHistoryOpen == true) and _G.ModMainTab == "AUTO_BOSS" and _G.ModAutoBossVipView ~= true
+                        u.go:SetActive(show)
+                        if not show then return end
+                        local list = _G.Mod_BossHistory_Load()
+                        local n = #list
+                        u.emptyGo:SetActive(n == 0)
+                        for i = 1, n do
+                            local e = list[n - i + 1] -- mới nhất lên đầu
+                            local row = u.rows[i]
+                            if not row then
+                                row = MakeRow()
+                                u.rows[i] = row
+                            end
+                            row.go:SetActive(true)
+                            row.rt.anchoredPosition = Vector2(0, -(i - 1) * ROWH)
+                            local d = e.dur or 0
+                            local hpTxt = (e.hp and e.hp > 0) and (" (" .. _G.Mod_FormatBigNum(e.hp) .. " máu)") or ""
+                            row.t1.text = string.format("#%d %s-<color=#FFD633>%s</color>%s: %dp:%02ds", e.seq, tostring(e.map), tostring(e.boss), hpTxt, math.floor(d / 60), d % 60)
+                            row.t2.text = "Bắt đầu: " .. os.date("%H:%M:%S %d/%m", e.ts or 0)
+                            row.t3.text = "AVG DMG: " .. _G.Mod_FormatBigNum(e.avg or 0) .. "/s"
+                        end
+                        for i = n + 1, #u.rows do u.rows[i].go:SetActive(false) end
+                        u.contentRt.sizeDelta = Vector2(0, math.max(n * ROWH + 4, 10))
+                    end
                 end
 
                 _G.Mod_FarmStatsUI.go:SetActive(_G.ModMainTab == "AUTO_BOSS")
@@ -26460,6 +27110,27 @@ local function Mod_UseTeleportStone()
     return false
 end
 
+-- Hết Ấn/Đá Dịch Chuyển (20000022) -> tự mua 1 gói 50 ấn (GoodId 20322, 6000 Vàng khóa/thường), vài giây mới mua lại
+local function Mod_BuyTeleportStone()
+    local now = CS.UnityEngine.Time.realtimeSinceStartup
+    if (now - (_G.Mod_LastBuyTpStone or -100)) < 4 then return false end
+    local totalGold = 0
+    pcall(function()
+        local ci = _G.BagInfoData and _G.BagInfoData.CoinInfos
+        if ci then totalGold = (tonumber(ci[1000021] or 0) or 0) + (tonumber(ci[1000020] or 0) or 0) end
+    end)
+    if totalGold < 6000 then return false end
+    _G.Mod_LastBuyTpStone = now
+    pcall(function()
+        if _G.networkRequest and _G.networkRequest.ReqBuy then
+            _G.networkRequest.ReqBuy(20322, 1)
+        elseif _G.NetManager and _G.ItemBuyMessage and _G.ItemBuyMessage.ReqBuy then
+            _G.NetManager.Send(_G.ItemBuyMessage.ReqBuy, { goodId = 20322, buyCount = 1 })
+        end
+    end)
+    return true
+end
+
 local function Mod_CheckHoaLongAround(radius)
     radius = radius or 15
     local me = _G.RoleManager and _G.RoleManager.me
@@ -26558,6 +27229,16 @@ _G.Mod_StartFindHoaLongLoop = function()
 
         -- 2. Chưa thấy Hỏa Long trong 15 ô -> Sử dụng Đá Dịch Chuyển để nhảy vị trí khác
         local used = Mod_UseTeleportStone()
+        if not used and Mod_BuyTeleportStone() then
+            -- Vừa mua 1 gói 50 ấn: nhịp sau (0.5s) có ấn thì dùng tiếp, không tắt tìm Hỏa Long
+            if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                _G.FloatingWordUtility.QuickMsg("Hết Đá Dịch Chuyển -> tự mua 50 ấn từ Shop...")
+            end
+            return
+        end
+        if not used and (CS.UnityEngine.Time.realtimeSinceStartup - (_G.Mod_LastBuyTpStone or -100)) < 4 then
+            return -- đang chờ gói ấn vừa mua về túi
+        end
         if not used then
             _G.Mod_FindHoaLong_Enabled = false
             _G.Mod_StopTimer("Mod_FindHoaLongLoop")

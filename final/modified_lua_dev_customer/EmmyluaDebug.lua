@@ -7786,8 +7786,9 @@ local function CreateModUI()
                                                 if not _G.AutoPick_Enabled then
                                                     msg = msg .. " - BẠN CHƯA BẬT NHẶT NHANH"
                                                 end
-                                                if _G.FloatingWordUtility then
-                                                    _G.Mod_AutoMsg(msg)
+                                                -- Do người dùng tự bật nút HIỆN MÁU KUNDUN nên luôn hiện (không bị Mod_QuietMsg ẩn)
+                                                if _G.FloatingWordUtility and _G.FloatingWordUtility.QuickMsg then
+                                                    _G.FloatingWordUtility.QuickMsg(msg)
                                                 end
                                                 break
                                             end

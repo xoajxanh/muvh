@@ -119,6 +119,7 @@ export async function POST(req: NextRequest) {
       subTier,
       price,
       notes,
+      activeTabMapVip,
     } = body;
 
     if (!deviceSnMd5 || !characterUid || !durationDays) {
@@ -182,6 +183,7 @@ export async function POST(req: NextRequest) {
         characterReincarnation: parsedMain,
         characterReincarnationSecondary: parsedSub,
         price: Boolean(isTest) ? 0 : Number(price ?? 0),
+        activeTabMapVip: Boolean(activeTabMapVip ?? false),
         encryptedToken,
         createdById: session.userId,
       },

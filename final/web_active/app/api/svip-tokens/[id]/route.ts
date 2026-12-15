@@ -78,6 +78,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       subTier,
       isTest,
       notes,
+      activeTabMapVip,
     } = body;
     // Ngày bắt đầu / số ngày / giá: không sửa ở đây nữa, chỉ đổi qua Gia hạn hoặc bảng giao dịch
 
@@ -104,6 +105,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         characterReincarnation: parsedMain,
         characterReincarnationSecondary: parsedSub,
         isTest: parsedIsTest,
+        activeTabMapVip: activeTabMapVip !== undefined ? Boolean(activeTabMapVip) : existingToken.activeTabMapVip,
         ...(parsedIsTest ? { price: 0 } : {}),
       },
     });

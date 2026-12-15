@@ -88,6 +88,7 @@ export default function SvipTokensPage() {
     subTier: 7,
     price: 0,
     isTest: false,
+    activeTabMapVip: false,
     notes: '',
   });
 
@@ -203,6 +204,7 @@ export default function SvipTokensPage() {
       subTier: 7,
       price: 0,
       isTest: false,
+      activeTabMapVip: false,
       notes: '',
     });
     setIsModalOpen(true);
@@ -234,6 +236,7 @@ export default function SvipTokensPage() {
       subTier: token.characterReincarnationSecondary || 7,
       price: token.price || 0,
       isTest: Boolean(token.isTest),
+      activeTabMapVip: Boolean(token.activeTabMapVip),
       notes: '',
     });
     setIsModalOpen(true);
@@ -313,6 +316,7 @@ export default function SvipTokensPage() {
         subTier: Number(formData.subTier),
         price: formData.isTest ? 0 : Number(formData.price),
         isTest: Boolean(formData.isTest),
+        activeTabMapVip: Boolean(formData.activeTabMapVip),
         notes: formData.notes.trim(),
       };
 
@@ -619,6 +623,9 @@ export default function SvipTokensPage() {
                               <span className="font-mono text-xs text-amber-300 bg-amber-950/30 px-2 py-1 rounded border border-amber-800/30">
                                 {token.characterUid}
                               </span>
+                            )}
+                            {token.activeTabMapVip && (
+                              <div className="mt-1 text-[10px] font-bold text-yellow-300">MAP VIP</div>
                             )}
                           </td>
                           <td className="py-3.5 px-4">
@@ -1002,6 +1009,20 @@ export default function SvipTokensPage() {
                   </label>
                 </div>
               </div>
+
+              {/* Kích hoạt tab MAP VIP (AUTO FARM GOLD) cho bản Client */}
+              <label className="flex items-center gap-2 p-2.5 rounded-xl bg-yellow-500/10 border border-yellow-500/20 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.activeTabMapVip}
+                  onChange={(e) => setFormData({ ...formData, activeTabMapVip: e.target.checked })}
+                  className="rounded border-slate-700 text-yellow-500 focus:ring-0"
+                />
+                <div>
+                  <div className="text-xs font-bold text-yellow-300">Kích hoạt tab MAP VIP (AUTO FARM GOLD)</div>
+                  <div className="text-[10px] text-slate-400">Bật thì Client (không admin) mới thấy tab [ MAP VIP ]</div>
+                </div>
+              </label>
 
               {/* Tên Khách & Ghi Chú */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
