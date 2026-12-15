@@ -3686,9 +3686,13 @@ local function CreateModUI()
                     local khoSauPhien = math.max(0, khoGoc - tongPhien)
                     lblMucTieu.text = string.format(
                         "Hoàn thành <color=#4ade80>%d</color>  <color=#475569>·</color>  Còn lại <color=#fbbf24>%d</color>  <color=#475569>·</color>  Tổng đã đặt <color=#e2e8f0>%d</color>   <color=#475569>|</color>   Máy chủ <color=#ffd166>%s</color>"
-                        .. "\n<color=#64748b>Kho còn</color> <color=#38bdf8>%d</color> <color=#64748b>· chạy xong phiên này còn</color> <color=#38bdf8>%d</color>   <color=#475569>|</color>   <color=#64748b>Thời gian tài khoản này:</color> <color=#cbd5e1>%s</color>",
+                        .. "\n<color=#64748b>Kho còn</color> <color=#38bdf8>%d</color> <color=#64748b>· chạy xong phiên này còn</color> <color=#38bdf8>%d</color>   <color=#475569>|</color>   <color=#64748b>Thời gian tài khoản này:</color> <color=#cbd5e1>%s</color>%s",
                         daXong, conLaiPhien, tongPhien, svHien,
-                        kho, khoSauPhien, thoiGianAcc)
+                        kho, khoSauPhien, thoiGianAcc,
+                        ((tonumber(_G.Mod_FarmKc_SoChoNguoiMoi) or 0) > 0)
+                            and string.format("   <color=#475569>|</color>   <color=#a78bfa>%d acc chỉ vào kiểm tra lượt mời</color>",
+                                tonumber(_G.Mod_FarmKc_SoChoNguoiMoi))
+                            or "")
                 end)
 
                 -- ----- Thanh tien do -----
@@ -3983,12 +3987,45 @@ local function CreateModUI()
                     end
                 end)
 
-                -- Mot gia lap chi mot phien -> xong la het, khong co viec ke tiep
+                -- =========================================================
+                -- [MOD FEATURE]: XONG PHIEN -> DANH DAU HOAN THANH, NHA LEASE,
+                -- TRA NUT VE "BAT DAU"
+                -- Truoc day chi goi CapNhat (chi ve lai chu), con nut van la
+                -- "KET THUC" mau do du bot da dung -> nhin tuong con dang chay.
+                -- =========================================================
+                _G.Mod_FarmKc_PhienXong = true
+                _G.Mod_FarmKc_PhienXongLuc = os.time()
+                _G.Mod_FarmKc_PhienXongSo = tonumber(_G.Mod_FarmKc_SoAccPhien) or 0
+
+                -- Nha lease ngay: acc da cay xong thi tra ve kho cho may khac
+                pcall(function()
+                    if _G.FarmKc_Api_LeaseKeep and (tonumber(_G.Mod_FarmKc_LeaseServer) or 0) > 0 then
+                        _G.FarmKc_Api_LeaseKeep(_G.Mod_FarmKc_LeaseMode,
+                            _G.Mod_FarmKc_LeaseServer, true, nil)
+                    end
+                end)
+
                 if _G.FarmKc_Nhat then
                     _G.FarmKc_Nhat(string.format(
-                        ">>> [FARM KC] XONG PHIEN %s (%d tai khoan) <<<",
-                        tostring(maXong), tonumber(_G.Mod_FarmKc_SoAccPhien) or 0))
+                        ">>> [FARM KC] XONG PHIEN %s (%d tai khoan) - da nha lease <<<",
+                        tostring(maXong), _G.Mod_FarmKc_PhienXongSo))
                 end
+
+                -- Tra nut ve "BAT DAU" (cho Bot_Running kip ve false)
+                pcall(function()
+                    if not (_G.Timer and _G.Timer.StartLoop) then return end
+                    local n, t = 0, nil
+                    t = _G.Timer.StartLoop(1.0, 5, function()
+                        n = n + 1
+                        if n >= 2 then
+                            if t and t.Stop then pcall(function() t:Stop() end) end
+                            if _G.Mod_FarmKc_CapNhatNutChay then
+                                pcall(_G.Mod_FarmKc_CapNhatNutChay)
+                            end
+                        end
+                    end)
+                end)
+
                 CapNhat()
                 return false
             end
@@ -6106,6 +6143,9 @@ _G.Mod_FarmKc_NapAccTuWeb = function(onDone)
         end
 
         _G.Mod_FarmKc_SoAccPhien = #gom
+        -- [MOD FEATURE]: acc ACTIVE = da co ma moi, chi vao kiem tra du 5 luot
+        -- moi chua roi ra ngay (khong cay lai). Xep cuoi lo.
+        _G.Mod_FarmKc_SoChoNguoiMoi = tonumber(obj.soChoNguoiMoi) or 0
         _G.Mod_FarmKc_WebAccounts = gom
         _G.Mod_FarmKc_PhienDaChay = 0
         _G.Mod_FarmKc_LeaseMode = mode
@@ -6129,8 +6169,8 @@ _G.Mod_FarmKc_NapAccTuWeb = function(onDone)
 
         if _G.FarmKc_Nhat then
             _G.FarmKc_Nhat(string.format(
-                ">>> [FARM KC] Xin %d acc -> nhan duoc %d acc (S%s, Lv%s) <<<",
-                soXin, #gom, tostring(sv), mode))
+                ">>> [FARM KC] Xin %d acc -> nhan %d acc (S%s, Lv%s) · %d acc cho nguoi moi <<<",
+                soXin, #gom, tostring(sv), mode, tonumber(obj.soChoNguoiMoi) or 0))
         end
         if onDone then pcall(onDone, true, #gom, nil) end
     end)
@@ -7724,7 +7764,16 @@ _G.FarmKc_DonPopup = function()
                 if not daBam then
                     pcall(function() _G.UIManager.Hide(_G.UIID.PromptTipUI) end)
                 end
-                if _G.FarmKc_Log then _G.FarmKc_Log("Da xu ly popup Nhac nho") end
+                -- [MOD FEATURE]: ghi RO NOI DUNG popup truoc khi bam xac nhan.
+                -- Truoc day chi ghi "Da xu ly popup Nhac nho" -> khong biet
+                -- server dang nhac gi (chan dang nhap? tui day? bao tri?).
+                local ndPopup = ""
+                pcall(function()
+                    if _G.FarmKc_NoiDungPopup then ndPopup = _G.FarmKc_NoiDungPopup() end
+                end)
+                if _G.FarmKc_Nhat then
+                    _G.FarmKc_Nhat("[POPUP] " .. (ndPopup ~= "" and ndPopup or "(khong doc duoc noi dung)"))
+                end
             end
         end
     end)

@@ -569,3 +569,25 @@ HAI NGUYEN NHAN CHONG NHAU:
    Khi trung ID, may thu hai "nhan lai" dung nhung acc may thu nhat dang cay.
    SUA: BO dieu kien do - chi lay acc chua ai giu hoac lease da het han.
    Bam KET THUC van nha lease ngay nen chay lai binh thuong.
+
+## 2026-11-22 (19): acc ACTIVE (cho nguoi moi) xuong CUOI lo
+YEU CAU: acc Lv200 da cay xong level + CO MA MOI nhung chua du 5 luot moi thi
+bo qua o luot dau (uu tien cay acc chua co ma), cuoi phien lon lai mot lan
+de kiem tra da duoc moi du chua.
+GIU NGUYEN ten trang thai ACTIVE (khong doi DB).
+WEB lease-claim chia 3 buoc:
+  1. `layLo(soLuong, false)`  -> acc do dang, status <> 'ACTIVE'
+  2. INSERT acc moi tu kho (status NEW)
+  3. `layLo(conSuat, true)`   -> con du suat moi lay acc ACTIVE
+  Sap xep cuoi: nhom khong-ACTIVE truoc, trong nhom theo STT tang dan.
+  Tra them `soChoNguoiMoi`.
+MOD: luu `Mod_FarmKc_SoChoNguoiMoi`, ghi log va hien tren dong thong ke
+  "N acc chi vao kiem tra luot moi".
+LUU Y: acc ACTIVE da >= Lv200 nen vao game la dat muc tieu ngay ->
+  `RunInviterStep` chay luon (doc so luot moi, nhan thuong neu du) roi ra,
+  KHONG cay lai level. Khong phai sua gi them o phia mod.
+
+## QUY UOC LAM VIEC (USER chot 2026-11-22)
+- MOI LAN tra loi xong PHAI nhac ro USER can lam gi de ap dung thay doi:
+  chay lenh gi, chep file nao sang may build, deploy web hay build APK,
+  va cach test lai. Khong de USER tu doan.

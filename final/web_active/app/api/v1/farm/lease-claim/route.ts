@@ -118,28 +118,50 @@ export async function POST(req: NextRequest) {
     // theo quy luat (may thi #443, may thi #446), rat kho doi chieu.
     // Dung CTE co ORDER BY [stt] -> luon lay acc STT NHO NHAT con trong.
     // =====================================================================
-    const sqlUpdate = `
-      WITH cte AS (
-        SELECT TOP (${soLuong}) p.*
-        FROM [dbo].[${bangPlay}] AS p WITH (UPDLOCK, READPAST)
-        WHERE p.[serverId] = ${serverId}
-          AND p.[status] NOT IN (${dsXong})
-          AND (${dkDai})
-          AND (p.[leaseUntil] IS NULL
-               OR p.[leaseUntil] < SYSUTCDATETIME())
-        ORDER BY p.[stt]
-      )
-      UPDATE cte
-      SET [leaseDeviceId] = N'${devEsc}',
-          [leaseDeviceName] = N'${devNameEsc}',
-          [leaseUntil] = DATEADD(minute, ${LEASE_PHUT}, SYSUTCDATETIME()),
-          [updatedAt] = SYSUTCDATETIME()
-      OUTPUT inserted.[stt], inserted.[email], inserted.[password], inserted.[status]
-    `;
-    const daCo = await prisma.$queryRawUnsafe<any[]>(sqlUpdate);
-    for (const r of daCo || []) {
-      nhan.push({ stt: r.stt, email: r.email, password: r.password || '', status: r.status });
-    }
+    // =====================================================================
+    // [MOD FEATURE]: ACC "CHO NGUOI MOI" (ACTIVE) XUONG CUOI LO
+    // Acc Lv200 da cay xong level va CO MA MOI roi, chi dang cho du 5 luot moi
+    // -> cay lai khong duoc gi. Uu tien cay acc chua co ma truoc; chi khi con
+    // du suat trong lo moi lay acc ACTIVE de vao kiem tra xem da du moi chua.
+    // (Vao game la dat muc tieu ngay vi level da >= 200, nen chi mat vai giay.)
+    // Chi ap dung cho Lv200 - Lv50 khong co khai niem nay.
+    // =====================================================================
+    const layLo = async (soCan: number, chiLayActive: boolean) => {
+      if (soCan <= 0) return;
+      const dkActive = laLv200
+        ? chiLayActive
+          ? `AND p.[status] = 'ACTIVE'`
+          : `AND p.[status] <> 'ACTIVE'`
+        : chiLayActive
+          ? `AND 1 = 0`
+          : '';
+      const sql = `
+        WITH cte AS (
+          SELECT TOP (${soCan}) p.*
+          FROM [dbo].[${bangPlay}] AS p WITH (UPDLOCK, READPAST)
+          WHERE p.[serverId] = ${serverId}
+            AND p.[status] NOT IN (${dsXong})
+            ${dkActive}
+            AND (${dkDai})
+            AND (p.[leaseUntil] IS NULL
+                 OR p.[leaseUntil] < SYSUTCDATETIME())
+          ORDER BY p.[stt]
+        )
+        UPDATE cte
+        SET [leaseDeviceId] = N'${devEsc}',
+            [leaseDeviceName] = N'${devNameEsc}',
+            [leaseUntil] = DATEADD(minute, ${LEASE_PHUT}, SYSUTCDATETIME()),
+            [updatedAt] = SYSUTCDATETIME()
+        OUTPUT inserted.[stt], inserted.[email], inserted.[password], inserted.[status]
+      `;
+      const rows = await prisma.$queryRawUnsafe<any[]>(sql);
+      for (const r of rows || []) {
+        nhan.push({ stt: r.stt, email: r.email, password: r.password || '', status: r.status });
+      }
+    };
+
+    // Buoc 1: acc dang do dang (chua co ma moi) - uu tien cao nhat
+    await layLo(soLuong, false);
 
     // ---------------------------------------------------------------------
     // 2) Con thieu -> lay acc trong kho CHUA tung chay tren server nay
@@ -195,7 +217,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    nhan.sort((a, b) => a.stt - b.stt);
+    // =====================================================================
+    // Buoc 3: con du suat -> moi lay acc "CHO NGUOI MOI" (ACTIVE) de vao
+    // kiem tra xem da du 5 luot moi chua. Xep CUOI lo nen bot cay het acc
+    // moi roi mot lan nua moi lon lai nhung acc nay.
+    // =====================================================================
+    const conSuat = soLuong - nhan.length;
+    if (conSuat > 0 && laLv200) {
+      await layLo(conSuat, true);
+    }
+
+    // Acc chua co ma len truoc, acc cho nguoi moi xuong cuoi; trong moi nhom
+    // thi theo STT tang dan.
+    nhan.sort((a, b) => {
+      const uA = a.status === 'ACTIVE' ? 1 : 0;
+      const uB = b.status === 'ACTIVE' ? 1 : 0;
+      if (uA !== uB) return uA - uB;
+      return a.stt - b.stt;
+    });
 
     return NextResponse.json({
       ok: true,
@@ -205,6 +244,7 @@ export async function POST(req: NextRequest) {
       leasePhut: LEASE_PHUT,
       soXin: soLuong,
       soNhan: nhan.length,
+      soChoNguoiMoi: nhan.filter((x) => x.status === 'ACTIVE').length,
       accounts: nhan,
     });
   } catch (err: any) {

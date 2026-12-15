@@ -3,15 +3,35 @@ chcp 65001 >nul
 setlocal EnableDelayedExpansion
 title Quan ly Proxy ADB cho Gia lap Android
 
-:: Mac dinh thiet bi la emulator-5554 (co the doi trong menu)
-set DEVICE=emulator-5554
+:: [MOD FEATURE]: TU CHON THIET BI DAU TIEN DANG KET NOI
+:: Truoc day gan cung emulator-5554 nen khi may do khong chay, menu van bao
+:: "Thiet bi dang chon: emulator-5554" trong khi thuc te chi co may khac
+:: -> moi lenh deu that bai ma khong hieu vi sao.
+set "DEVICE="
+call :SCAN_DEVICES
+if not "%DEV_COUNT%"=="0" set "DEVICE=%DEV_1%"
+if "%DEVICE%"=="" set "DEVICE=(chua co may nao ket noi)"
 
 :MENU
+:: Thiet bi dang chon khong con trong danh sach -> tu chuyen ve may dau tien
+call :SCAN_DEVICES
+set "CON_SONG=0"
+if not "%DEV_COUNT%"=="0" (
+    for /L %%I in (1,1,%DEV_COUNT%) do (
+        if "!DEV_%%I!"=="%DEVICE%" set "CON_SONG=1"
+    )
+    if "!CON_SONG!"=="0" (
+        set "DEVICE=!DEV_1!"
+    )
+) else (
+    set "DEVICE=(chua co may nao ket noi)"
+)
 cls
 echo ====================================================
 echo          QUAN LY PROXY ADB - GIA LAP ANDROID
 echo ====================================================
 echo  Thiet bi dang chon : %DEVICE%
+echo  So may dang ket noi: %DEV_COUNT%
 echo ====================================================
 echo  1. Xem danh sach thiet bi (adb devices)
 echo  2. Chon / Doi thiet bi thao tac (nhap so thu tu)
