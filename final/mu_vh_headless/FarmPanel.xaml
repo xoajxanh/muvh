@@ -1,0 +1,105 @@
+<UserControl x:Class="MuBot.FarmPanel"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Foreground="#e6e6f5">
+    <UserControl.Resources>
+        <Style x:Key="FBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="8,8"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid x:Name="Root" Margin="12" HorizontalAlignment="Stretch">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/><ColumnDefinition Width="170"/>
+            <ColumnDefinition Width="*"/><ColumnDefinition Width="170"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Bật/tắt FARM VÀNG của acc đang chọn -->
+        <Grid Grid.Row="0" Grid.ColumnSpan="4" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Button x:Name="BtnFarm" Content="FARM VÀNG: TẮT" Style="{StaticResource FBtn}" MinWidth="200" Click="BtnFarm_Click" VerticalAlignment="Center"/>
+            <!-- 2 dòng chữ nằm trong ô * và tự cắt "…": nội dung dài/ngắn không làm đổi bề rộng các cột bên dưới -->
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,6">
+                <TextBlock x:Name="TxtFarmState" Foreground="#b0b0cc" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="TxtFarmStats" FontWeight="SemiBold" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- 4 họ map: [MAP ...][CÀI ĐẶT (n)] -->
+        <Button x:Name="TogHd" Grid.Row="1" Grid.Column="0" Style="{StaticResource FBtn}" Click="Fam_Toggle" Tag="hd"/>
+        <Button x:Name="SetHd" Grid.Row="1" Grid.Column="1" Style="{StaticResource FBtn}" Click="Fam_Settings" Tag="hd" Margin="0,0,14,6"/>
+        <Button x:Name="TogTs" Grid.Row="1" Grid.Column="2" Style="{StaticResource FBtn}" Click="Fam_Toggle" Tag="ts"/>
+        <Button x:Name="SetTs" Grid.Row="1" Grid.Column="3" Style="{StaticResource FBtn}" Click="Fam_Settings" Tag="ts" Margin="0,0,0,6"/>
+        <Button x:Name="TogTl" Grid.Row="2" Grid.Column="0" Style="{StaticResource FBtn}" Click="Fam_Toggle" Tag="tl"/>
+        <Button x:Name="SetTl" Grid.Row="2" Grid.Column="1" Style="{StaticResource FBtn}" Click="Fam_Settings" Tag="tl" Margin="0,0,14,6"/>
+        <Button x:Name="TogLn" Grid.Row="2" Grid.Column="2" Style="{StaticResource FBtn}" Click="Fam_Toggle" Tag="ln"/>
+        <Button x:Name="SetLn" Grid.Row="2" Grid.Column="3" Style="{StaticResource FBtn}" Click="Fam_Settings" Tag="ln" Margin="0,0,0,6"/>
+
+        <!-- Toạ độ farm: nhãn + ô nhập, dạng "mapId#x#y;mapId#x#y" (nhiều bãi cách nhau dấu ;) -->
+        <Grid Grid.Row="3" Grid.ColumnSpan="4" Margin="0,4,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Button x:Name="TogCoord" Content="BÃI FARM (TỌA ĐỘ)" Style="{StaticResource FBtn}" Margin="0,0,14,6" Click="CoordOn_Click"/>
+            <TextBox x:Name="TxtCoord" Grid.Column="1" Style="{StaticResource Inp}" Foreground="#FFD700" FontSize="16" Margin="0,0,0,6" LostFocus="Coord_LostFocus"/>
+        </Grid>
+
+        <!-- Điểm Train Gốc "mapId#x#y": dùng khi farm vàng tự tắt lúc 7:50–8:05 (không liên quan bãi farm vàng) -->
+        <Grid Grid.Row="4" Grid.ColumnSpan="4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Button x:Name="TogTrain" Content="ĐIỂM TRAIN GỐC (7:50–8:05)" Style="{StaticResource FBtn}" Margin="0,0,14,6" Click="TrainOn_Click"/>
+            <TextBox x:Name="TxtTrain" Grid.Column="1" Style="{StaticResource Inp}" Foreground="#FFD700" FontSize="16" Margin="0,0,0,6" LostFocus="Train_LostFocus"/>
+        </Grid>
+
+        <!-- Giữ trang sức / Tách đồ -->
+        <Button x:Name="TogKeepGold" Grid.Row="5" Grid.ColumnSpan="2" Content="GIỮ TRANG SỨC +% VÀNG" Style="{StaticResource FBtn}" Margin="0,0,14,6" Click="KeepGold_Click"/>
+        <Grid Grid.Row="5" Grid.Column="2" Grid.ColumnSpan="2" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+            <Border Background="#1a1d29" BorderBrush="#343458" BorderThickness="1">
+                <TextBlock x:Name="LblSmelt" VerticalAlignment="Center" Margin="10,0" FontSize="14"/>
+            </Border>
+            <TextBox x:Name="TxtSmelt" Grid.Column="1" Style="{StaticResource Inp}" Foreground="#FFD700" FontSize="16"
+                     HorizontalContentAlignment="Center" LostFocus="Smelt_LostFocus"/>
+        </Grid>
+
+        <Button x:Name="TogStone" Grid.Row="6" Grid.ColumnSpan="2" Content="TỰ HỦY ĐÁ CHUYỂN BỘ" Style="{StaticResource FBtn}" Margin="0,0,14,6" Click="Stone_Click"/>
+        <Grid Grid.Row="6" Grid.Column="2" Grid.ColumnSpan="2" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+            <Border Background="#1a1d29" BorderBrush="#343458" BorderThickness="1">
+                <TextBlock Text="Giữ lại (viên)" VerticalAlignment="Center" Margin="10,0" FontSize="14"/>
+            </Border>
+            <TextBox x:Name="TxtStone" Grid.Column="1" Style="{StaticResource Inp}" Foreground="#FFD700" FontSize="16"
+                     HorizontalContentAlignment="Center" LostFocus="Stone_LostFocus"/>
+        </Grid>
+
+
+        <!-- Tầm đánh + phát hiện địch (như client mod; theo nhân vật) -->
+        <Grid Grid.Row="7" Grid.ColumnSpan="2" Margin="0,0,14,6">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+            <Border Background="#1a1d29" BorderBrush="#343458" BorderThickness="1">
+                <TextBlock Text="Tầm đánh (x, tối đa 1.8)" VerticalAlignment="Center" Margin="10,0" FontSize="14"/>
+            </Border>
+            <TextBox x:Name="TxtRangeMult" Grid.Column="1" Style="{StaticResource Inp}" Foreground="#FFD700" FontSize="16"
+                     HorizontalContentAlignment="Center" LostFocus="RangeMult_LostFocus"/>
+        </Grid>
+        <Grid Grid.Row="7" Grid.Column="2" Grid.ColumnSpan="2" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+            <Border Background="#1a1d29" BorderBrush="#343458" BorderThickness="1">
+                <TextBlock Text="Phát hiện địch (ô, tối đa 15)" VerticalAlignment="Center" Margin="10,0" FontSize="14"/>
+            </Border>
+            <TextBox x:Name="TxtDetect" Grid.Column="1" Style="{StaticResource Inp}" Foreground="#FFD700" FontSize="16"
+                     HorizontalContentAlignment="Center" LostFocus="Detect_LostFocus"/>
+        </Grid>
+        <Button x:Name="TogAoe" Grid.Row="8" Grid.ColumnSpan="2" Content="AUTO AOE" Style="{StaticResource FBtn}" Margin="0,0,14,6" Click="Aoe_Click"
+                ToolTip="Như lệnh /autoaoe của client mod: ở bãi farm ưu tiên chiêu AOE theo lớp nhân vật (DK, DW, Elf, MG, Summoner)"/>
+        <!-- Sao chép cấu hình farm của acc này sang acc khác -->
+        <StackPanel Grid.Row="9" Grid.ColumnSpan="4" Orientation="Horizontal" Margin="0,10,0,0">
+            <Button Content="SAO CHÉP CẤU HÌNH → TẤT CẢ ACC" Style="{StaticResource FBtn}" Background="#2f78ad" Padding="14,8" Click="CopyAll_Click"/>
+            <Button Content="SAO CHÉP CẤU HÌNH → CHỌN ACC…" Style="{StaticResource FBtn}" Background="#2f78ad" Padding="14,8" Click="CopyPick_Click"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

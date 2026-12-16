@@ -51,3 +51,14 @@ jadx_out/
 
 
 
+
+# MuBot headless: build + du lieu tai khoan (KHONG commit)
+final/mu_vh_headless/bin/
+final/mu_vh_headless/obj/
+final/mu_vh_headless/userdata/
+**/accounts.json
+**/last_server.txt
+
+# Log/script do tren emulator
+final/excute_test/output*.txt
+final/excute_test/input*.txt

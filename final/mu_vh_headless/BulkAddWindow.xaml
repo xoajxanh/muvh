@@ -1,0 +1,20 @@
+<Window x:Class="MuBot.BulkAddWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="assets/mubot_vut.png" Title="Thêm tài khoản hàng loạt" Height="360" Width="520" WindowStartupLocation="CenterOwner"
+        Background="#141422" Foreground="#e6e6f5">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="TxtHint" Foreground="#b0b0cc" Margin="0,0,0,6" TextWrapping="Wrap"/>
+        <TextBox x:Name="TxtLines" Grid.Row="1" AcceptsReturn="True" Background="#0d0d1a" Foreground="#eaeaff"
+                 BorderBrush="#343458" FontFamily="Consolas" VerticalScrollBarVisibility="Auto"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button Content="Thêm" Width="80" Margin="0,0,6,0" Click="Ok_Click" IsDefault="False"/>
+            <Button Content="Hủy" Width="80" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>

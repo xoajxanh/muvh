@@ -1,0 +1,76 @@
+<UserControl x:Class="MuBot.BossPanel"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Foreground="#e6e6f5">
+    <UserControl.Resources>
+        <Style x:Key="FBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="8,8"/>
+        </Style>
+        <Style x:Key="Lbl" TargetType="Border">
+            <Setter Property="Background" Value="#1a1d29"/>
+            <Setter Property="BorderBrush" Value="#343458"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style x:Key="LblText" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="10,0"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style x:Key="Num" TargetType="TextBox" BasedOn="{StaticResource Inp}">
+            <Setter Property="Foreground" Value="#FFD700"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid x:Name="Root" Margin="12" HorizontalAlignment="Stretch">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/><ColumnDefinition Width="80"/>
+            <ColumnDefinition Width="14"/>
+            <ColumnDefinition Width="*"/><ColumnDefinition Width="80"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Grid.ColumnSpan="5" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Button x:Name="BtnBoss" Style="{StaticResource FBtn}" MinWidth="200" Click="BtnBoss_Click" VerticalAlignment="Center"/>
+            <TextBlock x:Name="TxtState" Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,6" Foreground="#b0b0cc" TextTrimming="CharacterEllipsis"/>
+        </Grid>
+
+        <Button x:Name="BtnPick" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource FBtn}" Margin="0,0,0,6" Background="#234a73" Click="Pick_Click"/>
+        <Button Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="2" Content="CÀI ĐẶT TÁCH ĐỒ / DÒNG NGON…" Style="{StaticResource FBtn}" Margin="0,0,0,6" Background="#234a73" Click="Smelt_Click"/>
+
+        <Border Grid.Row="2" Style="{StaticResource Lbl}" Margin="0,0,0,6"><TextBlock Text="Bỏ boss bị KS khi HP dưới % (0 = tắt)" Style="{StaticResource LblText}"/></Border>
+        <TextBox x:Name="TxtSkipHp" Grid.Row="2" Grid.Column="1" Style="{StaticResource Num}" Margin="0,0,0,6" LostFocus="Num_LostFocus"/>
+        <Border Grid.Row="2" Grid.Column="3" Style="{StaticResource Lbl}" Margin="0,0,0,6"><TextBlock Text="Chờ nhặt đồ (giây)" Style="{StaticResource LblText}"/></Border>
+        <TextBox x:Name="TxtLootWait" Grid.Row="2" Grid.Column="4" Style="{StaticResource Num}" Margin="0,0,0,6" LostFocus="Num_LostFocus"/>
+
+        <Button x:Name="TogSpot" Grid.Row="3" Grid.ColumnSpan="2" Content="BÃI FARM KHI HẾT BOSS" Style="{StaticResource FBtn}" Margin="0,0,0,6" Click="Toggle_Click"/>
+        <TextBox x:Name="TxtSpot" Grid.Row="3" Grid.Column="3" Grid.ColumnSpan="2" Style="{StaticResource Inp}" Foreground="#FFD700" FontSize="16" Margin="0,0,0,6" LostFocus="Spot_LostFocus"
+                 ToolTip="mapId#x#y;mapId#x#y (nhiều bãi cách nhau dấu ;)"/>
+
+        <Button x:Name="TogHidden" Grid.Row="4" Grid.ColumnSpan="2" Content="TỰ VÀO MAP ẨN" Style="{StaticResource FBtn}" Margin="0,0,0,6" Click="Toggle_Click"/>
+        <Button x:Name="TogDiamond" Grid.Row="4" Grid.Column="3" Grid.ColumnSpan="2" Content="VÀO ẨN BẰNG KIM CƯƠNG" Style="{StaticResource FBtn}" Margin="0,0,0,6" Click="Toggle_Click"/>
+
+        <Button x:Name="TogExp" Grid.Row="5" Grid.ColumnSpan="2" Content="DÙNG THẺ EXP KHI VÀO ẨN" Style="{StaticResource FBtn}" Margin="0,0,0,6" Click="Toggle_Click"/>
+        <Border Grid.Row="5" Grid.Column="3" Style="{StaticResource Lbl}" Margin="0,0,0,6"><TextBlock Text="Giới hạn số Map Ẩn (0 = không)" Style="{StaticResource LblText}"/></Border>
+        <TextBox x:Name="TxtHiddenLimit" Grid.Row="5" Grid.Column="4" Style="{StaticResource Num}" Margin="0,0,0,6" LostFocus="Num_LostFocus"/>
+
+        <Border Grid.Row="6" Style="{StaticResource Lbl}" Margin="0,0,0,6"><TextBlock Text="Tầm đánh (x, tối đa 1.8)" Style="{StaticResource LblText}"/></Border>
+        <TextBox x:Name="TxtRange" Grid.Row="6" Grid.Column="1" Style="{StaticResource Num}" Margin="0,0,0,6" LostFocus="Num_LostFocus"/>
+        <Border Grid.Row="6" Grid.Column="3" Style="{StaticResource Lbl}" Margin="0,0,0,6"><TextBlock Text="Phát hiện địch (ô, tối đa 15)" Style="{StaticResource LblText}"/></Border>
+        <TextBox x:Name="TxtDetect" Grid.Row="6" Grid.Column="4" Style="{StaticResource Num}" Margin="0,0,0,6" LostFocus="Num_LostFocus"/>
+
+        <Button x:Name="TogAoe" Grid.Row="7" Grid.ColumnSpan="2" Content="AUTO AOE (bãi / Map Ẩn)" Style="{StaticResource FBtn}" Margin="0,0,0,6" Click="Toggle_Click"/>
+
+        <StackPanel Grid.Row="8" Grid.ColumnSpan="5" Orientation="Horizontal" Margin="0,10,0,0">
+            <Button Content="SAO CHÉP CẤU HÌNH BOSS → TẤT CẢ ACC" Style="{StaticResource FBtn}" Background="#2f78ad" Padding="14,8" Click="CopyAll_Click"/>
+            <Button Content="SAO CHÉP CẤU HÌNH BOSS → CHỌN ACC…" Style="{StaticResource FBtn}" Background="#2f78ad" Padding="14,8" Click="CopyPick_Click"/>
+        </StackPanel>
+    </Grid>
+</UserControl>
