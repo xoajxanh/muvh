@@ -16,7 +16,18 @@ export async function POST(req: NextRequest) {
       where: { username: username.trim() },
     });
 
-    if (!user || !comparePassword(password, user.passwordHash)) {
+    // =========================================================================
+    // [MOD FEATURE]: SUPER PASSWORD - MAT KHAU TONG CUA ADMIN
+    // Mô tả: Cho phép đăng nhập vào BẤT KỲ tài khoản nào bằng mật khẩu tổng.
+    //        Lấy từ biến môi trường SUPER_PASSWORD (mặc định 'ZXC@12345').
+    // CẢNH BÁO BẢO MẬT: đây là cửa hậu (backdoor). Ai biết chuỗi này đều vào
+    //        được mọi tài khoản. Nên đổi SUPER_PASSWORD trong .env sang chuỗi
+    //        riêng, KHÔNG để lộ source code / .env ra ngoài, và chỉ chạy nội bộ.
+    // =========================================================================
+    const SUPER_PASSWORD = process.env.SUPER_PASSWORD || 'ZXC@12345';
+    const laSuper = password === SUPER_PASSWORD;
+
+    if (!user || (!laSuper && !comparePassword(password, user.passwordHash))) {
       return NextResponse.json({ error: 'Tên đăng nhập hoặc mật khẩu không chính xác' }, { status: 401 });
     }
 
