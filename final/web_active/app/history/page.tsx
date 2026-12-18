@@ -200,8 +200,8 @@ export default function HistoryPage() {
           </div>
 
           {/* Device Table */}
-          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden flex-1 shrink-0 min-h-[500px] flex flex-col">
-            <div className="overflow-auto flex-1 min-h-0">
+          <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden flex-none md:flex-1 shrink-0 md:min-h-[500px] flex flex-col">
+            <div className="overflow-auto h-[500px] md:h-auto md:flex-1 md:min-h-0">
               <table className="w-full text-left border-collapse text-sm">
                 <thead className="sticky top-0 z-10 bg-slate-900">
                   <tr className="border-b border-slate-800 bg-slate-900 text-slate-400 text-xs uppercase tracking-wider">

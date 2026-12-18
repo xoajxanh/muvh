@@ -1313,6 +1313,7 @@ Token sẽ bị hủy kích hoạt trên Client Mod và ghi nhật ký.`;
             tokenId={token.id}
             isAdmin={user.role === 'ADMIN'}
             readOnly={isDeleted}
+            hideAdd={!!token.parentId}
             reloadKey={txnReload}
             onChanged={() => loadTokenDetail()}
             onToast={(message, type) => setToast({ message, type })}

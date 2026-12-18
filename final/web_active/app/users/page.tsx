@@ -200,11 +200,11 @@ export default function UsersPage() {
           </div>
 
           {/* Table */}
-          <div className="glass-card p-4 sm:p-6 rounded-2xl overflow-hidden flex-1 shrink-0 min-h-[500px] flex flex-col">
+          <div className="glass-card p-4 sm:p-6 rounded-2xl overflow-hidden flex-none md:flex-1 shrink-0 md:min-h-[500px] flex flex-col">
             {loading ? (
               <div className="py-12 text-center text-slate-400 text-xs">Đang tải tài khoản...</div>
             ) : (
-              <div className="overflow-auto flex-1 min-h-0">
+              <div className="overflow-auto h-[500px] md:h-auto md:flex-1 md:min-h-0">
                 <table className="w-full text-left text-xs text-slate-300">
                   <thead className="sticky top-0 z-10 bg-slate-900 uppercase text-slate-400 border-b border-slate-800 text-[11px]">
                     <tr>

@@ -318,11 +318,6 @@ export default function TokensPage() {
       <div className="flex items-center gap-1.5 flex-wrap">
         {mainBadge}
         {subExtra}
-        {tok.isTest && (
-          <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-500/40 tracking-wider">
-            [TEST]
-          </span>
-        )}
         {tok._count?.children > 0 && (
           <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
             <GitFork className="w-2.5 h-2.5" /> +{tok._count.children} Phụ
@@ -481,7 +476,7 @@ export default function TokensPage() {
           </div>
 
           {/* Tokens Table Card */}
-          <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-4 overflow-hidden flex-1 shrink-0 min-h-[500px] flex flex-col">
+          <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-4 overflow-hidden flex-none md:flex-1 shrink-0 md:min-h-[500px] flex flex-col">
             <ColumnHideStyle tableId="customer-token-table" hidden={colVis.hidden} />
             <div className="flex justify-end shrink-0">
               <ColumnPicker columns={TOKEN_COLUMNS} hidden={colVis.hidden} onToggle={colVis.toggle} onReset={colVis.reset} />
@@ -492,7 +487,7 @@ export default function TokensPage() {
                 Đang tải danh sách Token từ Server...
               </div>
             ) : (
-              <div className="overflow-auto flex-1 min-h-0">
+              <div className="overflow-auto h-[500px] md:h-auto md:flex-1 md:min-h-0">
                 <table id="customer-token-table" className="w-full text-left text-xs text-slate-300">
                   <thead className="sticky top-0 z-10 bg-slate-900 uppercase text-slate-400 border-b border-slate-800 text-[11px] whitespace-nowrap">
                     <tr>
@@ -520,6 +515,12 @@ export default function TokensPage() {
                           <td className="py-3.5 px-4">{getStatusBadge(tok)}</td>
                           <td className="py-3.5 px-4 font-semibold text-amber-300 whitespace-nowrap">
                             {tok.customerName || <span className="text-slate-500 font-normal italic">Chưa nhập</span>}
+                            <span className="block mt-0.5 text-[10px] font-normal font-mono italic text-cyan-300/80" title={tok.deviceSnMd5}>
+                              {String(tok.deviceSnMd5 || '').substring(0, 10)}...
+                            </span>
+                            <span className="block text-[10px] font-normal font-mono italic text-slate-400" title={tok.characterUid}>
+                              {String(tok.characterUid || '').substring(0, 10)}...
+                            </span>
                           </td>
                           <td className="py-3.5 px-4 font-mono font-bold text-cyan-300">
                             {tok.deviceSnMd5}
@@ -559,8 +560,14 @@ export default function TokensPage() {
                             {renderLastOnline(tok)}
                           </td>
                           <td className="py-3.5 px-4 font-semibold text-emerald-400" title="Giá mỗi kỳ / Tổng đã thu">
-                            {tok.price.toLocaleString('vi-VN')} đ
-                            {tok.totalPaid !== undefined && tok.totalPaid !== tok.price && (
+                            {tok.isTest ? (
+                              <span className="whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-500/40 tracking-wider">
+                                [TEST]
+                              </span>
+                            ) : (
+                              <>{tok.price.toLocaleString('vi-VN')} đ</>
+                            )}
+                            {!tok.isTest && tok.totalPaid !== undefined && tok.totalPaid !== tok.price && (
                               <span className="block text-[10px] font-normal text-slate-400">Σ {Number(tok.totalPaid).toLocaleString('vi-VN')} đ</span>
                             )}
                           </td>

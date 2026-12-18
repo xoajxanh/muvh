@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
@@ -75,6 +75,16 @@ export default function DashboardPage() {
     setActiveTab(tab);
     loadDashboardData(selectedSaleId, tab);
   };
+
+  // Màn hình hẹp: biểu đồ cuộn ngang -> tự cuộn để tháng hiện tại nằm giữa
+  const chartScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = chartScrollRef.current;
+    const count = data?.monthlyChartData?.length || 0;
+    if (loading || !el || !count) return;
+    const center = ((new Date().getMonth() + 0.5) / count) * el.scrollWidth;
+    el.scrollLeft = Math.max(0, center - el.clientWidth / 2);
+  }, [loading, data]);
 
   if (loading || !user) {
     return (
@@ -340,7 +350,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Combined Chart Area */}
-            <div className="overflow-x-auto pb-2">
+            <div ref={chartScrollRef} className="overflow-x-auto pb-2">
             <div className="relative h-72 min-w-[680px] pt-8 pb-4 border-b border-slate-800">
               {/* SVG Overlay Line Chart */}
               <svg
@@ -453,10 +463,10 @@ export default function DashboardPage() {
                   <thead className="bg-slate-900/80 uppercase text-slate-400 border-b border-slate-800 text-[11px] whitespace-nowrap">
                     <tr>
                       <th className="py-3 px-4">Nhân Viên</th>
+                      <th className="py-3 px-4">Doanh Thu Tháng</th>
                       <th className="py-3 px-4">Tài Khoản</th>
                       <th className="py-3 px-4">Vai Trò</th>
                       <th className="py-3 px-4 text-center">Token Tháng Này</th>
-                      <th className="py-3 px-4">Doanh Thu Tháng</th>
                       <th className="py-3 px-4 text-center">Tổng Token</th>
                       <th className="py-3 px-4">Tổng Doanh Thu</th>
                       <th className="py-3 px-4 text-right">Thao Tác</th>
@@ -475,6 +485,9 @@ export default function DashboardPage() {
                           <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap">
                             {sale.displayName}
                           </td>
+                          <td className="py-3.5 px-4 font-bold text-emerald-400 whitespace-nowrap">
+                            {sale.monthRevenue.toLocaleString('vi-VN')} đ
+                          </td>
                           <td className="py-3.5 px-4 font-mono text-slate-400">
                             {sale.username}
                           </td>
@@ -491,9 +504,6 @@ export default function DashboardPage() {
                           </td>
                           <td className="py-3.5 px-4 text-center font-bold text-indigo-300">
                             {sale.monthTokens}
-                          </td>
-                          <td className="py-3.5 px-4 font-bold text-emerald-400 whitespace-nowrap">
-                            {sale.monthRevenue.toLocaleString('vi-VN')} đ
                           </td>
                           <td className="py-3.5 px-4 text-center font-medium text-slate-300">
                             {sale.totalTokens}

@@ -13,6 +13,7 @@ interface Props {
   tokenId: string;
   isAdmin: boolean;
   readOnly?: boolean; // Sale + token đã hết hạn / đã xóa
+  hideAdd?: boolean; // token phụ: không tự thêm giao dịch, gia hạn theo token cha
   reloadKey?: number; // đổi giá trị để tải lại (VD sau khi gia hạn)
   onChanged?: () => void;
   onToast?: (message: string, type: 'success' | 'error') => void;
@@ -43,7 +44,7 @@ interface FormState {
   note: string;
 }
 
-export default function TokenTransactionsPanel({ tokenId, isAdmin, readOnly, reloadKey, onChanged, onToast }: Props) {
+export default function TokenTransactionsPanel({ tokenId, isAdmin, readOnly, hideAdd, reloadKey, onChanged, onToast }: Props) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState<FormState | null>(null);
@@ -178,7 +179,7 @@ export default function TokenTransactionsPanel({ tokenId, isAdmin, readOnly, rel
             )}
           </p>
         </div>
-        {!readOnly && (
+        {!readOnly && !hideAdd && (
           <button
             onClick={openAdd}
             className="whitespace-nowrap self-start px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 flex items-center gap-1.5"
