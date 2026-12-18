@@ -1687,14 +1687,42 @@ local function CreateModUI()
             CS.UnityEngine.PlayerPrefs.SetInt("Mod_AutoPK_Enabled", _G.Mod_AutoPK_Enabled and 1 or 0)
             CS.UnityEngine.PlayerPrefs.Save()
             if _G.ModUpdateFloatingPKBtn then _G.ModUpdateFloatingPKBtn() end
-            if not _G.Mod_AutoPK_Enabled then
+            if _G.Mod_AutoPK_Enabled then
+                pcall(function()
+                    if _G.RoleManager and _G.RoleManager.me and _G.NetManager and _G.RoleMessage then
+                        local curMode = _G.RoleManager.me.PKMode
+                        if curMode == 0 or curMode == nil then
+                            _G.NetManager.Send(_G.RoleMessage.ReqSetPKMode, { param = (_G.Mod_ChooseAutoPKMode and _G.Mod_ChooseAutoPKMode()) or 2 })
+                        end
+                    end
+                end)
+            else
                 pcall(function()
                     if _G.RoleManager and _G.RoleManager.me then
                         _G.RoleManager.me:SetAutoFight("None")
                     end
                 end)
+                pcall(function()
+                    if _G.NetManager and _G.RoleMessage and _G.RoleMessage.ReqSetPKMode then
+                        _G.NetManager.Send(_G.RoleMessage.ReqSetPKMode, { param = 0 })
+                    end
+                end)
             end
         end)
+
+        -- Chọn chế độ PK khi bật Auto PK: có đội -> PK Đội (1); không đội nhưng có Guild -> PK Guild (2); còn lại -> PK All (3)
+        _G.Mod_ChooseAutoPKMode = function()
+            local mode = 3
+            pcall(function()
+                local td = _G.TeamData
+                if td and td.isInTeam and td.membersList and #td.membersList > 1 then
+                    mode = 1
+                elseif _G.ViewData and _G.ViewData.meData and (tonumber(_G.ViewData.meData.unionId) or 0) ~= 0 then
+                    mode = 2
+                end
+            end)
+            return mode
+        end
 
         ---------------------------------------------------------
         -- Floating Admin EXEC Button (Below VỤT button, Dev Mode Only)
@@ -3697,7 +3725,7 @@ local function CreateModUI()
         --        popup CÀI ĐẶT chỉ có hiệu lực khi họ đang ON). Mặc định: chỉ Hoang Dã ON (giữ nguyên hành vi cũ).
         -- =========================================================================
         _G.Mod_VipFamilies = {
-            { key = "hd", label = "MAP HOANG DÃ", title = "HOANG DÃ", tag = "vip", tiers = 15,
+            { key = "hd", label = "MAP DÃ NGOẠI", title = "DÃ NGOẠI", tag = "vip", tiers = 15,
               tierLabel = function(n) return "HV" .. tostring(n + 6) .. "(C" .. tostring(n) .. ")" end },
             { key = "ts", label = "MAP TRANG SỨC", title = "TRANG SỨC", tag = "ts", tiers = 15,
               tierLabel = function(n) return "Bí Cảnh " .. tostring(n) end },
@@ -3966,13 +3994,13 @@ local function CreateModUI()
 
         -- Quy đổi line THÔ (SceneData.line trong dữ liệu boss) sang số KÊNH hiển thị (1..cline) giống game: cline = line % mapTbl.cline
         -- (bằng 0 thì = mapTbl.cline). Mod_VipChannels (Kênh 1/2/3 ở tab MAP VIP) lưu theo KÊNH, không phải line thô.
-        -- Số kênh THẬT của từng map hội viên theo bảng cfg_Map_map của game (trường cline; không khai báo = 1 kênh):
-        -- Hội viên tầng 7 (101411) = 3 kênh, tầng 8 (101412) = 2 kênh, tầng 9 trở lên = 1 kênh.
-        -- Map 1 kênh: line thô 1,2,3,4... chỉ là các phiên bản của cùng 1 kênh (đầy 36 người thì server mở phiên bản mới).
-        -- MẶC ĐỊNH MỌI MAP VIP = 3 KÊNH: server vẫn nhận line 1/2/3 ở mọi tầng (game chỉ giấu giao diện kênh 2,3), quái vẫn khác nhau theo kênh.
+        -- Số kênh: CHỈ map Hoang Dã hội viên (1014xx) có 3 kênh ở mọi tầng (game chỉ giấu giao diện kênh 2,3, quái khác nhau theo kênh).
+        -- Bí Cảnh / Thí Luyện / Luyện Ngục chỉ có 1 kênh: line thô 1,2,3,4... chỉ là các phiên bản của cùng 1 kênh.
         _G.Mod_VipChannelCounts = {}
         _G.Mod_VipChannelCount = function(mapId)
-            return (_G.Mod_VipChannelCounts and _G.Mod_VipChannelCounts[mapId]) or 3
+            local n = _G.Mod_VipChannelCounts and _G.Mod_VipChannelCounts[mapId]
+            if n then return n end
+            return (math.floor((tonumber(mapId) or 0) / 100) == 1014) and 3 or 1
         end
         _G.Mod_VipChannelOf = function(lineNum, mapId)
             -- Quy line thô về kênh theo số kênh của map: line % cline, 0 -> cline (map 1 kênh luôn = 1)
@@ -4393,7 +4421,7 @@ local function CreateModUI()
 
                     local title = GetTitleLabel(titleIdx, currentPosY)
                     title.go:SetActive(_G.ModMainTab == "CO_BAN")
-                    title.txt.text = mapCfg.title
+                    title.txt.text = (string.gsub(tostring(mapCfg.title), "Hoang Dã", "Dã Ngoại"))
 
                     titleIdx = titleIdx + 1
                     currentPosY = currentPosY - 20
@@ -5666,7 +5694,7 @@ local function CreateModUI()
                                 if subType == 18 or subType == 19 or subType == 20 or subType == 21 or subType == 22 or subType == 26 then
                                     shouldSmelt = true
                                 end
-                                if prefix or subType >= 100 then shouldSmelt = true end
+                                if prefix then shouldSmelt = true end
                                 -- suitId chỉ để nhận ra đồ Bộ CHẤT LIỆU Bộ; đồ thuộc dòng Trác Việt (áo/giáp/vũ khí loại 1-17, 24, 25, 56, 57, 81)
                                 -- kể cả bản TRẮNG không có chữ "Trác Việt-" ở đầu tên cũng mang suitId nhưng KHÔNG tách được
                                 -- ("Vật phẩm này không thể tách") -> không dùng suitId cho nhóm này (nhóm này do bước thu hồi xử lý).
@@ -7877,6 +7905,17 @@ local function CreateModUI()
                     _G.Timer.StartLoop(0.5, -1, function()
                         pcall(function()
                             -- [MOD FEATURE]: đang chạy bộ tới Boss (Auto Boss) -> không PK, không đánh quái dọc đường
+                            -- Giữ cơ chế PK khi chuyển map: đang Hòa Bình mà Auto PK bật -> đặt lại chế độ PK theo đội/guild/tất cả
+                            if _G.Mod_IsActive and _G.Mod_AutoPK_Enabled and _G.RoleManager and _G.RoleManager.me and _G.NetManager and _G.RoleMessage then
+                                local pkMe = _G.RoleManager.me
+                                if not pkMe.isDead and (pkMe.PKMode == 0 or pkMe.PKMode == nil) then
+                                    local nowPk = CS.UnityEngine.Time.realtimeSinceStartup
+                                    if (nowPk - (_G.Mod_LastAutoPKSentTime or 0)) >= 1.5 then
+                                        _G.Mod_LastAutoPKSentTime = nowPk
+                                        _G.NetManager.Send(_G.RoleMessage.ReqSetPKMode, { param = (_G.Mod_ChooseAutoPKMode and _G.Mod_ChooseAutoPKMode()) or 2 })
+                                    end
+                                end
+                            end
                             local bossApproachLock = _G.Mod_IsBossApproachLock and _G.Mod_IsBossApproachLock()
                             if _G.Mod_IsActive and _G.Mod_AutoPK_Enabled and not bossApproachLock and _G.RoleManager and _G.RoleManager.me then
                                 local nowTime = CS.UnityEngine.Time.realtimeSinceStartup
@@ -9275,6 +9314,9 @@ local function CreateModUI()
                 CS.UnityEngine.PlayerPrefs.SetInt(prefKey, _G[varName] and 1 or 0)
                 CS.UnityEngine.PlayerPrefs.Save()
                 UpdateLabel()
+                if varName == "Mod_HelpIcons_Enabled" and _G.Mod_RefreshHelpBtns then
+                    _G.Mod_RefreshHelpBtns()
+                end
                 pcall(function()
                     if _G.EventManager and _G.Event and _G.Event.QiJiHelper_SetAutoPickup then
                         _G.EventManager.Dispatch(_G.Event.QiJiHelper_SetAutoPickup)
@@ -10085,9 +10127,13 @@ local function CreateModUI()
             scRect.content = cRt
 
             ovGo:SetActive(false)
-            local popup = { overlay = ovGo, contentGo = cGo, contentRt = cRt }
+            local popup = { overlay = ovGo, contentGo = cGo, contentRt = cRt, frameGo = frameGo }
             popup.Open = function()
                 _G.Mod_ClosePopups()
+                ovGo:SetActive(true)
+                ovGo.transform:SetAsLastSibling()
+            end
+            popup.OpenOver = function() -- mở chồng lên popup đang mở (không đóng popup khác)
                 ovGo:SetActive(true)
                 ovGo.transform:SetAsLastSibling()
             end
@@ -10096,6 +10142,152 @@ local function CreateModUI()
             xBtn.onClick:AddListener(popup.Close)
             table.insert(_G.Mod_Popups, popup)
             return popup
+        end
+
+        -- =========================================================================
+        -- [MOD FEATURE]: NÚT (?) HƯỚNG DẪN (bật/tắt bằng nút HIỆN HƯỚNG DẪN, tab Nâng Cao, mặc định bật)
+        -- =========================================================================
+        _G.Mod_HelpPopups = {} -- popup cũ thuộc menu đã hủy thì tạo lại
+        _G.Mod_HelpBtnInners = {}
+        if _G.Mod_HelpIcons_Enabled == nil then
+            _G.Mod_HelpIcons_Enabled = CS.UnityEngine.PlayerPrefs.GetInt("Mod_HelpIcons_Enabled", 1) == 1
+        end
+
+        _G.Mod_HelpTexts = {
+            AUTOBOSS = [==[<color=#FFD700><b>AUTO BOSS LÀ GÌ?</b></color>
+Tự đi săn boss: chọn boss còn sống trong các tab tầng (BOSS Cx) đã tick, tới nơi, đánh, nhặt đồ rồi chọn boss kế tiếp. Không có boss thì về tọa độ farm đánh quái.
+
+<color=#FFD700><b>CÁC NÚT VÀ Ô CÀI ĐẶT</b></color>
+• <b>AUTO BOSS</b>: bật/tắt chức năng.
+• <b>CÀI ĐẶT</b> cạnh AUTO BOSS: mở các tùy chọn bên dưới.
+• <b>TỰ VÀO MAP ẨN</b>: boss chết mà có cổng Map Ẩn thì tự vào.
+• <b>VÀO ẨN KC</b>: bật = vào Map Ẩn bằng Kim Cương, tắt = bằng Vàng.
+• <b>NHỚ SKILL MAP ẨN</b>: ghi nhớ bộ skill dùng riêng cho Map Ẩn, vào thì áp dụng, ra thì trả lại.
+• <b>KC Dịch chuyển</b> (- / +): ở Map Hoang Dã, cách boss xa hơn số này thì dùng Ấn Dịch Chuyển.
+• <b>TỌA ĐỘ FARM (x#y)</b> và <b>XY HIỆN TẠI</b>: bãi farm quái khi không có boss. Đứng ở chỗ muốn farm rồi bấm XY HIỆN TẠI.
+• <b>BỎ QUA BOSS KS (% MÁU)</b>: boss đang bị người khác đánh mà máu dưới mức này thì bỏ qua. 0% = không bỏ boss nào.
+• <b>CÀI ĐẶT</b> (hàng dưới): mở bảng Cài đặt tách đồ (bấm ? trong bảng để xem chi tiết).]==],
+            KUNDUN = [==[<color=#FFD700><b>TỰ ĐỘNG NHẶT</b></color>
+• <b>TỰ ĐỘNG NHẶT</b>: bật/tắt nhặt đồ rơi quanh nhân vật. Khi bật sẽ tự tăng tốc chạy và phạm vi phát hiện, tắt thì trả lại.
+• <b>SỐ LƯỢNG NHẶT (- / +)</b>: giới hạn số món nhặt mỗi lượt.
+
+<color=#FFD700><b>INFO KUNDUN BOSS</b></color>
+Tiến độ xuất hiện Kundun theo từng tầng (số đã đếm / số cần). Chữ xanh lá = sắp xuất hiện, (Hiện) = đã xuất hiện.
+
+<color=#FFD700><b>THÔNG BÁO KUNDUN BOSS</b></color>
+• <b>THÔNG BÁO XUẤT HIỆN</b>: báo khi Kundun Thánh Cốt / Phù Văn xuất hiện ở các tầng đã chọn.
+• Nút <b>CÀI ĐẶT</b> bên cạnh để chọn tầng cần báo.]==],
+            SUPPORT = [==[<color=#FFD700><b>CHỨC NĂNG HỖ TRỢ</b></color>
+Một số nút chỉ hiện khi tài khoản được cấp quyền tương ứng.
+
+• <b>Tiếp Cận Boss Tháp</b>: tự tìm đường tới boss trong Tháp, xong phụ bản thì tự rời.
+• <b>Hiện Máu Kundun</b>: hiện thanh máu Kundun gần nhất.
+• <b>HS Free / HS KC</b>: tự hồi sinh miễn phí hoặc bằng Kim Cương (chỉ chọn một trong hai).
+• <b>Delay Quét PK</b>: khoảng thời gian giữa 2 lần tìm mục tiêu PK.
+• <b>Khóa Mục Tiêu</b>: chỉ đánh người chơi khớp điều kiện đã nhập, không thấy thì đứng im.
+• <b>Tự Quay Lại X#Y</b>: định kỳ kiểm tra, nhân vật bị đẩy khỏi vị trí đã lưu thì tự quay lại.
+• <b>Mở Rương Vàng</b>: tự mở Rương Vàng theo đợt và xử lý trang bị rác nhận được.
+• <b>Tắt Hiệu Ứng</b>: ẩn bớt hiệu ứng cho máy nhẹ hơn.
+• <b>Tìm Hỏa Long</b>: dùng Đá Dịch Chuyển nhảy ngẫu nhiên tìm Hỏa Long, thấy thì khóa mục tiêu và báo.
+• <b>Hiện Hướng Dẫn</b>: bật/tắt các nút (?) hướng dẫn.]==],
+        }
+
+        _G.Mod_CreateHelpPopup = function(name, helpTitle, helpText, w, h)
+            local cached = _G.Mod_HelpPopups[name]
+            if cached then
+                local alive = false
+                pcall(function() alive = cached.overlay and not cached.overlay:Equals(nil) end)
+                if alive then return cached end
+            end
+            local help = _G.Mod_CreateModPopup(name, helpTitle, w or 560, h or 460)
+            _G.Mod_HelpPopups[name] = help
+            local tGo = GameObject("HelpText")
+            tGo.transform:SetParent(help.contentGo.transform, false)
+            local tRt = tGo:AddComponent(typeof(RectTransform))
+            tRt.anchorMin, tRt.anchorMax, tRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            tRt.anchoredPosition = Vector2(8, -4)
+            tRt.sizeDelta = Vector2((w or 560) - 56, 100)
+            local tTxt = tGo:AddComponent(typeof(Text))
+            tTxt.raycastTarget = false
+            tTxt.supportRichText = true
+            tTxt.horizontalOverflow = CS.UnityEngine.HorizontalWrapMode.Wrap
+            tTxt.verticalOverflow = CS.UnityEngine.VerticalWrapMode.Overflow
+            tTxt.fontSize = 14
+            tTxt.lineSpacing = 1.1
+            tTxt.color = Color(0.92, 0.92, 0.92, 1)
+            tTxt.alignment = TextAnchor.UpperLeft
+            if defaultFont then tTxt.font = defaultFont end
+            tTxt.text = helpText
+            local ph = 0
+            pcall(function() ph = tTxt.preferredHeight end)
+            if not ph or ph < 50 then
+                local _, nl = string.gsub(helpText, "\n", "")
+                ph = (nl + 1) * 22 + #helpText / 3
+            end
+            tRt.sizeDelta = Vector2((w or 560) - 56, ph + 4)
+            help.contentRt.sizeDelta = Vector2(0, ph + 16)
+            return help
+        end
+
+        -- Nút (?) tròn nhỏ gắn vào parentGo tại (x,y), bấm mở popup hướng dẫn. Trả về GameObject của nút.
+        _G.Mod_MakeHelpBtn = function(parentGo, x, y, size, help)
+            local bGo = GameObject("HelpBtn")
+            bGo.transform:SetParent(parentGo.transform, false)
+            local bRt = bGo:AddComponent(typeof(RectTransform))
+            bRt.anchorMin, bRt.anchorMax, bRt.pivot = Vector2(0, 1), Vector2(0, 1), Vector2(0, 1)
+            bRt.anchoredPosition = Vector2(x, y)
+            bRt.sizeDelta = Vector2(size, size)
+            -- bGo chỉ là khung giữ chỗ (có thể nằm trong danh sách ẩn/hiện theo tab); nút thật là "inner", chỉ hiện khi bật HIỆN HƯỚNG DẪN
+            local inner = GameObject("Inner")
+            inner.transform:SetParent(bGo.transform, false)
+            local inRt = inner:AddComponent(typeof(RectTransform))
+            inRt.anchorMin, inRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            inRt.sizeDelta = Vector2(0, 0)
+            local bImg = inner:AddComponent(typeof(Image))
+            bImg.color = Color(0.18, 0.4, 0.65, 1)
+            local bTxtGo = GameObject("Text")
+            bTxtGo.transform:SetParent(inner.transform, false)
+            local bTxtRt = bTxtGo:AddComponent(typeof(RectTransform))
+            bTxtRt.anchorMin, bTxtRt.anchorMax = Vector2(0, 0), Vector2(1, 1)
+            bTxtRt.sizeDelta = Vector2(0, 0)
+            local bTxt = bTxtGo:AddComponent(typeof(Text))
+            bTxt.raycastTarget = false
+            bTxt.text = "?"
+            bTxt.color = Color.white
+            bTxt.fontSize = (size >= 28) and 18 or 14
+            bTxt.fontStyle = CS.UnityEngine.FontStyle.Bold
+            bTxt.alignment = TextAnchor.MiddleCenter
+            if defaultFont then bTxt.font = defaultFont end
+            local bBtn = inner:AddComponent(typeof(Button))
+            bBtn.targetGraphic = bImg
+            bBtn.onClick:AddListener(function() help.OpenOver() end)
+            _G.Mod_HelpBtnInners = _G.Mod_HelpBtnInners or {}
+            table.insert(_G.Mod_HelpBtnInners, inner)
+            inner:SetActive(_G.Mod_HelpIcons_Enabled and true or false)
+            return bGo
+        end
+
+        -- Hiện/ẩn mọi nút (?) theo nút HIỆN HƯỚNG DẪN
+        _G.Mod_RefreshHelpBtns = function()
+            local on = _G.Mod_HelpIcons_Enabled and true or false
+            for _, g in ipairs(_G.Mod_HelpBtnInners or {}) do
+                pcall(function()
+                    if g and not g:Equals(nil) then g:SetActive(on) end
+                end)
+            end
+        end
+
+        -- Nút (?) ở góc trái tiêu đề popup
+        _G.Mod_AddHelpBtn = function(popup, helpTitle, helpText, w, h)
+            local help = _G.Mod_CreateHelpPopup(popup.overlay.name .. "_Help", helpTitle, helpText, w, h)
+            _G.Mod_MakeHelpBtn(popup.frameGo, 6, -6, 30, help)
+            return help
+        end
+
+        _G.Mod_ShowHelp = function(key, title, w, h)
+            local t = _G.Mod_HelpTexts and _G.Mod_HelpTexts[key]
+            if not t then return nil end
+            return _G.Mod_CreateHelpPopup("Help_" .. key, title, t, w or 600, h or 480)
         end
 
         -- Tiêu đề nhóm trong popup: "-- TEXT --" căn giữa, màu vàng
@@ -10193,6 +10385,10 @@ local function CreateModUI()
 
             hsRect.viewport = hsVpRt
             hsRect.content = hcRt
+            do
+                local hp = _G.Mod_ShowHelp("AUTOBOSS", "-- HƯỚNG DẪN AUTO BOSS --", 620, 500)
+                if hp then table.insert(_G.AutoBossUIList, _G.Mod_MakeHelpBtn(panelGo, 683, -56, 22, hp)) end
+            end
 
             -- Popup CÀI ĐẶT AUTO BOSS (các toggle phụ + giá trị) - nút CÀI ĐẶT nằm cạnh nút AUTO BOSS
             local abPopup = _G.Mod_CreateModPopup("AutoBossSettings", "-- CÀI ĐẶT AUTO BOSS --", 470, 246)
@@ -10809,6 +11005,26 @@ local function CreateModUI()
             -- =========================================================================
             -- Bảng TÁCH ĐỒ + QUY ĐỊNH DÒNG NGON nằm trong popup CÀI ĐẶT TÁCH ĐỒ (2 khối trái/phải, vạch dọc giữa)
             local smeltPopup = _G.Mod_CreateModPopup("SmeltSettings", "-- CÀI ĐẶT TÁCH ĐỒ --", 700, 610)
+            _G.Mod_AddHelpBtn(smeltPopup, "-- HƯỚNG DẪN TÁCH ĐỒ --", [==[<color=#FFD700><b>TÁCH ĐỒ</b></color>
+Món nào thuộc loại + tầng (Cx) đang được chọn tách thì bị tách, trừ khi được giữ theo các luật bên dưới. Nút xám = không đụng tới.
+
+<color=#FFD700><b>CÁCH ĐỌC BẢNG</b></color>
+• Mỗi cột là một tầng chuyển. Bấm nút để bật/tắt, cấu hình được lưu lại.
+• <b>TÁCH ĐỒ TRÁC VIỆT</b>: Nhẫn, Dây chuyền, Khuyên Trác Việt.
+• <b>TÁCH ĐỒ BỘ &amp; DÒNG NGON</b>: vũ khí, trang phục và trang sức Bộ.
+• Hàng <b>GIỮ DÒNG NGON</b> bật: trước khi tách sẽ kiểm tra món có đạt Quy định dòng ngon không, đạt thì giữ.
+• <b>TÁCH NGAY (THỦ CÔNG)</b>: tách ngay theo bảng đang cài.
+
+<color=#FFD700><b>LUÔN ĐƯỢC GIỮ</b></color>
+Đồ đã cường hóa / gia cường không bị tách.
+
+<color=#FFD700><b>QUY ĐỊNH DÒNG NGON</b></color>
+• Đồ đeo Trác Việt: giữ khi có ít nhất 1 dòng chính VÀ 1 dòng phụ đã chọn.
+• Trang sức Trác Việt, đồ Bộ: chỉ giữ khi 100% dòng nằm trong danh sách đã chọn.
+
+<color=#FFD700><b>LƯU Ý</b></color>
+Tách rồi không lấy lại được. Nên thử với đồ ít giá trị trước.]==], 560, 460)
+
             local contentGo = smeltPopup.contentGo
             local contentRt = smeltPopup.contentRt
             _G.Mod_CreateSettingsBtn(279, -61, smeltPopup, 66, headerContentGo, 36)
@@ -12514,7 +12730,7 @@ local function CreateModUI()
                                     mapTotalKilled = mapTotalKilled + (_G.Mod_FarmStats.bosses[_G.Mod_BossKey(cfg, mapCfg)] or 0)
                                 end
                             end
-                            local titleStr = mapCfg.title
+                            local titleStr = (string.gsub(tostring(mapCfg.title), "Hoang Dã", "Dã Ngoại"))
                             if mapTotalKilled > 0 then titleStr = titleStr .. " (" .. mapTotalKilled .. ")" end
                             hdr.txt.text = "<color=#FFD700>--- " .. titleStr .. " ---</color>"
                             hdr.txt.alignment = TextAnchor.MiddleCenter
@@ -12660,7 +12876,7 @@ local function CreateModUI()
                                 mapTotalKilled = mapTotalKilled + (_G.Mod_FarmStats.bosses[cfg.id] or 0)
                             end
                         end
-                        local titleStr = mapCfg.title
+                        local titleStr = (string.gsub(tostring(mapCfg.title), "Hoang Dã", "Dã Ngoại"))
                         if mapTotalKilled > 0 then
                             titleStr = titleStr .. " (" .. mapTotalKilled .. ")"
                         end
@@ -12849,6 +13065,15 @@ local function CreateModUI()
             local ChucNangTitleTxt = ChucNangTitle:AddComponent(typeof(Text))
             ChucNangTitleTxt.raycastTarget = false
             ChucNangTitleTxt.text = "[ CHỨC NĂNG HỖ TRỢ ]"
+            -- (?) của khối Nhặt đồ / Kundun gắn ở đây: CreateAutoLootUI chạy trước khi có hàm dựng popup
+            do
+                local hp = _G.Mod_ShowHelp("KUNDUN", "-- HƯỚNG DẪN NHẶT ĐỒ & KUNDUN --", 600, 440)
+                if hp then table.insert(_G.NangCaoUIList, _G.Mod_MakeHelpBtn(panelGo, 323, -58, 22, hp)) end
+            end
+            do
+                local hp = _G.Mod_ShowHelp("SUPPORT", "-- HƯỚNG DẪN CHỨC NĂNG HỖ TRỢ --", 600, 460)
+                if hp then table.insert(_G.NangCaoUIList, _G.Mod_MakeHelpBtn(panelGo, 683, -58, 22, hp)) end
+            end
             ChucNangTitleTxt.color = Color(1, 0.8, 0, 1)
             ChucNangTitleTxt.fontSize = 18
             ChucNangTitleTxt.alignment = TextAnchor.MiddleLeft
@@ -13441,6 +13666,8 @@ local function CreateModUI()
             -- Mô tả: Hiển thị 2 nút Tắt Hiệu Ứng và Tìm Hỏa Long trên cùng 1 hàng ngang (W: 160px mỗi nút)
             CreateToggle("TẮT HIỆU ỨNG", "Mod_DisableVisuals", rightColX2, currentY, 160)
             CreateToggle("TÌM HỎA LONG", "Mod_FindHoaLong_Enabled", rightColX2 + 170, currentY, 160)
+            currentY = currentY - 40
+            CreateToggle("HIỆN HƯỚNG DẪN", "Mod_HelpIcons_Enabled", rightColX2, currentY)
             currentY = currentY - 40
 
             -- =========================================================================
@@ -14676,6 +14903,20 @@ _G.Mod_StartGoldenChestLoop = function()
     end)
 end
 _G.Mod_StartGoldenChestLoop()
+
+-- [MOD FEATURE]: Tự ẩn bảng "Gợi ý cách tăng sức mạnh" hiện khi hồi sinh (như tick "Đăng nhập không nhắc" của game).
+_G.Mod_StartHideStrongerTipLoop = function()
+    _G.Mod_StartTrackedTimer("HideStrongerTip", 3, -1, function()
+        pcall(function()
+            if not _G.Mod_IsActive then return end
+            local mgr = _G.gameMgr:GetPromptDataManager():GetDeadStrengthenPromptDataManager()
+            if mgr.IsOn == false then return end
+            mgr.IsOn = false
+            if _G.UIManager and _G.UIID and _G.UIID.Tip_StrongerUI then _G.UIManager.Hide(_G.UIID.Tip_StrongerUI) end
+        end)
+    end)
+end
+_G.Mod_StartHideStrongerTipLoop()
 
 -- =========================================================================
 -- [MOD FEATURE]: TỰ ĐỘNG TÌM HỎA LONG (AUTO FIND FIRE DRAGON)
