@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Navbar from '@/components/Navbar';
 import Toast from '@/components/Toast';
-import { Users, UserPlus, ShieldCheck, KeyRound, Trash2, Edit3, X, Lock, Unlock } from 'lucide-react';
+import { Users, UserPlus, ShieldCheck, KeyRound, Trash2, Edit3, X, Lock, Unlock, ArrowRightLeft } from 'lucide-react';
 
 export default function UsersPage() {
   const router = useRouter();
@@ -26,6 +26,10 @@ export default function UsersPage() {
   const [editUser, setEditUser] = useState<any>(null);
   const [editName, setEditName] = useState('');
   const [editPassword, setEditPassword] = useState('');
+
+  // Modal chuyển quyền sở hữu token
+  const [transferFrom, setTransferFrom] = useState<any>(null);
+  const [transferTo, setTransferTo] = useState('');
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -143,6 +147,44 @@ export default function UsersPage() {
     }
   };
 
+  const openTransfer = (u: any) => {
+    setTransferFrom(u);
+    setTransferTo('');
+  };
+
+  // Người nhận: nhân viên đang hoạt động khác, hoặc chính Admin đang đăng nhập
+  const transferTargets = transferFrom
+    ? [
+        ...usersList.filter((u) => u.id !== transferFrom.id && !u.isLocked),
+        { id: currentUser?.id, displayName: `${currentUser?.displayName} (Admin - tôi)`, username: currentUser?.username },
+      ]
+    : [];
+
+  const handleTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = transferTargets.find((u) => u.id === transferTo);
+    if (!transferFrom || !target) return;
+    if (!confirm(`Chuyển TOÀN BỘ ${transferFrom._count?.tokens || 0} token của [${transferFrom.displayName}] sang [${target.displayName}]?`)) return;
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/users/${transferFrom.id}/transfer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ toUserId: target.id }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Không thể chuyển quyền sở hữu');
+      setToast({ message: `Đã chuyển ${json.count} token sang ${target.displayName}`, type: 'success' });
+      setTransferFrom(null);
+      loadUsers();
+    } catch (err: any) {
+      setToast({ message: err.message || 'Có lỗi xảy ra', type: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleDeleteUser = async (id: string, name: string) => {
     if (!confirm(`Bạn có chắc muốn xóa tài khoản [${name}]?`)) return;
 
@@ -249,7 +291,19 @@ export default function UsersPage() {
                             {u.isLocked ? 'ĐÃ KHÓA' : 'HOẠT ĐỘNG'}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-semibold text-indigo-300 whitespace-nowrap">{u._count?.tokens || 0} tokens</td>
+                        <td className="py-3.5 px-4 font-semibold text-indigo-300 whitespace-nowrap">
+                          {u._count?.tokens ? (
+                            <button
+                              onClick={() => openTransfer(u)}
+                              className="underline decoration-dotted underline-offset-4 hover:text-cyan-300 transition"
+                              title="Chuyển quyền sở hữu token"
+                            >
+                              {u._count.tokens} tokens
+                            </button>
+                          ) : (
+                            '0 tokens'
+                          )}
+                        </td>
                         <td className="py-3.5 px-4 text-slate-400">
                           {new Date(u.createdAt).toLocaleDateString('vi-VN')}
                         </td>
@@ -323,6 +377,46 @@ export default function UsersPage() {
                   </div>
                   <button type="submit" disabled={submitting} className="w-full py-3 gradient-button text-white font-bold rounded-xl shadow-lg text-xs">
                     {submitting ? 'Đang lưu...' : 'LƯU THAY ĐỔI'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Modal Chuyển quyền sở hữu token */}
+          {transferFrom && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+              <div className="glass-card w-full max-w-md p-6 rounded-2xl space-y-4 border border-slate-800 relative">
+                <button onClick={() => setTransferFrom(null)} className="absolute top-4 right-4 p-1 text-slate-400 hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
+                <h3 className="font-bold text-slate-100 text-base flex items-center gap-2">
+                  <ArrowRightLeft className="w-5 h-5 text-cyan-400" /> Chuyển quyền sở hữu
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Chuyển toàn bộ <b className="text-indigo-300">{transferFrom._count?.tokens || 0} token</b> của{' '}
+                  <b className="text-slate-200">{transferFrom.displayName}</b> (@{transferFrom.username}) sang người khác.
+                  Doanh số đã ghi nhận vẫn giữ nguyên.
+                </p>
+                <form onSubmit={handleTransfer} className="space-y-4 text-xs">
+                  <div>
+                    <label className="block font-semibold text-slate-300 mb-1">Người Nhận</label>
+                    <select
+                      value={transferTo}
+                      onChange={(e) => setTransferTo(e.target.value)}
+                      className="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-100"
+                      required
+                    >
+                      <option value="">-- Chọn người nhận --</option>
+                      {transferTargets.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.displayName} (@{u.username})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button type="submit" disabled={submitting || !transferTo} className="w-full py-3 gradient-button text-white font-bold rounded-xl shadow-lg text-xs disabled:opacity-50">
+                    {submitting ? 'Đang chuyển...' : 'CHUYỂN QUYỀN'}
                   </button>
                 </form>
               </div>

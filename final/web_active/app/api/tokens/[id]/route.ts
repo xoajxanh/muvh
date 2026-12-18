@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { tokenRuntime, syncTokenCache } from '@/lib/transactions';
+import { activeDuplicateError } from '@/lib/duplicate';
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getSessionUser(req);
@@ -107,6 +108,14 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 
     // Check if Admin is restoring a soft-deleted token
     if (body.action === 'RESTORE' && session.role === 'ADMIN') {
+      // Khôi phục một token còn hạn mà cặp Mã máy + UID đã có token khác đang chạy -> chặn
+      if (!existingToken.forceExpired && new Date(existingToken.expireAt) >= new Date()) {
+        const dupError = await activeDuplicateError(existingToken.deviceSnMd5, existingToken.characterUid, session.role, id);
+        if (dupError) {
+          return NextResponse.json({ error: dupError }, { status: 409 });
+        }
+      }
+
       const restoredToken = await prisma.token.update({
         where: { id },
         data: {
@@ -181,6 +190,17 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     let newParentId: string | null | undefined = undefined;
     const targetSn = (deviceSnMd5 !== undefined ? deviceSnMd5 : existingToken.deviceSnMd5).trim();
     const targetUid = (characterUid !== undefined ? characterUid : existingToken.characterUid).trim();
+
+    // Chỉ kiểm tra trùng khi đổi Mã máy hoặc UID (token trùng có sẵn vẫn sửa cấu hình được)
+    const pairChanged =
+      targetSn.toLowerCase() !== existingToken.deviceSnMd5.trim().toLowerCase() ||
+      targetUid.toLowerCase() !== existingToken.characterUid.trim().toLowerCase();
+    if (pairChanged) {
+      const dupError = await activeDuplicateError(targetSn, targetUid, session.role, id);
+      if (dupError) {
+        return NextResponse.json({ error: dupError }, { status: 409 });
+      }
+    }
 
     if (subTokenType === 'NONE') {
       newParentId = null;

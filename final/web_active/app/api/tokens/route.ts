@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { prisma, ensureInitialSeed } from '@/lib/db';
 import { generateEncryptedToken } from '@/lib/keygen';
+import { activeDuplicateError } from '@/lib/duplicate';
 import { createInitialTxn, listTxns, computeCoverage, attachTxnInfo, syncTokenCache, roundDays } from '@/lib/transactions';
 
 export const dynamic = 'force-dynamic';
@@ -138,6 +139,11 @@ export async function POST(req: NextRequest) {
 
     if (!deviceSnMd5 || !characterUid || !durationDays) {
       return NextResponse.json({ error: 'Mã thiết bị MD5, Character UID và Thời hạn là bắt buộc' }, { status: 400 });
+    }
+
+    const dupError = await activeDuplicateError(String(deviceSnMd5), String(characterUid), session.role);
+    if (dupError) {
+      return NextResponse.json({ error: dupError }, { status: 409 });
     }
 
     // =========================================================================
